@@ -306,7 +306,7 @@ function resurrection_mail_ask_delete(int $id): void {
 		resurrection_mail_page('Ye Olde Poste Office');
 	} elseif ($row === null && $_POST['confirmed'] === '1') return;
 	$sender = $row === null ? null : resurrection_mail_sender($row);
-	resurrection_staff_question('mail.php?op=del', 'Ye Olde Poste Office', translate_inline('Delete this letter?'), $row === null ? '' : resurrection_mail_subject_words($row),
+	resurrection_staff_question('mail.php?op=del', 'Ye Olde Poste Office', translate_inline('Delete This Letter?'), $row === null ? '' : resurrection_mail_subject_words($row),
 		[$sender === null ? '' : ($sender['game'] ? translate_inline("It's from the game.") : sprintf_translate('It was written by %s.', $sender['player'] || !ctype_digit((string)$row['msgfrom']) ? $sender['name'] : translate_inline('a player who is gone'))),
 			translate_inline("It can't be brought back.")],
 		translate_inline('Delete It'), $row === null ? 'mail.php' : 'mail.php?op=read&id=' . $id, null, ['id' => (string)$id], true);

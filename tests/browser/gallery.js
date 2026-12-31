@@ -7,7 +7,7 @@ const [base, out] = process.argv.slice(2);
 const pictures = process.env.RZ_GALLERY_PICTURES;
 const ROWAN = 4;
 const LOGIN = ['CrawlRowan', 'Synthetic crawl player password'];
-const SIZES = [[320, 640], [390, 844], [600, 900], [601, 900], [768, 1024], [900, 800], [901, 800], [1024, 768], [1152, 800], [1280, 650], [1440, 900], [844, 390]];
+const SIZES = [[320, 640], [390, 844], [600, 900], [601, 900], [690, 900], [768, 1024], [900, 800], [901, 800], [975, 800], [1024, 768], [1152, 800], [1280, 650], [1440, 900], [844, 390]];
 const GALLERY = 'runmodule.php?module=gallery';
 const steps = [];
 const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(found) === JSON.stringify(wanted), found });
@@ -154,7 +154,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
       await picture(rowan, `${name}-${width}`);
     }
     await rowan.setViewportSize({ width: 1280, height: 650 });
-    check(`${name}: nothing sideways, cut, broken, small or faint at twelve sizes`, found, []);
+    check(`${name}: nothing sideways, cut, broken, small or faint at fourteen sizes`, found, []);
   }
 
   // The first screens: what is whole over the tabs.
@@ -191,6 +191,22 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
       if (pictures) await rowan.screenshot({ path: `${pictures}/first-${name}-${width}.png` });
     }
   }
+
+  // The list of walls on the narrowest phone: what is chosen stands whole beside the arrow (maintenance task 89b; until then its last letters were cut).
+  await set(rowan, ...calm);
+  await rowan.setViewportSize({ width: 320, height: 640 });
+  await wall(rowan);
+  const list = await rowan.locator('#rz-wall').evaluate((e) => {
+    const alone = e.cloneNode(false);
+    alone.append(e.selectedOptions[0].cloneNode(true));
+    alone.removeAttribute('id');
+    alone.style.cssText = 'position:absolute;flex:none;min-width:0;width:max-content';
+    e.parentNode.append(alone);
+    const needs = alone.getBoundingClientRect().width;
+    alone.remove();
+    return { words: e.selectedOptions[0].textContent, needs: Math.ceil(needs), has: Math.floor(e.getBoundingClientRect().width) };
+  });
+  check(`the list at 320: "${list.words}" needs ${list.needs}px of ${list.has}`, [list.words, list.needs <= list.has], ['Races and Level 8', true]);
 
   // A refused page opens at its first wrong box: the reason and the box on the first screen.
   const refused = [

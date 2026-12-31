@@ -105,7 +105,7 @@ function resurrection_training_context(): string {
 function resurrection_training_form(string $op,string $label,callable $bound,string $rounds,string $group,bool $primary=false): void {
     $url='train.php?op='.$op; addnav('',$url);
     resurrection_battle_action($group,resurrection_combat_made($url,'training-'.$op,$bound,$rounds!==''?'<input type="hidden" name="rounds" value="'.$rounds.'">':'',
-        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button>'));
+        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$rounds===''?$op:$rounds).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button>'));
 }
 
 /**
@@ -303,8 +303,7 @@ function resurrection_training(): never {
             if (!in_array($op,['challenge','autochallenge','fight','run'],true)) throw new InvalidArgumentException();
             resurrection_consume_action('training-'.$op,$context,true);
             $rounds=\Resurrection\Http\Input::choice($_POST,'rounds',['','five','ten','full'],'');
-            if ($rounds!=='' && (!in_array($op,['fight','run'],true) || !getsetting('autofight',0) ||
-                ($rounds==='full' && !getsetting('autofightfull',0)))) throw new InvalidArgumentException();
+            if (($rounds!=='' && !in_array($op,['fight','run'],true)) || !resurrection_battle_takes($rounds,false)) throw new InvalidArgumentException();
             $GLOBALS['mail_notifications']=[];
             try {
                 $ended=resurrection_player_mutation(function () use ($op,$context,$rounds): string {
@@ -376,10 +375,7 @@ function resurrection_training(): never {
                 $GLOBALS['enemycounter']=1; $GLOBALS['options']=$state['combat']['options']; show_enemies($state['combat']['enemies']);
                 $bound=resurrection_combat_bound('resurrection_training_context');
                 resurrection_training_form('fight','Fight',$bound,'','main',true);
-                if (getsetting('autofight',0)) {
-                    foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $rounds=>$label) resurrection_training_form('fight',$label,$bound,$rounds,'auto');
-                    if (getsetting('autofightfull',0)) resurrection_training_form('fight','Until End',$bound,'full','auto');
-                }
+                foreach (resurrection_battle_automatic(false) as $rounds=>$label) resurrection_training_form('fight',$label,$bound,$rounds,'auto');
             } elseif ($op==='autochallenge' && resurrection_training_open() && resurrection_training_truant()) resurrection_training_truant_page($state['masters'][0]);
             else resurrection_training_yard($state['masters'][0]);
             page_footer(); exit;

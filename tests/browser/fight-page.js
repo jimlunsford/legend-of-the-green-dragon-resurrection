@@ -99,7 +99,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     press(); press();
     return [first, passed];
   }), [1, 2]);
-  check('the badges show above a phone', await page.$$eval('.rz-battle .rz-key', (all) => all.map((k) => [k.textContent, k.getClientRects().length > 0]).slice(0, 3)), [['F', true], ['R', true], ['1', true]]);
+  check('the badges show above a phone, automatic fighting\'s with them', await page.$$eval('.rz-battle .rz-key', (all) => all.map((k) => [k.textContent, k.getClientRects().length > 0])), ['F', 'R', '5', '0', 'U', '1', '2', '3', '4'].map((k) => [k, true]));
 
   // The first screen, after a round of two lines: no ability, no line but the two hits.
   const twoLines = async (p) => { for (let i = 0; i < 40; i++) { await Promise.all([p.waitForNavigation(), p.click('.rz-fightbar button')]); if ((await p.$$('.rz-battle-line')).length === 2) return; } throw new Error('never two lines'); };
@@ -142,6 +142,82 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     }
     await page.context().close();
   }
+  // Maintenance task 89b: automatic fighting is one row right under Fight and Run, or under the cards where those are over a phone's tabs, in one place whatever went by; its keys; and where two columns are
+  // narrowest a fighter's hit points, the fallen's too, and a foe's long name.
+  page = await open({ viewport: { width: 1280, height: 800 } });
+  const kind = async (name) => { await page.goto(base + 'runmodule.php?module=crawlgold&kind=' + name); };
+  const row = () => page.evaluate(() => {
+    const at = (e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), left: r.left, width: r.width, height: r.height }; };
+    const group = document.querySelector('.rz-battle-group-auto'), buttons = [...group.querySelectorAll('button')], boxes = buttons.map(at), head = group.querySelector('h2'), [cards, bar, log, special] =
+      ['.rz-fighters', '.rz-fightbar', '.rz-battle-log', '.rz-battle-group-special'].map((s) => document.querySelector(s));
+    const fixed = getComputedStyle(bar).position === 'fixed';
+    return { top: boxes[0].top, over: Math.round(boxes[0].top - at(fixed ? cards : bar).bottom), under: log ? Math.round(at(log).top - Math.max(...boxes.map((b) => b.bottom))) : null, one: new Set(boxes.map((b) => b.top)).size === 1,
+      equal: Math.max(...boxes.map((b) => b.width)) - Math.min(...boxes.map((b) => b.width)) < 1, across: Math.abs(boxes.at(-1).left + boxes.at(-1).width - at(cards).left - at(cards).width) < 1.5 && Math.abs(boxes[0].left - at(cards).left) < 1.5,
+      gap: boxes.length > 1 ? Math.round(boxes[1].left - boxes[0].left - boxes[0].width) : null, tall: boxes.every((b) => b.height >= 44), letters: [...new Set(buttons.map((b) => getComputedStyle(b).fontSize))], heading: [head.textContent.trim(), at(head).width],
+      edge: fixed ? Math.round(bar.getBoundingClientRect().top) : innerHeight, first: at(log || special).top > boxes[0].bottom && at(special).top > (log ? at(log).bottom : 0), wide: document.documentElement.scrollWidth <= innerWidth,
+      words: buttons.map((b) => b.textContent.trim()), badges: buttons.filter((b) => b.querySelector('.rz-key').getClientRects().length > 0).length };
+  });
+  for (const [width, height, letters, badges] of [[390, 844, '14px', 0], [1280, 800, '16px', 3]]) {
+    await page.setViewportSize({ width, height });
+    const places = [];
+    for (const rounds of ['', 'five', 'ten']) {
+      await kind('forest');
+      await page.goto(FIGHT);
+      // One foe's cards are as tall after any round, but for the number of what it lost: the first round shows one.
+      await twoLines(page);
+      const button = rounds === '' ? '[data-rz-key="F"]' : `form:has([name=rounds][value=${rounds}]) button`;
+      await Promise.all([page.waitForNavigation(), page.click(button)]);
+      const found = await row(), went = (await page.$$('.rz-battle-round')).length;
+      places.push(found.top);
+      check(`${width} x ${height}, after ${went} round(s): the row ${found.over}px under ${width < 600 ? 'the cards' : 'Fight and Run'}, ${found.top} down of ${found.edge}`,
+        [went, found.over >= 0 && found.over <= 16, found.under, found.one, found.equal, found.across, found.gap, found.tall, found.letters, found.heading, found.top + 44 <= found.edge, found.first, found.wide, found.badges],
+        [{ '': 1, five: 5, ten: 10 }[rounds], true, 16, true, true, true, 8, true, [letters], ['Automatic Fighting', 1], true, true, true, badges]);
+    }
+    // A card's line is 3px taller with the number of what was lost on it, and which rounds take something is up to the dice.
+    check(`${width} x ${height}: the row is where it was, whatever went by: ${places}`, Math.max(...places) - Math.min(...places) <= 3, true);
+  }
+  for (const [key, rounds] of [['5', 'five'], ['0', 'ten'], ['u', 'full'], ['1', '1'], ['4', '5']]) {
+    await kind('targets');
+    await page.goto(FIGHT);
+    page.sent.length = 0;
+    const own = await token(page, `[data-rz-key="${key.toUpperCase()}"]`);
+    const sent = [];
+    const hear = (r) => { if (r.method() === 'POST') sent.push(new URLSearchParams(r.postData()).get(rounds.length > 1 ? 'rounds' : 'level')); };
+    page.on('request', hear);
+    await Promise.all([page.waitForNavigation(), page.keyboard.press(key)]);
+    page.off('request', hear);
+    check(`${key} presses ${rounds.length > 1 ? `the button of rounds ${rounds}` : `the ability of ${rounds}`}, once, with its own token`, [sent, page.sent], [[rounds], [[rounds.length > 1 ? 'forest.php?op=fight' : 'forest.php?op=specialty', own]]]);
+  }
+  await kind('several');
+  await page.goto(FIGHT);
+  check('against two foes who stand the last button says how far it goes', (await row()).words, ['5For 5 Rounds', '0For 10 Rounds', 'UUntil current enemy dies']);
+  // Each word whole and nothing cut, in the cards and on the row's buttons.
+  const broken = () => page.evaluate(() => {
+    const found = [], walk = document.createTreeWalker(document.querySelector('.rz-battle'), NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) for (const word of walk.currentNode.data.matchAll(/[^\s-]+/g)) {
+      if (walk.currentNode.parentElement.closest('.rz-battle-grouphead')) continue;
+      const range = document.createRange(); range.setStart(walk.currentNode, word.index); range.setEnd(walk.currentNode, word.index + word[0].length);
+      if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) found.push(word[0]);
+    }
+    for (const e of document.querySelectorAll('.rz-battle *')) if (e.getClientRects().length && e.scrollWidth > e.clientWidth + 1 && !['inline'].includes(getComputedStyle(e).display) && getComputedStyle(e).textOverflow !== 'ellipsis' && !e.closest('.rz-battle-grouphead')) found.push('cut ' + e.className);
+    return found;
+  });
+  const stacked = () => page.$$eval('.rz-fighter-hp', (all) => all.map((e) => new Set([...e.children].map((c) => Math.round(c.getBoundingClientRect().bottom / 6))).size));
+  for (const name of ['fallen', 'several']) {
+    await kind(name);
+    await page.goto(FIGHT);
+    await Promise.all([page.waitForNavigation(), page.click('[data-rz-key="F"]')]);
+    for (const width of [320, 390, 601, 640, 690, 901, 975, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      const narrow = [601, 640, 690, 901, 975].includes(width);
+      const tall = name === 'fallen' ? await stacked() : [];
+      check(`${name} at ${width}: no word broken, nothing cut or sideways${name === 'fallen' ? `, the hit points in ${tall} line(s)` : ''}`, [await broken(), await wide(page), name === 'fallen' && narrow ? tall.every((n) => n <= 2) : true], [[], true, true]);
+      if (process.env.RZ_FIGHT_PICTURES) await page.screenshot({ path: `${process.env.RZ_FIGHT_PICTURES}/${name}-${width}.png`, fullPage: true });
+    }
+  }
+  await kind('off');
+  check('no message in any of them', page.messages, []);
+  await page.context().close();
   // Maintenance task 89: with a module that gives gold as each page ends, the first press of every kind of round.
   for (const javaScriptEnabled of [false, true]) {
     const label = 'with a gift as the page ends, 390 x 844' + (javaScriptEnabled ? '' : ', scripts off');

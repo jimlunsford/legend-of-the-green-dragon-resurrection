@@ -247,7 +247,7 @@ Modern core runs per leg: one `checks` job, five `http` shard jobs, and one `res
 
 ## Serialized state
 
-Inventory (see `docs/SERIALIZED-STATE-AUDIT.md`): 86 sites, 44 files, 38 serialize writers/checks, 47 ScalarState reads, 1 centralized unserialize, recounted at maintenance task 22e (2026-12-05), which added one ScalarState read in `lib/output.php` (`debug()`'s arrays, `resurrection_debug_dump()`).
+Inventory (see `docs/SERIALIZED-STATE-AUDIT.md`): 86 sites, 44 files, 39 serialize writers/checks, 46 ScalarState reads, 1 centralized unserialize, recounted at maintenance task 89b (2026-12-30): since task 22e's count, task 56 added one `serialize()` in `lib/village_map.php` and task 79 made two ScalarState reads one, in `lib/stored_record.php`.
 
 Recompute only if serialized-state source changes. Never change counts by assumption.
 

@@ -46,7 +46,7 @@ if ($op=="keepalive"){
 		resurrection_staff_way_out($return, translate_inline("Daily News"));
 	}
 	require_once("lib/admin_table.php");
-	resurrection_staff_question("superuser.php?op=newsdelete&newsid=$newsid&return=" . URLEncode((string)httpget('return')), "Daily News", translate_inline("Delete this news line?"),
+	resurrection_staff_question("superuser.php?op=newsdelete&newsid=$newsid&return=" . URLEncode((string)httpget('return')), "Daily News", translate_inline("Delete This News Line?"),
 		sprintf_translate("%s (%s)", resurrection_news_line_text($rows[0]), (string)$rows[0]['newsdate']),
 		[translate_inline("It is deleted for good: nobody sees it in the Daily News again.")],
 		translate_inline("Delete the news line"), $return, ['news-delete-' . $newsid, resurrection_news_delete_context($rows[0])]);

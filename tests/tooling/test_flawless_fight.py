@@ -4,9 +4,10 @@ Jim's decision of 2026-12-19: 1.1.2 gave a flawless win its turn back whenever t
 creature's (lib/forestoutcomes.php, forestvictory()). At level 1 every creature is level 1 or 2, and a character keeps
 its dragon point stats after a Dragon kill, so it won nearly every fight without a scratch and fought in the forest
 without end. Now, once the player's experience, with this fight's added, has reached what the master needs to be
-challenged, below level 15 (the test of resurrection_levelready_html(), lib/pageparts.php), the win gives no extra turn
-and says "Your master is waiting. A flawless fight yields no extra turn until you have trained." Every other case keeps
-1.1.2's behavior and text.
+challenged, below level 15, the win gives no extra turn and says "Your master is waiting. A flawless fight yields no
+extra turn until you have trained." Every other case keeps 1.1.2's behavior and text. The rule is the test of the
+reminder under the experience bar (resurrection_levelready_html(), lib/pageparts.php) but for the day's challenge: once
+it is spent the reminder is gone (maintenance task 84), and the rule holds all the same.
 
 Each test loads the game as a command does (common.php, anonymous, on the installed test database the shard's install
 left, through its own configuration file named by LOGD_DBCONNECT), gives the session's character a level, experience

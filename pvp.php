@@ -47,7 +47,7 @@ try {
     $op = \Resurrection\Http\Input::choice($_GET,'op',['','fight','run'],'');
     \Resurrection\Http\Input::choice($_GET,'inn',['','1'],'');
     $automatic = \Resurrection\Http\Input::choice($_GET,'auto',['','five','ten','full'],'');
-    if ($automatic !== '' && (!getsetting('autofight',0) || ($automatic === 'full' && !getsetting('autofightfull',0)))) throw new InvalidArgumentException();
+    if (!resurrection_battle_takes($automatic,false)) throw new InvalidArgumentException();
     foreach (['skill','l','newtarget','type'] as $key) {
         if (\Resurrection\Http\Input::string($_GET,$key) !== '') throw new InvalidArgumentException();
     }
@@ -200,11 +200,8 @@ if (!$victory && !$defeat) {
     $extra = httpget('inn') === '1' ? '&inn=1' : '';
     $bound = resurrection_pvp_round();
     resurrection_pvp_form('pvp.php?op=fight'.$extra,'pvp-round',$bound,'Fight','main',true);
-    if (getsetting('autofight',0)) {
-        foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $auto=>$label) {
-            resurrection_pvp_form('pvp.php?op=fight'.$extra.'&auto='.$auto,'pvp-round',$bound,$label,'auto');
-        }
-        if (getsetting('autofightfull',0)) resurrection_pvp_form('pvp.php?op=fight'.$extra.'&auto=full','pvp-round',$bound,'Until End','auto');
+    foreach (resurrection_battle_automatic(false) as $rounds=>$label) {
+        resurrection_pvp_form('pvp.php?op=fight'.$extra.'&auto='.$rounds,'pvp-round',$bound,$label,'auto',false,$rounds);
     }
 }
 page_footer();
@@ -225,10 +222,10 @@ function resurrection_pvp_round(): callable {
 
 /**
  * A PvP form, made last (maintenance task 89); a fight's action joins the battle screen's $group (Phase 5 task 10), the same form
- * either way.
+ * either way. $rounds, where the address has them, gives the button its key.
  */
-function resurrection_pvp_form(string $url, string $scope, callable $bound, string $label, string $group = '', bool $primary = false): void {
+function resurrection_pvp_form(string $url, string $scope, callable $bound, string $label, string $group = '', bool $primary = false, string $rounds = ''): void {
     addnav('',$url);
-    $html = resurrection_combat_made($url,$scope,$bound,'','<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,'fight').'>'.$label.'</button>');
+    $html = resurrection_combat_made($url,$scope,$bound,'','<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$rounds === '' ? 'fight' : $rounds).'>'.$label.'</button>');
     if ($group === '') rawoutput($html); else resurrection_battle_action($group, $html);
 }

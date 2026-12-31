@@ -640,7 +640,7 @@ class WordsEditorsHttpTests(staff.StaffPages, unittest.TestCase):
         self.fits()
         body = self.at(browser, 'titleedit.php?op=reset')
         card = staff.QUESTION.search(body)[1]
-        self.assertEqual('Give every player the title of their dragon kills?', u(re.search(r"<h2 id='rz-staff-question-title'>(.*?)</h2>", card)[1]))
+        self.assertEqual('Give Every Player the Title of Their Dragon Kills?', u(re.search(r"<h2 id='rz-staff-question-title'>(.*?)</h2>", card)[1]))
         self.assertIn('Every account whose title is not one of the titles for its number of dragon kills gets one of those titles, chosen at random, and its name is rebuilt around it. A custom title stays in the name. Accounts whose title already fits are not changed.', flat(card))
         self.assertIn('>Give players the titles of their dragon kills</button>', card)
         self.assertIn('<a class=\'button\' href="titleedit.php">Cancel</a>', card)

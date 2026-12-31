@@ -7,7 +7,7 @@ const [base, out] = process.argv.slice(2);
 const pictures = process.env.RZ_BOARD_PICTURES;
 const ROWAN = 4, MAREN = 5, BRANNOCK = 6, HESPERA = 7, WIDE = 8, GRUB = 9;
 const LOGIN = ['CrawlBoard4', 'Synthetic crawl player password'];
-const SIZES = [[320, 640], [390, 844], [600, 900], [601, 900], [768, 1024], [900, 800], [901, 800], [1024, 768], [1280, 650], [1440, 900], [844, 390]];
+const SIZES = [[320, 640], [390, 844], [600, 900], [601, 900], [690, 900], [768, 1024], [900, 800], [901, 800], [975, 800], [1024, 768], [1280, 650], [1440, 900], [844, 390]];
 const BOARD = 'runmodule.php?module=criersboard';
 const steps = [];
 const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(found) === JSON.stringify(wanted), found });
@@ -185,7 +185,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
       found.push(...(await wrong(rowan, width)).map((what) => `${width}: ${what}`));
       await picture(rowan, `${name}-${width}`);
     }
-    check(`${name}: nothing sideways, cut, broken, small or faint at eleven sizes`, found, []);
+    check(`${name}: nothing sideways, cut, broken, small or faint at thirteen sizes`, found, []);
   }
 
   // The first screens: what is whole over the tabs at the bottom, which begin at 791 of 844.
@@ -213,6 +213,18 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
       check(`${name} at ${width} x ${height}: box ${JSON.stringify(box[0])}, tabs ${JSON.stringify(tabs[0])}, first notice ${JSON.stringify(first[0])}, its buttons ${JSON.stringify(acts[0])}, over ${edge}`, bottom <= edge, true);
       if (pictures) await rowan.screenshot({ path: `${pictures}/first-${name}-${width}.png` });
     }
+  }
+
+  // One player's notices: 16px between Follow and Block and the first of them (maintenance task 89b).
+  for (const [width, height] of [[320, 640], [390, 844], [601, 900], [1280, 800]]) {
+    await rowan.setViewportSize({ width, height });
+    await set(rowan, ...calm, ...three);
+    await go(BOARD + '&op=notices&id=' + MAREN)(rowan);
+    const under = await rowan.evaluate(() => {
+      const buttons = [...document.querySelectorAll('.rz-content button')].filter((b) => /^(Follow|Unfollow|Block)$/.test(b.textContent.trim())), first = document.querySelector('.rz-notice').getBoundingClientRect();
+      return [buttons.length, Math.round(first.top - Math.max(...buttons.map((b) => b.getBoundingClientRect().bottom)))];
+    });
+    check(`one player's notices at ${width}: ${under[1]}px under Follow and Block`, under, [2, 16]);
   }
 
   // A refused notice and a refused reply on the second page open at the reason, the box on the first screen.

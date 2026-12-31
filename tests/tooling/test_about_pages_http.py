@@ -110,7 +110,7 @@ LICENSE_LINES = [
     "LICENSE.txt says that a server which lets people \"outside of a normal circle of family and its social acquaintances\" "
     "play the game must make any and all changes made to the game available on request, arrange a special license with the "
     "authors, or remove the code. The View PHP Source link at the foot of every page opens the address this server gives "
-    "for its source (Source code address, in Settings, under Server and mail).",
+    "for its source (Source code address, in Settings, under Server and Mail).",
 ]
 LICENSE_HEADINGS = ['The Licenses Today', "The 1.1.2 Authors' Explanation"]
 LICENSE_FILES = ['LICENSE.txt', 'NOTICE', 'assets/LICENSE']

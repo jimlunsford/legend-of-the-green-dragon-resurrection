@@ -50,7 +50,8 @@ resurrection_help_say($asked, "\"`#There are salmon flying out of my monitor whe
 resurrection_help_say($asked, "In general, please be patient with these requests - many people play the game, and as long as the admin is swamped with 'yo - Sup?' petitions, it will take some time to sift through them.`n`n");
 resurrection_help_ask($asked, "`^9. What if all I have to say is 'yo - sup?'?`n");
 resurrection_help_say($asked, "`@If you don't have something nice (or useful, or interesting, or creative that adds to the general revelry of the game) to say, don't say anything.`n");
-resurrection_help_say($asked, "But if you do want to converse with someone, send them an email through Ye Olde Post Office.`n`n");
+resurrection_help_say($asked, "But if you do want to converse with someone, send them an email through Ye Olde Post Office.");
+resurrection_help_say($asked, "It's Mail, at the top of every page.`n`n");
 resurrection_help_ask($asked, "`^10. How do I use emotes?`n");
 resurrection_help_say($asked, "`@Type :, ::, or /me before your text.`n`n");
 resurrection_help_ask($asked, "`^11. What's an emote?`n");

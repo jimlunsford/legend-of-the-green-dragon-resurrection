@@ -72,7 +72,8 @@ them in `mymodule_dohook($hookname, $args)`, which returns `$args`. `modulehook(
   a page and keeps the answer for the rest of it.
 - **A clan that ends** calls `clan-delete` with `clanid`, once, inside the transaction that deletes it and before its row goes. Since
   maintenance task 89 it is called wherever a clan ends (`resurrection_clan_end()`): when its last member leaves, when the character
-  of its last leader is deleted, and when the list of clans finds one with nobody in it.
+  of its last member is deleted, whatever their rank (since maintenance task 89b; until then a leader's alone), and when the list of
+  clans finds one with nobody in it.
 - **A player's page** (`bio.php`; maintenance task 57). Its hooks run as often as they did, in the same order and with the same
   arguments: `biotop`, `clanranks`, `specialtynames`, `bio-mount`, `biostat`, `bioinfo`, the new `bioactions`, `bioend`. Where what
   yours does shows:
@@ -742,7 +743,7 @@ and the page adds the card, the button and its form.
 
 Since maintenance task 13 every page only staff can open renders in the staff shell (`lib/staff_shell.php`; the design
 is in `docs/UI-DESIGN-SPEC.md`, "Staff screens"): the game's header with a Staff mark and the Mail control, a side
-navigation in place of the nav column (Staff Home; Players, World, Game and Records; Back to the game), the page's own
+navigation in place of the nav column (Staff Home; Players, World, Game and Records; Back to the Game), the page's own
 links under "This page" above its content, no character panel, and the game's own footer. 1.1.2's Grotto is gone: its
 links are that navigation, on every staff page. A module's admin page gets the shell as the game's own staff pages do:
 
@@ -755,13 +756,13 @@ links are that navigation, on every staff page. A module's admin page gets the s
   heading, as in 1.1.2. The shell runs the hook once a page and shows each link it adds under World, "Module editors",
   with the key the Grotto gave it, marked as the current entry on any page of the module it names. Name the link as
   the page's title (the text you give `page_header()`), so the entry and the page match, as Bounties (Dag's Bounty Lists until maintenance task 82b) and
-  Drinks (the Drink Editor until task 81) do. Put `admin=true` in its address when the page must open while the module is inactive (`runmodule.php`
-  then runs it). What the hook prints shows only on Staff Home.
+  Drinks (the Drink Editor until task 81) do. No page of a module that is off opens, whatever its address says: 1.1.2 opened one
+  with `admin=true` in it, and `runmodule.php` has not read the word since 2026-09-13. What the hook prints shows only on Staff Home.
 - **Check the account's flag on the page itself**, with `check_su_access()` or your own check, as before. The shell
   only chooses which entries to show; it guards no page.
-- **Print no frame of your own and no Return link.** Staff Home (`superuser.php`) and Back to the game (`village.php`)
+- **Print no frame of your own and no Return link.** Staff Home (`superuser.php`) and Back to the Game (`village.php`)
   are in the shell on every staff page, at the addresses `superusernav()` gave. The `grottonav` and `mundanenav` hooks
-  still run: a module that handles the `mundanenav` hook replaces Back to the game, as it replaced Return to the
+  still run: a module that handles the `mundanenav` hook replaces Back to the Game, as it replaced Return to the
   Mundane; one that handles the `grottonav` hook adds its own link, which goes under "This page", and Staff Home stays.
 - Papers (`paper_header()`) and popups (`popup_header()`) never use the shell.
 
@@ -770,7 +771,7 @@ links are that navigation, on every staff page. A module's admin page gets the s
 function mymodule_dohook($hookname, $args){
 	if ($hookname == "superuser") {
 		addnav("Module Configurations");
-		addnav("Lantern Editor", "runmodule.php?module=mymodule&op=editor&admin=true");
+		addnav("Lantern Editor", "runmodule.php?module=mymodule&op=editor");
 	}
 	return $args;
 }
@@ -781,7 +782,7 @@ function mymodule_run(){
 	require_once("lib/superusernav.php");
 	superusernav();
 	addnav("Lanterns");
-	addnav("Add a lantern", "runmodule.php?module=mymodule&op=editor&sub=add&admin=true");
+	addnav("Add a lantern", "runmodule.php?module=mymodule&op=editor&sub=add");
 	output("`2The lanterns of the village.`n");
 	page_footer();
 }
@@ -818,7 +819,7 @@ function mymodule_lanterns(array $rows){
 	rawoutput(resurrection_admin_table_open("Every lantern, by name", ["Name", "Actions"]));
 	if ($rows === []) rawoutput(resurrection_admin_empty("No lantern yet.", 2));
 	foreach ($rows as $i => $row) {
-		$url = "runmodule.php?module=mymodule&op=editor&sub=del&id=" . (int)$row['id'] . "&admin=true";
+		$url = "runmodule.php?module=mymodule&op=editor&sub=del&id=" . (int)$row['id'];
 		rawoutput(resurrection_admin_row($i) . resurrection_admin_cell("Name"));
 		output_notl("%s", $row['name']);
 		rawoutput("</td>" . resurrection_admin_actions("Actions")
@@ -840,7 +841,8 @@ Its handler checks the request (its CSRF token, and its one-use intent with `res
 before it changes anything, calls `resurrection_staff_question()`. The first press shows the question and ends the
 page, having changed nothing: the question names the thing and what is lost, its button posts the same address again
 with `confirmed=1`, a fresh token and a fresh one-use intent bound to what the question showed, and Cancel is a link
-back. Only that answer returns from the call, and the handler goes on to do the work. It asks with JavaScript off, and a
+back. Only that answer returns from the call, and the handler goes on to do the work. The question itself, the page's heading, is
+in title case, as every one of the game's is since maintenance task 89b. It asks with JavaScript off, and a
 stale or replayed answer is refused (409), as the Modules page, Referring Sites, the title reset, the dangerous Game
 Settings and every Delete on the game's own staff lists do.
 
@@ -852,9 +854,9 @@ function mymodule_delete(int $id){
 	if (count($rows) !== 1) return;
 	$name = (string)$rows[0]['name'];
 	resurrection_consume_action("mymodule-del-" . $id, $name);
-	resurrection_staff_question("runmodule.php?module=mymodule&op=editor&sub=del&id=$id&admin=true", "Lantern Editor",
-		"Delete this lantern?", $name, ["It is deleted for good."], "Delete the lantern",
-		"runmodule.php?module=mymodule&op=editor&admin=true", ["mymodule-del-" . $id, $name]);
+	resurrection_staff_question("runmodule.php?module=mymodule&op=editor&sub=del&id=$id", "Lantern Editor",
+		"Delete This Lantern?", $name, ["It is deleted for good."], "Delete the lantern",
+		"runmodule.php?module=mymodule&op=editor", ["mymodule-del-" . $id, $name]);
 	db_query("DELETE FROM " . db_prefix("mymodule_lanterns") . " WHERE id=?", true, [$id]);
 }
 ```
@@ -1091,15 +1093,16 @@ maintenance task 28, the road (`RESURRECTION_CITIES_ROAD`), whose refusals lead 
 returns only to a page in `RESURRECTION_DARKHORSE_RETURNS`. Only these routes are known: a new one is a core change.
 
 **A module's fight** (maintenance task 52). A page that runs `battle.php`, or calls `show_enemies()`, gets the fight page
-whole (`docs/UI-DESIGN-SPEC.md`, "The fight page"): the cards with what the request changed, the bar, the round's lines, the
-result, then the groups. Whatever your page prints before `battle.php` opens the round's lines.
+whole (`docs/UI-DESIGN-SPEC.md`, "The fight page"): the cards with what the request changed, the bar with automatic fighting
+under it, the round's lines, the result, then the groups. Whatever your page prints before `battle.php` opens the round's lines.
 
 - **Your lines** keep their words and colors. Print a hit of your own as the round does with
   `resurrection_battle_line()`: a text with a `%s` for each name and the last for the number, the names, the number, and
   whether the damage is yours; a name goes in as a value.
 - **A form in the bar.** Give the form's HTML to `resurrection_battle_action()` with a group: `'main'` is the bar, where the
-  first button is twice as wide and the others stand beside it; `'special'`, `'auto'` and `'other'` are the groups under the
-  lines. Only one button of a page is the gold one (`resurrection_button_class()`). Before you call `show_enemies()` on a
+  first button is twice as wide and the others stand beside it; `'auto'` is the row right under it, of equal buttons, whose
+  heading only a screen reader has (until maintenance task 89b it stood under the lines); `'special'` and `'other'` are the
+  groups under the lines. Only one button of a page is the gold one (`resurrection_button_class()`). Before you call `show_enemies()` on a
   page that only shows a stored fight, set the global `$options` from the stored fight: its `type` picks the portraits.
 - **Its win and its loss** (maintenance task 53). `forestvictory()` and `forestdefeat()` take what they took, and give and
   take what they did. Their words are now the answer ("What just happened" in section 3): the foe's name in the heading, a

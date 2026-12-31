@@ -761,7 +761,7 @@ class PapersHttpTests(unittest.TestCase):
                 self.assertIn(f'aria-label="Report: {html.escape(shown).replace("&#x27;", "&#039;")}"', body)
                 self.assertEqual(YOURS, wayout(body))
                 asked = self.page(client.request('mail.php?op=del', self.form(body, 'mail.php?op=del')), 200, 'Ye Olde Poste Office')
-                self.assertIn(f'Delete this letter? {shown} It was written by Page Maren.', said(asked))
+                self.assertIn(f'Delete This Letter? {shown} It was written by Page Maren.', said(asked))
                 report = self.open(client, f'petition.php?letter={number}')
                 self.assertEqual(shown, html.unescape(re.search(r'<blockquote class="rz-reported"><p class="rz-reported-name">(.*?)</p>', report)[1]))
 
@@ -778,7 +778,7 @@ class PapersHttpTests(unittest.TestCase):
         self.assertEqual(403, client.request('mail.php?op=del', {**fields, 'csrf_token': '0' * 64, 'confirmed': '1'})[0])
         asked = self.page(client.request('mail.php?op=del', fields), 200, 'Ye Olde Poste Office')
         self.assertEqual(YOURS, wayout(asked))
-        for line in ('Delete this letter?', "Tonight's hunt", 'It was written by Page Maren.', "It can't be brought back.", 'Delete It', 'Cancel'):
+        for line in ('Delete This Letter?', "Tonight's hunt", 'It was written by Page Maren.', "It can't be brought back.", 'Delete It', 'Cancel'):
             self.assertIn(line, said(asked))
         self.assertIn(f'<a class=\'button\' href="mail.php?op=read&amp;id={number}">Cancel</a>', asked)
         self.assertEqual(1, len(self.mails(client.acctid)))
@@ -969,6 +969,23 @@ class PapersHttpTests(unittest.TestCase):
                 self.assertEqual((kept['subject'], kept['body']), (self.mails(other)[-1]['subject'], self.mails(other)[-1]['body']))
                 self.assertEqual(EXPIRED, why(self.page(self.send(client, kept), 409, 'Write a Letter')))
                 self.assertEqual(before + 1, len(self.mails(other)))
+
+    def test_the_limits_line_in_a_hosts_own_words(self):
+        """With the numbers where they put them (maintenance task 89b), and the letter kept as in every refusal."""
+        client = self.hero('PapersLimited')
+        self.account('PapersLimitedOther')
+        self.setting('mail_send_limit', 1)
+        address, typed = 'mail.php?op=write&to=PapersLimitedOther', {'subject': 'Again', 'body': 'And more.'}
+        self.sent(client, self.write(client, address, subject='First', body='First'))
+        self.query("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('en','mail',?,'Wait %3$s: %1$s in %2$s is 100%% enough.','tests','1')",
+                   ['Your message was not sent: you can send %s message in %s. Try again in %s. Nothing was changed.'])
+        try:
+            again = self.page(self.send(client, self.write(client, address, **typed)), 429, 'Write a Letter')
+            self.assertRegex(why(again), r'\AWait \d+ minutes: 1 in 10 minutes is 100% enough\.\Z')
+            kept = self.form(again, 'mail.php?op=send')
+            self.assertEqual(typed, {k: kept[k] for k in typed})
+        finally:
+            self.query("DELETE FROM translations WHERE author='tests'")
 
     def test_where_no_letter_can_be_written_the_words_are_there_to_copy(self):
         client = self.hero('PapersCopies')

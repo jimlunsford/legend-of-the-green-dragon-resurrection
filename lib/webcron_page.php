@@ -137,6 +137,7 @@ function resurrection_webcron_ways(array $status, int $now): string {
     $schedule = ['name' => (string)translate_inline('A schedule on your server'), 'picture' => resurrection_staff_number(1),
         'line' => [[(string)translate_inline("Best. In your hosting panel, run %s in the game's folder, every 15 minutes."), 'php cron.php']]];
     if ($run === null) $schedule['state'] = [(string)translate_inline('Never seen'), false, true];
+    elseif ($run['path'] === 'cli' && $run['result'] === 'failed') $schedule['state'] = [(string)translate_inline('The Last Run Failed'), false, true];
     elseif ($run['path'] === 'cli' && !$late) $schedule['state'] = [(string)translate_inline('Working'), true, true];
     $name = (string)translate_inline('A web address');
     $press = static fn (string $op, string $label): string => resurrection_staff_press($label, 'configuration.php?op=' . $op, resurrection_action_fields(str_replace('_', '-', $op), resurrection_webcron_context($status)), $name, once: true);

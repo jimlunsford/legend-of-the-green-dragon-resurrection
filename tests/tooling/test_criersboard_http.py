@@ -975,7 +975,7 @@ class CriersBoardHttpTests(unittest.TestCase):
                 before = self.everything()
                 out = self.press(client, body, 'delete', ('id', str(mine)))
                 head, thing, said, button, (action, fields), cancel = self.question(out)
-                self.assertEqual(('Take down your notice?', 'Mine to take down', lines, 'Take It Down', tab('yours')), (head, thing, said, button, cancel))
+                self.assertEqual(('Take Down Your Notice?', 'Mine to take down', lines, 'Take It Down', tab('yours')), (head, thing, said, button, cancel))
                 self.assertEqual(("The Crier's Board", ('The Board', tab('yours')), []), (title(out), wayout(out), menu(out)))
                 self.assertEqual(before, self.everything(), 'the question changes nothing')
                 _, out = self.page(client, action, data=fields)
@@ -992,7 +992,7 @@ class CriersBoardHttpTests(unittest.TestCase):
         body = self.see(client, me, tab('replies'))
         out = self.press(client, body, 'delete', ('id', str(reply)))
         head, thing, said, _, (action, fields), cancel = self.question(out)
-        self.assertEqual(('Take down your reply?', 'My answer back', [], tab('replies')), (head, thing, said, cancel))
+        self.assertEqual(('Take Down Your Reply?', 'My answer back', [], tab('replies')), (head, thing, said, cancel))
         _, out = self.page(client, action, data=fields)
         self.assertEqual(('Replies', True), (tabs(out)[2][0], tabs(out)[2][2]))
         self.assertEqual(['Asked', 'Answered'], [r[2] for r in self.rows()])
@@ -1572,7 +1572,7 @@ class CriersBoardHttpTests(unittest.TestCase):
             self.assertEqual(4, len(tabs(body)))
             self.assertEqual(['Theirs', 'Mine'], words_of(body))
             self.assertEqual(('Report a Notice', True), (title(self.press(client, body, 'report', ('id', str(theirs)))), True))
-            self.assertEqual('Take down your notice?', self.question(self.press(client, self.see(client, me, BOARD), 'delete', ('id', str(mine))))[0])
+            self.assertEqual('Take Down Your Notice?', self.question(self.press(client, self.see(client, me, BOARD), 'delete', ('id', str(mine))))[0])
         template = ROOT / 'templates/resurrection.htm'
         kept = template.read_text()
         try:

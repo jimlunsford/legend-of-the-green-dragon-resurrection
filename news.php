@@ -60,10 +60,10 @@ $near = static function (int $other) use ($today): string {
 	if (is_blocked($link)) return "";
 	addnav("", $link);
 	$there = $today->modify("-$other days");
-	return "<a href='$link' class='button' aria-label='".resurrection_plain_text(resurrection_day_words($there, true))."'>".resurrection_plain_text(translate_inline($there->format("l"), "datetime"))."</a>";
+	return "<a href='$link' class='button' aria-label='".resurrection_plain_text(resurrection_news_day_words($there, true))."'>".resurrection_plain_text(translate_inline($there->format("l"), "datetime"))."</a>";
 };
 rawoutput("<nav class='rz-daynav' aria-label='".resurrection_plain_text(translate_inline("Day"))."'><span>".($offset < $farthest ? $near($offset+1) : "")."</span><h2><time datetime='".$day->format("Y-m-d")."'>"
-	.resurrection_plain_text(resurrection_day_words($day, true))."</time></h2><span>".($offset > 0 ? $near($offset-1) : "")."</span></nav>");
+	.resurrection_plain_text(resurrection_news_day_words($day, true))."</time></h2><span>".($offset > 0 ? $near($offset-1) : "")."</span></nav>");
 
 $html = "";
 while ($row = db_fetch_assoc($result)) {

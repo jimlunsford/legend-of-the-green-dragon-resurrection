@@ -761,7 +761,7 @@ class StaffRecordsHttpTests(unittest.TestCase):
         self.small_page(client, re.sub(r'newsid=\d+', 'newsid=4294967295', action), 404, 'Daily News', 'This news line no longer exists.', way, fields)
         self.allow(client.acctid, action)
         question = self.page(client.request(action, fields), 200, 'Daily News')
-        self.assertIn('Delete this news line?', question)
+        self.assertIn('Delete This News Line?', question)
         self.assertIn('A line of the records', text(question))
         self.assertEqual([way], [(shell.normal(href), label) for href, label in shell.WAYOUT.findall(question)])
         self.assertEqual(1, len(self.query("SELECT newsid FROM news WHERE newstext='A line of the records'")))

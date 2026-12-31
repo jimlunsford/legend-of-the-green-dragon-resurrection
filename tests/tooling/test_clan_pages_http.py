@@ -978,7 +978,7 @@ class ClanPagesHttpTests(unittest.TestCase):
         request = self.form(body, f'clan.php?op=membership&member={yolanda}', 'clanaction', 'remove')
         before = self.state()
         head, thing, lines, button, answered, cancel = self.question(self.post(me, request))
-        self.assertEqual(('Turn down this application?', 'Farmgirl Yolanda',
+        self.assertEqual(('Turn Down This Application?', 'Farmgirl Yolanda',
                           ['They stay out of your clan. They can ask again.', 'Their unread application notices to the officers are deleted.'], 'Turn Down'),
                          (head, thing, lines, button))
         self.assertEqual(before, self.state())
@@ -993,7 +993,7 @@ class ClanPagesHttpTests(unittest.TestCase):
         body = self.get(me, 'clan.php?op=membership')
         request = self.form(body, f'clan.php?op=membership&member={brannock}', 'clanaction', 'remove')
         head, thing, lines, button, answered, _ = self.question(self.post(me, request))
-        self.assertEqual(('Remove this member from your clan?', 'Knight Brannock', 'Remove From Clan'), (head, thing, button))
+        self.assertEqual(('Remove This Member From Your Clan?', 'Knight Brannock', 'Remove From Clan'), (head, thing, button))
         self.assertEqual('This cannot be undone: to come back they must apply again, and an officer must accept them.', lines[1])
         answers = self.together(me, answered)
         self.assertEqual([200, 409], [status for status, _, _ in answers])
@@ -1182,7 +1182,7 @@ class ClanPagesHttpTests(unittest.TestCase):
     def ask_to_leave(self, client):
         body = self.get(client, 'clan.php?op=withdrawconfirm', 'Order of the Ember')
         head, thing, lines, button, answered, cancel = self.question(body)
-        self.assertEqual(('Are you sure you want to withdraw from your clan?', 'Order of the Ember', 'Leave the Clan', 'clan.php'), (head, thing, button, cancel))
+        self.assertEqual(('Are You Sure You Want to Withdraw From Your Clan?', 'Order of the Ember', 'Leave the Clan', 'clan.php'), (head, thing, button, cancel))
         self.assertEqual(('Clan Hall', 'clan.php'), wayout(body))
         return lines, answered
 
@@ -1399,6 +1399,60 @@ class ClanPagesHttpTests(unittest.TestCase):
                 self.assertEqual([], self.query('SELECT acctid FROM accounts WHERE acctid=?', [me.acctid]))
                 self.assertEnded(clan, asked, watch, other, EMPTY_LETTER)
                 self.setting('fixture_clan_does', '')
+
+    def unmade(self, staff, who, login):
+        """A character deleted by the staff, by way of the question."""
+        body = self.post(staff, self.form(self.get(staff, f'user.php?op=search&q={login}'), f'user.php?op=del&userid={who}'))
+        form = Tree(body).root.one('section', 'rz-staff-question').one('form')
+        status, _, body = staff.request(form.attrs['action'], {i.attrs['name']: i.attrs.get('value', '') for i in form.find('input', type='hidden')})
+        self.assertEqual(200, status, body[:600])
+        self.assertEqual([], self.query('SELECT acctid FROM accounts WHERE acctid=?', [who]))
+
+    def test_a_clan_ends_with_its_last_members_character_whatever_the_rank(self):
+        """At once, as when they leave; before maintenance task 89b only with a leader's."""
+        staff = self.hero('UnmakesLast', superuser=0xffffff)
+        for rank, name in ((MEMBER, 'Member'), (OFFICER, 'Officer'), (LEADER, 'Leader'), (FOUNDER, 'Founder')):
+            with self.subTest(name):
+                clan, asked, watch, other = self.ending('Last' + name)
+                last = self.mate(f'Last{name}Me', clan, rank)
+                self.setting('fixture_clan_does', 'ends')
+                self.setting('fixture_clan_ended', '')
+                self.unmade(staff, last, f'Last{name}Me')
+                self.assertEqual(f'{clan} ', self.query("SELECT value FROM settings WHERE setting='fixture_clan_ended'")[0]['value'], 'the hook is called once')
+                self.assertEnded(clan, asked, watch, other, EMPTY_LETTER)
+                self.setting('fixture_clan_does', '')
+
+    def test_who_leads_when_a_members_character_is_deleted_and_others_stay(self):
+        """The highest of them after a leader, as in 1.1.2, and after a founder where no leader or founder stays (maintenance task 89b),
+        among equals who was there first. After anybody else nobody's rank changes. The clan stands, with whoever had asked to join it."""
+        staff = self.hero('UnmakesOne', superuser=0xffffff)
+        cases = (
+            ('Founder', FOUNDER, ((MEMBER, 9), (OFFICER, 3)), (MEMBER, LEADER)),
+            ('Founder', FOUNDER, ((OFFICER, 3), (OFFICER, 9)), (OFFICER, LEADER)),
+            ('Founder', FOUNDER, ((MEMBER, 9), (MEMBER, 3)), (LEADER, MEMBER)),
+            ('Founder', FOUNDER, ((LEADER, 3), (OFFICER, 9)), (LEADER, OFFICER)),
+            ('Founder', FOUNDER, ((FOUNDER, 3), (OFFICER, 9)), (FOUNDER, OFFICER)),
+            ('Leader', LEADER, ((MEMBER, 9), (OFFICER, 3)), (MEMBER, LEADER)),
+            ('Leader', LEADER, ((LEADER, 3), (OFFICER, 9)), (LEADER, OFFICER)),
+            ('Officer', OFFICER, ((MEMBER, 9), (OFFICER, 3)), (MEMBER, OFFICER)),
+            ('Officer', OFFICER, ((LEADER, 3), (MEMBER, 9)), (LEADER, MEMBER)),
+            ('Member', MEMBER, ((MEMBER, 9), (MEMBER, 3)), (MEMBER, MEMBER)),
+            ('Member', MEMBER, ((FOUNDER, 3), (OFFICER, 9)), (FOUNDER, OFFICER)),
+        )
+        self.setting('fixture_clan_does', 'ends')
+        self.setting('fixture_clan_ended', '')
+        for number, (name, rank, others, after) in enumerate(cases):
+            with self.subTest(gone=name, others=others):
+                clan, asked, watch, other = self.ending(f'Stay{number}')
+                gone = self.mate(f'Stay{number}Gone', clan, rank)
+                staying = [self.mate(f'Stay{number}N{i}', clan, held, joined=days) for i, (held, days) in enumerate(others)]
+                self.unmade(staff, gone, f'Stay{number}Gone')
+                self.assertEqual(list(after), [self.clanstate(who)[1] for who in staying])
+                self.assertEqual([(clan, APPLICANT)] * 2, [self.clanstate(who) for who in asked])
+                self.assertEqual(sorted([clan, watch]), sorted(int(row['clanid']) for row in self.clans()))
+                self.assertEqual([[]] * 5, [self.letters(who) for who in (*staying, *asked, other)])
+        self.assertEqual('', self.query("SELECT value FROM settings WHERE setting='fixture_clan_ended'")[0]['value'], 'no clan ended')
+        self.setting('fixture_clan_does', '')
 
     def test_leaving_when_the_clan_changed_since_the_question(self):
         clan = self.clan()

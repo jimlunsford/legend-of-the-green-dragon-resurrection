@@ -55,7 +55,7 @@ OFFERED = {
     16: 'Moderation and bios and rude words; delete any comment',
     16384: "Moderate the clan halls' comments",
     131072: 'Moderation audit: see and restore deleted comments',
-    32: 'Contributor points *',
+    32: 'Contributor Points *',
     4096: 'Message of the day',
     67108864: 'Post comments and send mail as the game master',
     4: 'Creatures and masters and taunts',
@@ -443,7 +443,7 @@ class PlayersAdminHttpTests(unittest.TestCase):
         for bit, old in NOT_OFFERED.items():
             self.assertNotIn(bit, boxes)
             self.assertNotIn(old, text(content(page)))
-        # 1.1.2's labels for the flags still offered are gone too ("Manage Donations" guards Contributor points).
+        # 1.1.2's labels for the flags still offered are gone too ("Manage Donations" guards Contributor Points).
         for old in ('MEGA USER', 'Manage Donations', 'Execute Raw SQL', 'Edit Game Configurations', 'Grotto access', 'Infinite Days'):
             self.assertNotIn(old, text(content(page)))
         self.assertEqual(['Every flag', 'Players', 'World', 'Game and Records', 'Staff and testing'],
@@ -584,7 +584,7 @@ class PlayersAdminHttpTests(unittest.TestCase):
         hops = self.follow(browser, 'user.php?op=delban', list(fields.items()))
         self.assertEqual(200, hops[-1][1])
         question = text(hops[-1][3])
-        self.assertIn('Lift this ban?', question)
+        self.assertIn('Lift This Ban?', question)
         self.assertIn('It stops 7 accounts, which can sign in again at once.', question)
         self.assertEqual(1, self.count("SELECT COUNT(*) AS n FROM bans WHERE ipfilter='198.18.15.'"))
         action, fields = self.form(hops[-1][3], lambda a: a == 'user.php?op=delban')

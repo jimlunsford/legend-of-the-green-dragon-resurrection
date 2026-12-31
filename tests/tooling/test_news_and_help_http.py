@@ -381,7 +381,7 @@ class NewsAndHelpHttpTests(unittest.TestCase):
         self.assertIn('moderate.php', body)
         address, fields, _ = next(form for form in forms(body) if form[0].startswith('superuser.php?op=newsdelete'))
         asked = self.page(staff.request(address, fields), 200, NEWS)
-        self.assertIn('Delete this news line?', asked)
+        self.assertIn('Delete This News Line?', asked)
         self.assertEqual(2, len(self.query('SELECT newsid FROM news')))
         self.assertEqual((303, True), (lambda answer: (303 if answer[0] in (302, 303) else answer[0], answer[1]['Location'].startswith('news.php')))(staff.request(address, {**self.form(asked, address), 'confirmed': '1'})))
         self.assertEqual(['A good line.'], [row['newstext'] for row in self.query('SELECT newstext FROM news')])

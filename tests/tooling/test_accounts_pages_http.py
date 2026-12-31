@@ -363,7 +363,7 @@ class AccountsPagesHttpTests(unittest.TestCase):
         def ask():
             body = self.show(keeper, 'user.php?q=AcctDoomed')
             body = self.send(keeper, address, self.form(body, address), title='Accounts')
-            self.assertIn('Delete this account?', words(content(body)))
+            self.assertIn('Delete This Account?', words(content(body)))
             return self.form(body, address)
         self.does('keeps')
         body = self.send(keeper, address, ask(), title='Accounts')
@@ -658,9 +658,9 @@ class AccountsPagesHttpTests(unittest.TestCase):
         keeper = self.staff()
         petition = '&returnpetition=12'
         for field, name, line, label, question, button, said, wrote in (
-                ('newday', 'Give a new day', 'Their turns and daily events start over on their next page.', 'Give', 'Grant this account a new day?', 'Grant New Day', 'Done. A new day starts on their next page.', {'lasthit': None}),
-                ('fixnavs', 'Get them unstuck', 'For a player on a page with no way out.', 'Unstick', "Fix this account's navigation?", 'Fix Broken Navs', 'Done. What held them where they were is cleared.', {'allowednavs': '', 'restorepage': '', 'specialinc': ''}),
-                ('clearvalidation', 'Let them in without confirming', 'Their email stays unconfirmed.', 'Allow', 'Let this account sign in without confirming its email address?', 'Allow sign-in without confirmation',
+                ('newday', 'Give a new day', 'Their turns and daily events start over on their next page.', 'Give', 'Grant This Account a New Day?', 'Grant New Day', 'Done. A new day starts on their next page.', {'lasthit': None}),
+                ('fixnavs', 'Get them unstuck', 'For a player on a page with no way out.', 'Unstick', "Fix This Account's Navigation?", 'Fix Broken Navs', 'Done. What held them where they were is cleared.', {'allowednavs': '', 'restorepage': '', 'specialinc': ''}),
+                ('clearvalidation', 'Let them in without confirming', 'Their email stays unconfirmed.', 'Allow', 'Let This Account Sign In Without Confirming Its Email Address?', 'Allow sign-in without confirmation',
                  'Done. They can sign in without confirming their email.', {'emailvalidation': ''})):
             with self.subTest(press=name):
                 acctid = self.whole(login='AcctPress' + field, lasthit='2026-12-01 01:02:03', allowednavs='a:1:{s:10:"forest.php";b:1;}', restorepage='forest.php', specialinc='module:x', emailvalidation='abc')

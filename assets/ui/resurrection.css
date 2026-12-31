@@ -6,7 +6,7 @@
   used in a media query. Plain CSS, no build step, no request outside the game.
 */
 @import url('fonts.css?v=9cdede330893');
-@import url('tokens.css?v=c1755bfdb124');
+@import url('tokens.css?v=54562956761a');
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -476,7 +476,6 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-admin-table .rz-actions > form { display: inline-flex; margin: 0; }
 .rz-petition-badge-name { font-weight: var(--weight-ui-medium); }
 .rz-admin-summary { color: var(--muted); margin: 8px 0; }
-.rz-admin-back { margin: 0 0 12px; }
 .rz-pager .rz-pager-current { border-color: var(--accent); color: var(--accent); }
 .rz-pager .rz-pager-gap { align-self: center; color: var(--muted); }
 /* What only the staff's pages made of parts use is in staff.css (maintenance task 74). A list's filter: a row of links, the chosen one marked in words for screen readers by aria-current. */
@@ -979,9 +978,11 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 }
 .rz-stathead + .rz-statrow { border-top: 0; }
 .rz-statlabel { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
-/* A companion's "172/180" stays on one line; a long name wraps instead (Maintenance task 47). */
+/* A companion's "172/180" stays on one line; a long name wraps instead (Maintenance task 47), and one of a single long word
+   breaks (maintenance task 89b). */
 .rz-numbers { white-space: nowrap; }
 .rz-statvalue { text-align: right; font-weight: var(--weight-ui-bold); overflow-wrap: anywhere; min-width: 0; }
+.rz-statvalue:has(> .rz-numbers) { flex: none; }
 .rz-statbuff { overflow-wrap: anywhere; }
 
 /*
@@ -1153,9 +1154,9 @@ a.hotmotd { color: var(--accent); }
 
 /*
   The battle screen (Phase 5 task 10, lib/battle_view.php; maintenance task 52, "The fight page" in docs/UI-DESIGN-SPEC.md).
-  From the top: the fighter cards, the bar with Fight and Run, this round's lines, the result block, then the special
-  abilities, automatic fighting and a superuser's actions. The picture over it is a strip, so that all of a round is on
-  the first screen.
+  From the top: the fighter cards, the bar with Fight and Run, automatic fighting, this round's lines, the result block, then
+  the special abilities and a superuser's actions. The picture over it is a strip, so that all of a round is on the first
+  screen.
 */
 .rz-main-fight > .rz-scene { height: var(--scene-height-fight); }
 .rz-main-fight > .rz-scene .rz-scene-img { object-position: center 62%; }
@@ -1250,12 +1251,44 @@ a.hotmotd { color: var(--accent); }
 .rz-battle-group .rz-two { overflow-wrap: anywhere; }
 .rz-battle-group .rz-two b { font-size: 16px; font-weight: var(--weight-ui-medium); }
 .rz-battle-group .rz-two small { color: var(--muted); }
+/*
+  Automatic fighting (maintenance task 89b): one row right under Fight and Run, on a phone under the cards, of two or three
+  buttons as wide as each other, so that the next press is where the last one was, however many rounds went by. Its heading
+  is a screen reader's.
+*/
+.rz-battle-group-auto { margin-bottom: 16px; }
+.rz-content .rz-battle-group-auto > .rz-battle-grouphead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rz-battle-group-auto > .rz-battle-buttons { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+.rz-battle-group-auto form { display: flex; min-width: 0; }
+.rz-content .rz-battle-group-auto .button { width: 100%; min-width: 0; min-height: var(--touch-target); padding: 4px 8px; font-size: var(--size-ui); line-height: 1.25; text-align: center; white-space: normal; }
+
 /* Two columns in little more than a phone's width: the portraits and the abilities' buttons are the phone's size. */
 @media (max-width: 720px) {
   .rz-fighter-portrait { width: var(--portrait-width-foe-phone); }
   .rz-fighter-companion .rz-fighter-portrait { width: 28px; margin: 0 14px; }
   .rz-content .rz-battle-group-special .button { gap: 8px; padding: 6px 8px; }
   .rz-battle-group .rz-two b { font-size: 15px; }
+}
+/*
+  Where two columns are narrowest, just over a phone's width and just where the character panel comes beside the page
+  (maintenance task 89b): a fighter's hit points take two lines at most, a fallen one's too, and a foe's long name, an
+  ability's and the words of what a race gives stand whole.
+*/
+@media (min-width: 601px) and (max-width: 690px), (min-width: 901px) and (max-width: 975px) {
+  .rz-fighters { gap: 8px; }
+  .rz-fighter { gap: 8px; padding: 8px; }
+  .rz-fighter-portrait { width: var(--portrait-width-foe-narrow); }
+  .rz-fighter-companion .rz-fighter-portrait { width: 28px; margin: 0 8px; }
+  .rz-fighter-hp { gap: 0 4px; font-size: 14px; }
+  .rz-fighter-change { font-size: var(--size-ui); }
+  .rz-content .rz-fighter-name { font-size: var(--size-ui); }
+  .rz-content .rz-battle-group-auto .button { gap: 6px; padding: 4px 3px; }
+  .rz-content .rz-battle-group-special .button { gap: 8px; padding: 6px 8px; }
+  .rz-battle-group .rz-two b { font-size: 15px; }
+  .rz-choice { padding: 12px; }
+  .rz-choice-top { gap: 10px; }
+  .rz-choice-top > .rz-choice-art { width: 72px; }
+  .rz-gives { gap: 6px; font-size: 15px; }
 }
 
 /*
@@ -1980,28 +2013,6 @@ a.hotmotd { color: var(--accent); }
 .rz-pagenav .rz-navitem { width: auto; max-width: 100%; padding: 6px 14px 6px 8px; border: 1px solid var(--input-border); }
 .rz-pagenav .rz-navitem:hover { border-color: var(--accent); }
 
-/* Maintenance task 14: sections of This page's links inside a disclosure (the module settings on the Settings pages). */
-.rz-navmore { flex: 1 1 100%; min-width: 0; }
-.rz-navmore-summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--touch-target);
-  padding: 6px 14px;
-  border: 1px solid var(--input-border);
-  border-radius: var(--radius-control);
-  font-family: var(--font-ui);
-  font-weight: var(--weight-ui-medium);
-  color: var(--text);
-  cursor: pointer;
-  list-style: none;
-}
-.rz-navmore-summary::-webkit-details-marker { display: none; }
-.rz-navmore-summary::after { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
-.rz-navmore[open] > .rz-navmore-summary::after { transform: translateY(2px) rotate(225deg); }
-.rz-navmore-summary:hover { border-color: var(--accent); }
-.rz-navmore-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-
 /* A desktop shows the navigation's contents with the Menu closed, where the browser can (::details-content). */
 @supports selector(::details-content) {
   @media (min-width: 901px) {
@@ -2491,6 +2502,7 @@ a.hotmotd { color: var(--accent); }
   .rz-battle .rz-key { display: none; }
   .rz-battle-log { margin-bottom: 16px; font-size: 16px; }
   .rz-battle-group { margin-bottom: 16px; }
+  .rz-content .rz-battle-group-auto .button { padding: 4px; font-size: 14px; }
   .rz-battle-group-special .rz-battle-buttons { grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); }
   .rz-content .rz-battle-group-special .button { padding: 6px 2px; text-align: center; }
   .rz-battle-group .rz-two b { font-size: 14px; }
@@ -2625,8 +2637,6 @@ a.hotmotd { color: var(--accent); }
   .rz-filter-chip {
     min-height: var(--touch-target); min-width: var(--touch-target);
   }
-  .rz-admin-back > a { display: inline-flex; align-items: center; }
-  .rz-admin-back > a { min-height: var(--touch-target); }
   .rz-admin-table td.rz-row-actions { min-width: 0; }
 
   /*
@@ -2803,9 +2813,6 @@ a.hotmotd { color: var(--accent); }
   .rz-pagenav { padding: 12px; }
   .rz-pagenav-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rz-pagenav .rz-navitem { width: 100%; }
-  .rz-navmore { grid-column: 1 / -1; }
-  .rz-navmore-summary { width: 100%; }
-  .rz-navmore-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* No More section when it holds nothing: staff pages have no MoTD or petition control. */
   .rz-staff .rz-more:has(.rz-more-links:empty) { display: none; }
   /* The shops (maintenance task 58): the buttons narrower, the spending under the card's words, the question's buttons across the card. */
@@ -2942,6 +2949,8 @@ a.hotmotd { color: var(--accent); }
 /* The narrowest phones: a tile is 80px wide inside, and every word of the game's names fits but Haberdashery, which is hyphenated
    where the browser can. */
 @media (max-width: 360px) { .rz-place > b { padding-left: 0; padding-right: 0; font-size: 13px; hyphens: auto; } }
+/* "Races and Level 8", the gallery's list of walls as it opens, stays whole beside its arrow at 320px (maintenance task 89b). */
+@media (max-width: 360px) { .rz-content .rz-wallpick select { padding-left: 8px; padding-right: 0; } .rz-content .rz-wallpick .button { padding: 0 10px; } }
 /* "Hedgehog!" stays whole at 320px, three baskets a row (Maintenance task 64). */
 @media (max-width: 360px) { .rz-baskets b { font-size: 13px; } }
 /* "Haberdashery" beside its way out, and a village's name beside its button, stay whole at 320px (Maintenance task 66). */
@@ -2981,6 +2990,8 @@ a.hotmotd { color: var(--accent); }
 .rz-boardline > form { margin: 0; }
 .rz-content .rz-boardline .button { margin: 0; }
 .rz-content .rz-notices { margin: 0 0 16px; }
+/* One player's notices: Follow and Block, which have 4px of their own under them, stand 16px over the first (maintenance task 89b). */
+.rz-content > div:not([class]) + .rz-notices { margin-top: 12px; }
 .rz-notices > .rz-notice:first-child { border-top: 1px solid var(--border); }
 .rz-notice-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .rz-notice-acts > form { margin: 0; }

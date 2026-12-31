@@ -145,8 +145,8 @@ The other 313 are too many to list here: their checksums are in `portraits/SHA25
 
 | File | SHA-256 |
 |---|---|
-| `portraits/SHA256SUMS` | `23097b1bc04438c13b6376fc39cf8543e96bc8556ea17ed95cc661bce445a21e` |
-| `portraits/creature/kit.json` | `a9055f530a98a749c4ffd0fb39b6fda0669270e2f21d6f85bfc7cc6dbff79b7c` |
+| `portraits/SHA256SUMS` | `196fd1f430da937bc4b7f1840629b650541862c1c6322ee2a0d1b8ff47c67ad2` |
+| `portraits/creature/kit.json` | `623f3996cb0a922b32be9d7af6011a7fed40b23ecd580938b1494f712ad3cf48` |
 
 ### kit.json
 
@@ -154,7 +154,8 @@ The other 313 are too many to list here: their checksums are in `portraits/SHA25
 the creature's seeded name, level and weapon), `master` (by masterid, with the same), `special` (`green-dragon`, its
 name), `fallback` (by type, its name), and `paths`, where each group's files go. It draws nothing. `src/Ui/Art.php`
 reads names from it for the portrait a player chooses, and Thornquill's Gallery (`modules/gallery.php`) reads the
-names and levels.
+names and levels. Maintenance task 89b put the space after the comma in "Vampirus, the Bat God", here and in the title of
+`portraits/creature/221.svg`, as task 89 did in the game; the drawing is the same line for line.
 
 To add a portrait or change one:
 
@@ -178,7 +179,8 @@ The icons, approved by Jim on 2026-12-22: 20 solid drawings on a 24px grid (`vie
 color by meaning with shades of it, drawn at 16px. 18 stand beside the character panel's labels (and the phone
 header's), each named for its English label, lowercased. Two are marks a page draws by name, with alt text: `mail`, the
 link beside a player's name on the warrior list (`list.php`) and on a bio page (`bio.php`) that writes to them, and
-`new`, beside a bio newer than the viewer's last look on the staff's bios page (`bios.php`). The dragon eye,
+`new`, which stood beside a bio newer than the viewer's last look on the staff's bios page (`bios.php`) until maintenance
+task 76: the page says "New" there in words, and no page draws the mark. The dragon eye,
 `brand/resurrection-eye.svg`, was redrawn in the same batch; its checksum is pinned in `tests/tooling/test_favicon.py`.
 They use only colors already in the art palette. Each is under 16 KB.
 

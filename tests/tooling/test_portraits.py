@@ -80,11 +80,6 @@ def same_name(seeded, drawn):
     return re.fullmatch(pattern, drawn) is not None
 
 
-# The one creature whose name has changed since its portrait was drawn, and what the kit and the portrait still say (maintenance
-# task 89 put the space after his comma, and changed no art).
-RENAMED = {'221': ('Vampirus, the Bat God', 'Vampirus,the Bat God')}
-
-
 class PortraitKitTests(unittest.TestCase):
 
     @classmethod
@@ -115,8 +110,7 @@ class PortraitKitTests(unittest.TestCase):
         self.assertEqual(sorted(creatures, key=int), sorted(self.kit['creature'], key=int))
         for creatureid, (name, level, weapon) in creatures.items():
             entry = self.kit['creature'][creatureid]
-            now, drawn = RENAMED.get(creatureid, (name, name))
-            self.assertEqual((name, drawn, level, weapon), (now, entry['name'], entry['level'], entry['weapon']), creatureid)
+            self.assertEqual((name, level, weapon), (entry['name'], entry['level'], entry['weapon']), creatureid)
         self.assertEqual(sorted(masters, key=int), sorted(self.kit['master'], key=int))
         for masterid, (name, level, weapon) in masters.items():
             entry = self.kit['master'][masterid]

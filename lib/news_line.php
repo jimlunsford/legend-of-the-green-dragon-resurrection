@@ -162,7 +162,7 @@ function resurrection_news_first_words(string $text): string {
  * A day in words, "Tuesday, December 22", its year only when it is not this one; without $weekday "December 22". Each name goes
  * through the translator in the namespace of the game's other dates.
  */
-function resurrection_day_words(DateTimeInterface $day, bool $weekday = false): string {
+function resurrection_news_day_words(DateTimeInterface $day, bool $weekday = false): string {
     return ($weekday ? translate_inline($day->format('l'), 'datetime') . ', ' : '') . translate_inline($day->format('F'), 'datetime') . ' ' . $day->format('j')
         . ($day->format('Y') === date('Y') ? '' : ', ' . $day->format('Y'));
 }

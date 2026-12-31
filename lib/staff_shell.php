@@ -11,7 +11,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * - the header: a Staff mark ({staffmark}) and the Mail control; no character panel, no race portrait, no MoTD or
  *   Petition for Help control and no petition badges (Petitions in the navigation says its count in words);
  * - the side navigation ({navstart}{nav}{navend}, from the staffnavstart and staffnavend parts): Staff Home, then
- *   Players, World, Game and Records, then Back to the game, only the entries the account's flags allow, the current
+ *   Players, World, Game and Records, then Back to the Game, only the entries the account's flags allow, the current
  *   page's entry marked aria-current; on a phone it is a Menu at the top that opens with no script (details/summary);
  * - the page's own links (its addnav() links) under "This page" ({pagenav}), above the content, where it has any;
  * - the staff's own stylesheet, assets/ui/staff.css, in the head, which no other page links (maintenance task 74).
@@ -56,7 +56,7 @@ const RESURRECTION_STAFF_ENTRIES = [
     'moderation' => ['Players', 'Moderation', 'moderate.php', SU_EDIT_COMMENTS],
     'donators' => ['Players', 'Contributor Points', 'donators.php', SU_EDIT_DONATIONS],
     'bios' => ['Players', 'Bios', 'bios.php', SU_EDIT_COMMENTS],
-    'motd' => ['Players', 'Message of the day', 'motd.php', SU_POST_MOTD],
+    'motd' => ['Players', 'Message of the Day', 'motd.php', SU_POST_MOTD],
     'creatures' => ['World', 'Creatures', 'creatures.php', SU_EDIT_CREATURES],
     'masters' => ['World', 'Masters', 'masters.php', SU_EDIT_CREATURES],
     'weapons' => ['World', 'Weapons', 'weaponeditor.php', SU_EDIT_EQUIPMENT],
@@ -76,7 +76,7 @@ const RESURRECTION_STAFF_ENTRIES = [
     'stats' => ['Records', 'Numbers', 'stats.php', SU_EDIT_CONFIG],
     'referers' => ['Records', 'Referring Sites', 'referers.php', SU_EDIT_CONFIG],
     'audit' => ['Records', 'Moderation Record', 'moderate.php?op=audit', SU_AUDIT_MODERATION],
-    'back' => ['', 'Back to the game', 'village.php', 0],
+    'back' => ['', 'Back to the Game', 'village.php', 0],
 ];
 
 /**
@@ -132,7 +132,7 @@ function resurrection_staff_shell_fold(string $link): void {
     resurrection_staff_shell_state($state, true);
 }
 
-/** Whether the shell shows an entry: the account's flags allow it (Back to the game: superusernav() folded its link). */
+/** Whether the shell shows an entry: the account's flags allow it (Back to the Game: superusernav() folded its link). */
 function resurrection_staff_shell_allows(string $id): bool {
     global $session;
     if (!isset(RESURRECTION_STAFF_ENTRIES[$id])) return false;
@@ -319,7 +319,7 @@ function resurrection_staff_shell_keys(): array {
     $taken = [];
     $keys = [];
     foreach (RESURRECTION_STAFF_GROTTO as [$id, $text]) {
-        // Return to the Mundane was always on the Grotto (superusernav()), so Back to the game keeps its key.
+        // Return to the Mundane was always on the Grotto (superusernav()), so Back to the Game keeps its key.
         if ($id !== 'back' && !resurrection_staff_shell_allows($id)) continue;
         $keys[$id] = resurrection_staff_shell_pick_key(resurrection_staff_shell_translate($text, $id === 'back' ? 'nav' : 'superuser'), $taken);
     }
@@ -465,7 +465,7 @@ function resurrection_staff_shell_heading(string $heading, ?string &$section): s
 
 /**
  * The side navigation's contents: Staff home, the sections with the entries the account's flags allow (the module
- * links at the end of World, as "Module editors"), then Back to the game. Run after the page's own links have their
+ * links at the end of World, as "Module editors"), then Back to the Game. Run after the page's own links have their
  * keys.
  */
 function resurrection_staff_shell_nav(): string {

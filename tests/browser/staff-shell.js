@@ -7,7 +7,7 @@
 //    44px tap target, and the navigation inside it is not shown.
 // 2. The Menu with scripts off, by the real path (no crawl header): the village's Staff home link; on Staff home a tap
 //    on Menu opens it and shows its entries; a tap on Settings opens the Settings page, its Menu closed again; there a
-//    tap on Menu and on Back to the game reaches the village.
+//    tap on Menu and on Back to the Game reaches the village.
 // 3. At 1440 x 900 with scripts off, Staff home shows its navigation with the Menu closed, the summary hidden.
 // node staff-shell.js BASE OUT.json
 const { chromium } = require('playwright');
@@ -349,7 +349,7 @@ const parts = async (browser) => {
     // "Lift" asks; two bans on one address go together.
     await phone(BANS);
     await pressed(page, 'form:has([name=ipfilter][value="192.0.2.7"]) button');
-    check(`${kind}: Lift asks`, await page.$eval('.rz-ask', (e) => [e.querySelector('h2').textContent.trim(), /2 bans stand on it, and both go\./.test(e.textContent)]), ['Lift these bans?', true]);
+    check(`${kind}: Lift asks`, await page.$eval('.rz-ask', (e) => [e.querySelector('h2').textContent.trim(), /2 bans stand on it, and both go\./.test(e.textContent)]), ['Lift These Bans?', true]);
     await measured(page, kind, 'lift', sizes);
     await phone();
     check(`${kind}: lifted`, [await pressed(page, '.rz-ask button'), await said()], [200, ['2 bans are lifted: The address 192.0.2.7']]);
@@ -1112,11 +1112,11 @@ const result_first = [];
       await step('a tap on Settings opens the Settings page, its Menu closed', m.title === 'Settings' && m.current === 'Settings' && m.open === false && m.entriesShown === 0 && m.scrollWidth <= 390);
       await tapMenu();
       const back = await page.$('nav.rz-staffnav .rz-staffnav-back a[href^="village.php"]');
-      await step('there the open Menu offers Back to the game', back && (await back.isVisible()));
+      await step('there the open Menu offers Back to the Game', back && (await back.isVisible()));
       if (back) {
         await Promise.all([page.waitForNavigation(), back.click()]);
         m = await page.evaluate(MEASURE);
-        await step('a tap on Back to the game reaches the village, the player frame', page.url().includes('village.php') && !m.staff && m.open === null);
+        await step('a tap on Back to the Game reaches the village, the player frame', page.url().includes('village.php') && !m.staff && m.open === null);
       }
     }
   }

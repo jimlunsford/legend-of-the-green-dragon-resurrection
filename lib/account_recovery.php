@@ -16,6 +16,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * Tokens, grants, limits and the transport are account mail's (lib/account_mail.php).
  */
 require_once __DIR__ . '/account_mail.php';
+require_once __DIR__ . '/checkban.php';
 require_once __DIR__ . '/../src/Security/Passwords.php';
 
 /** How long one forgot-password response is held where the server cannot finish a response early (seconds, 3.1). */
@@ -38,12 +39,12 @@ function resurrection_account_recovery_staff(array $account): bool {
 }
 
 /**
- * Whether a ban matches the account's last IP or ID: checkban()'s query, without its session and redirect. An account
- * with banoverride, or a staff account, is never banned, as checkban() has it.
+ * Whether a ban matches the account's last IP or ID: checkban()'s query, without its session and redirect. Whom no ban stops is
+ * checkban()'s own rule (resurrection_ban_exempt(), maintenance task 89b; until then a copy of it).
  * @param array<string, mixed> $account
  */
 function resurrection_account_recovery_banned(array $account): bool {
-    if ((int)$account['banoverride'] !== 0 || resurrection_account_recovery_staff($account)) return false;
+    if (resurrection_ban_exempt($account) !== '') return false;
     $rows = db_query('SELECT COUNT(*) AS n FROM ' . db_identifier(db_prefix('bans'))
         . " WHERE ((substring(?,1,length(ipfilter))=ipfilter AND ipfilter<>'') OR (uniqueid=? AND uniqueid<>'')) AND (banexpire IS NULL OR banexpire>=?)", true,
         [(string)$account['lastip'], (string)$account['uniqueid'], date('Y-m-d')]);

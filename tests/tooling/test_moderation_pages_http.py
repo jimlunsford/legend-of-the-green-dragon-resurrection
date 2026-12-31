@@ -894,7 +894,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
         block, unblock = f'bios.php?op=block&userid={rowan}', f'bios.php?op=unblock&userid={rowan}'
         before = self.world()
         question = self.page(self.sent(keeper, block, body), 200, 'Bios')
-        self.assertIn('Block this bio?', words(content(question)))
+        self.assertIn('Block This Bio?', words(content(question)))
         self.assertIn('rz-staffnav', question, 'in the staff\'s frame')
         self.assertEqual(before, self.world())
         answer = self.form(question, block)
@@ -961,8 +961,8 @@ class ModerationPagesHttpTests(unittest.TestCase):
         self.assertEqual([('Page ModeHespera', ['Slow to anger & <b>quick</b>', 'https://example.com/a?b=1&c=2', 'https://example.org/'], ['Block Motto', 'Clear Links']), ('Page ModeCorwin', ['https://example.net/'], ['Clear Links'])],
                          [(row['name'], row['lines'], row['acts']) for row in rows(body)])
         address = lambda op, acctid: f'runmodule.php?module=gallery&op={op}&userid={acctid}&admin=true'
-        for op, acctid, question, line, left in (('block', hespera, 'Block this motto?', "Page ModeHespera's motto is blocked. A letter tells them so.", {'motto': BLOCKED, 'mottoblocked': '1', 'link1': 'https://example.com/a?b=1&c=2', 'link3': 'https://example.org/'}),
-                                                 ('clearlinks', hespera, 'Clear these links?', "Page ModeHespera's links are cleared. A letter tells them so.", {'motto': BLOCKED, 'mottoblocked': '1'}),
+        for op, acctid, question, line, left in (('block', hespera, 'Block This Motto?', "Page ModeHespera's motto is blocked. A letter tells them so.", {'motto': BLOCKED, 'mottoblocked': '1', 'link1': 'https://example.com/a?b=1&c=2', 'link3': 'https://example.org/'}),
+                                                 ('clearlinks', hespera, 'Clear These Links?', "Page ModeHespera's links are cleared. A letter tells them so.", {'motto': BLOCKED, 'mottoblocked': '1'}),
                                                  ('unblock', hespera, None, 'Page ModeHespera can set a motto again. A letter tells them so.', {})):
             with self.subTest(op=op):
                 url = address(op, acctid)

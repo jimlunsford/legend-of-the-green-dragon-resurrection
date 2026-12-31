@@ -236,8 +236,8 @@ function resurrection_core_layout(): array {
  * own code reads it with, so the form shows the value the game uses. SettingDescriptor::declare() would give a declared
  * default, the first choice, or the smallest allowed number (LOGINTIMEOUT showed 300 where the game reads 900). Where
  * the readers disagree, the fresh install's value (lib/installer/installer_default_settings.php), which the help calls
- * the default: gameadminemail (lib/systemmail.php reads postmaster@localhost), allowclans (bio.php reads false),
- * daysperday (the petition primer and FAQ read 2) and barkeep (the drinks module's settings label reads `)Cedrik).
+ * the default: gameadminemail (lib/systemmail.php reads postmaster@localhost), allowclans (bio.php reads false) and
+ * barkeep (the drinks module's settings label reads `)Cedrik).
  * serverlanguages keeps the fresh install's English only, though prefs.php reads 1.1.2's six-language list (a fresh
  * install and step 0008 store the row). pvpattlose and allowgoldtransfer are read as 15 and yes, while a fresh install
  * stores 10 and no, and superuseryommessage as lib/player_mail.php reads it, without the quotes a fresh install stores
@@ -247,7 +247,7 @@ function resurrection_core_layout(): array {
  */
 function resurrection_core_defaults(): array {
 	return [
-		// Server and mail. No row for serverurl reads as no address (lib/server_url.php); none for update_check as on;
+		// Server and Mail. No row for serverurl reads as no address (lib/server_url.php); none for update_check as on;
 		// none for mailfromname as the game's name (lib/systemmail.php, resurrection_mail_from_name()).
 		'serverurl' => '', 'gameadminemail' => 'postmaster@localhost.com', 'mailfromname' => 'Legend of the Green Dragon', 'emailpetitions' => '0',
 		'sourceurl' => 'https://github.com/jimlunsford/legend-of-the-green-dragon-resurrection', 'impressum' => '', 'update_check' => '1',

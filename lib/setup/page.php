@@ -371,7 +371,7 @@ function resurrection_setup_screen_form(string $mode, #[\SensitiveParameter] arr
             . resurrection_setup_field('db_user', 'User', 'text', $value('db_user'), '', true, $said('db_user'))
             . resurrection_setup_field('db_pass', 'Password', 'password', '', '', true, $said('db_pass'))
             . resurrection_operator_fold('The database is shared', resurrection_setup_field('db_prefix', 'A prefix for the game\'s tables', 'text', $value('db_prefix'),
-                'Letters, digits and underscores. Leave it empty unless something else uses this database.', false, $said('db_prefix')), $value('db_prefix') !== '' || $said('db_prefix') !== '');
+                'Letters, digits and underscores. 20 at most. Leave it empty unless something else uses this database.', false, $said('db_prefix')), $value('db_prefix') !== '' || $said('db_prefix') !== '');
     } else {
         $html .= resurrection_setup_heading('Your Database')
             . '<p class="rz-setup-text">The settings file is there already, and the database it names is empty. The game goes in that one.</p>';

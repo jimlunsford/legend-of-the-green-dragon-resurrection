@@ -142,10 +142,10 @@ function resurrection_ban_posted(): array {
         if ($value === '') $wrong['ip'] = 'Write an address, or the start of one.';
         elseif (preg_match('/\A[0-9a-f.:]+\z/', $value) !== 1) $wrong['ip'] = 'An address has only digits, the letters a to f, dots and colons.';
         elseif (strlen($value) > RESURRECTION_BAN_ADDRESS_LENGTH) $wrong['ip'] = 'That is longer than any address.';
-        elseif (str_starts_with(strtolower((string)($_SERVER['REMOTE_ADDR'] ?? '')), $value)) $wrong['ip'] = "That's your own address.";
+        elseif (str_starts_with(strtolower((string)($_SERVER['REMOTE_ADDR'] ?? '')), $value)) $wrong['ip'] = "You don't really want to ban yourself now do you?? That's your own address.";
     } elseif ($value === '') $wrong['id'] = "Write a browser's number.";
     elseif (strlen($value) > RESURRECTION_BAN_BROWSER_LENGTH || !mb_check_encoding($value, 'UTF-8')) $wrong['id'] = "That isn't a browser's number.";
-    elseif ($value === $cookie) $wrong['id'] = "That's your own browser.";
+    elseif ($value === $cookie) $wrong['id'] = "You don't really want to ban yourself now do you?? That's your own browser.";
     if (preg_match('/\A(?:0|[1-9][0-9]{0,4})\z/', trim($sent['duration'])) !== 1 || (int)trim($sent['duration']) > RESURRECTION_BAN_MAX_DAYS) $wrong['duration'] = 'Use a whole number from 0 to 36500, with no commas.';
     if (!mb_check_encoding($sent['reason'], 'UTF-8')) $wrong['reason'] = "That couldn't be read. Type it again.";
     elseif (trim($sent['reason']) === '') $wrong['reason'] = 'Write a reason. A ban needs one.';

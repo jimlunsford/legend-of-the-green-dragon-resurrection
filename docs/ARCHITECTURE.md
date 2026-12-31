@@ -90,7 +90,7 @@ checks. The interface's styles and scripts are in `assets/ui/`: `assets/ui/token
 `assets/ui/keys.js` (navigation keys), `assets/ui/showform.js` (form tabs and the settings search),
 `assets/ui/tabs.js` (the phone's tab bar) and `assets/ui/behaviors.js`. The pages run no inline script or style, so
 they pass the Content Security Policy. The art is SVG in `assets/scenes/`, `assets/portraits/`, `assets/icons/` and
-`assets/events/` ([assets/README.md](../assets/README.md)). The design contract is [UI-DESIGN-SPEC.md](UI-DESIGN-SPEC.md).
+`assets/events/`, and small WebP pictures cut from the scenes in `assets/places/` ([assets/README.md](../assets/README.md)). The design contract is [UI-DESIGN-SPEC.md](UI-DESIGN-SPEC.md).
 
 ## Modules and hooks
 

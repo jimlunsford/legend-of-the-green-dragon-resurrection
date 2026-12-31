@@ -1331,7 +1331,7 @@ function gallery_staff_act(string $op, int $id): string {
 			: [sprintf_translate('Their links, %s, are removed and are not kept.', implode(', ', array_filter($profile['links']))),
 				translate_inline('The player is sent a mail saying so, and can add new links.')];
 		resurrection_staff_question('runmodule.php?module=gallery&op=' . $op . '&userid=' . $id . '&admin=true', 'Mottos and Links',
-			translate_inline($op === 'block' ? 'Block this motto?' : 'Clear these links?'), full_sanitize((string)$account['name']), $lines,
+			translate_inline($op === 'block' ? 'Block This Motto?' : 'Clear These Links?'), full_sanitize((string)$account['name']), $lines,
 			translate_inline($op === 'block' ? 'Block the motto' : 'Clear the links'), 'runmodule.php?module=gallery&op=profiles&admin=true',
 			['gallery-profile-' . $op . '-' . $id, gallery_staff_context($op, $id, $profile)]);
 	}

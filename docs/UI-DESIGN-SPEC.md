@@ -395,7 +395,10 @@ other link. It stands there at every width, and there is no menu. The invitation
   card a race (`.rz-choices`), two a row, one a row at 600 and below. A card (`--header`, 1px `--border`,
   `--radius-control`, 16px padding, 14px on a phone): the portrait 96px wide (76px on a phone) beside the name (22px) and
   what the race gives with its 20px icon, the race's own words at `--size-ui`, and "Choose Dwarf", as wide as the card,
-  at its foot. (Before: the words of all four, each with a small button under it.)
+  at its foot. (Before: the words of all four, each with a small button under it.) From 601 to 690px and from 901 to 975px, where
+  the two columns are narrowest, 12px padding (before: 16px), the portrait 72px (before: 96px) and 10px beside it (before: 16px),
+  and what the race gives at 15px, 6px from its icon (before: 16px, 8px), so that "defense" stands whole (maintenance task 89b;
+  before: it broke inside).
 - **Choose Your Specialty** (before: the same title as the race's). The words of the race just chosen stand on top in a box
   (`.rz-gained`), its last sentence in bold, beside the race's portrait at 48px (before: on a page of their own). "What do
   you recall doing as a child?", then a card a specialty, three a row, one a row at 600 and below: its icon at 44px, its
@@ -523,6 +526,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--portrait-width-strip` | `36px` | The same in the strip (approved by Jim on 2026-12-22, maintenance task 47; there was no strip) |
 | `--portrait-width-foe` | `72px` | A fighter's portrait on its card (approved by Jim on 2026-12-22, maintenance task 52; was 80px at every width, a foe's only, task 14) |
 | `--portrait-width-foe-phone` | `56px` | The same to 720px wide (approved by Jim on 2026-12-22, maintenance task 52; was 80px) |
+| `--portrait-width-foe-narrow` | `44px` | The same where the two columns are narrowest, from 601 to 690px and from 901 to 975px (maintenance task 89b; was 56px and 72px) |
 | `--portrait-width-chat` | `36px` | A comment author's portrait in the commentary row (approved by Jim on 2026-12-22, maintenance task 55; `32px` until then, Jim, 2026-12-19, maintenance task 36) |
 | `--portrait-width-row` | `44px` | A player's portrait in a list (approved by Jim on 2026-12-22, maintenance task 57; there was none) |
 | `--portrait-width-person` | `132px` | The portrait on a player's page (approved by Jim on 2026-12-22, maintenance task 57; there was none) |
@@ -876,7 +880,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
 
   Then, each in its own card as the 1.1.2 sections were (`stathead`, `statrow`, `statbuff`): Buffs, when there are any
   (approved by Jim on 2026-12-22, maintenance task 47; before: always, over "None"), Companions (a row
-  each, as 1.1.2 wrote them; a companion's "172/180" stays on one line, and a long name wraps instead, task 47), then every row a module added to another section, or a new section, as label/value rows
+  each, as 1.1.2 wrote them; a companion's "172/180" stays on one line, and a long name wraps instead, task 47; one of a single word
+  of 50 letters breaks, and the numbers stand whole inside the panel, maintenance task 89b; before: past its edge, and the page
+  1px wider than a phone of 320px), then every row a module added to another section, or a new section, as label/value rows
   under that section's title, translated as `getcharstats()` translates them. A standard row a module changed in the
   `charstats` hook shows the module's value in its component (the bar keeps its fill); the components otherwise read
   the account, save the equipment rows, which show the rows `charstats()` filled, where each name ends with itself
@@ -1070,11 +1076,20 @@ query, so the template writes the two breakpoints as literals equal to these tok
     700) at the end of the name's line, or under the name where both don't fit (before: "Target" in capitals after its
     name, and a 3px `--accent` marker). In a forest fight every other foe that stands and may be a target has a "Target"
     button on its card: a form of its own that turns you to that foe and does nothing else.
+  - **Where two columns are narrowest** (maintenance task 89b), from 601 to 690px, just over a phone's width, and from 901 to
+    975px, just where the character panel comes beside the page: 8px between the columns (before: 16px) and in a card
+    (before: 12px by 14px, and 8px by 14px between its parts), the portrait 44px (before: 56px and 72px), a companion's icon
+    28px in the portrait's width, the name 16px (before: 18px), the hit points 14px, 4px apart (before: 16px, 8px apart), what
+    they lost 16px (before: 18px). So a fallen fighter's "0 / 84 · DEAD" with its "−22" takes two lines at most (before:
+    three), and a long word of a foe's name, "Necromancer", stands whole (before: it broke inside). The abilities' buttons are the
+    ones up to 720px wide there, 8px at the sides and their names 15px (before, from 901px: 14px and 16px, and "Regeneration" broke).
+    A button of automatic fighting has 3px at its sides, 6px by its badge, so that "For 10 Rounds" is one line.
   - **Companions** (there were none). A companion that takes part has a small card under yours: the companions icon (32px,
     28px on a phone), its name (15px), its hit points (14px), what it lost, and a `--bar-height-compact` (6px) bar. A
     suspended one has none. One at 0 that stays says "DEAD" as a foe does.
   - **Foe portraits** (Phase 5 task 14, the `fighterportrait` part, an `<img>`), `--portrait-width-foe` wide, 72px, and
-    `--portrait-width-foe-phone`, 56px, to 720px wide (before: 80px at every width, over the hit points), the height from
+    `--portrait-width-foe-phone`, 56px, to 720px wide, and `--portrait-width-foe-narrow`, 44px, where the columns are
+    narrowest ("Where two columns are narrowest", below) (before: 80px at every width, over the hit points), the height from
     the file's 200x240. The alt text is the foe's name as the card shows it. The player's card has a portrait too (approved
     by Jim on 2026-12-22, maintenance task 52; before: none, because the character panel shows it): the player's own, a
     bought one included (`resurrection_player_portrait()`), its alt text what it shows. Which portrait a foe has: Art,
@@ -1084,8 +1099,17 @@ query, so the template writes the two breakpoints as literals equal to these tok
   (before: two buttons as wide as their words, 44px). At 600px and below, on a screen at least 480px high, the bar is fixed
   over the tab bar, on `--header` with a 1px `--border` line over it, the safe area counted, and the page is padded so that
   nothing ends under it (before: in the page). On a lower screen it stands in the page.
-  - **The groups** follow the lines: "Special Abilities", "Automatic Fighting" (5 rounds, 10 rounds, until the end, where
-    the settings offer them), then a superuser's actions. The headings are `fightnav()`'s, in its `fightnav` namespace, an
+  - **Automatic fighting** (Jim's decision of 2026-12-30, maintenance task 89b), in every fight the settings offer it in: one row
+    right under Fight and Run, over the lines, so that the next press is in one place however many rounds went by (before: a group
+    under the lines, 1,636px down on a phone of 390 by 844 after 10 rounds, where 722 are in sight). On a phone, whose bar is over
+    the tabs, right under the fighters' cards. "For 5 Rounds", "For 10 Rounds" and, where it is offered, "Until End", or in the
+    forest and on the road, with more than one foe standing, "Until current enemy dies" (before: that one there, however many
+    stood). Two or three equal columns across the page's width, 8px apart, 16px over the lines, each at least `--touch-target`
+    (44px) tall, its letters 16px, 14px on a phone; its words may take two lines (the longest four on a phone of 320px, where a
+    button of three is 82px wide). The heading, "Automatic Fighting", is there for a
+    screen reader and not on the page (before: 16px over the buttons). The template's own `fightgroup` part draws it.
+  - **The groups** follow the lines: "Special Abilities", then a superuser's actions (before maintenance task 89b: automatic
+    fighting between the two). The headings are `fightnav()`'s, in its `fightnav` namespace, an
     `<h2>` of 16px (before: small capitals in `--muted`), with "3 uses left" at the other end of the abilities' line
     (`battle` namespace, "%s uses left"; before: under it).
   - **An ability's button** has the name over what it costs, "1 use" or "2 uses" (`battle` namespace; before:
@@ -1094,7 +1118,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - Each button is the route's own form, with the same name, field, action token and target as before. A module fight that
     uses `fightnav()` keeps its links in the nav column and gets the cards, the lines and the result.
 - **A form's button and its key** (approved by Jim on 2026-12-22, maintenance task 52; before: only links had keys). In
-  every fight F is Fight and R is Run, and 1, 2, 3 and 4 are the abilities in the order they stand. A button asks for a key
+  every fight F is Fight and R is Run, and 1, 2, 3 and 4 are the abilities in the order they stand. On automatic fighting 5 is 5
+  rounds, 0 is 10 and U is the end (maintenance task 89b; before: no keys; 1.1.2: 5, 1 and U). A button asks for a key
   with `resurrection_button_key()`; `page_footer()` gives it out after every link has its own (`resurrection_button_keys()`).
   A key a link on the page has stays the link's, and then the button has no key and no badge. The badge is the menu's, before
   the button's words, `aria-hidden`, in the button's own color on the gold one, and hidden at 600px and below; the button has
@@ -1942,8 +1967,10 @@ query, so the template writes the two breakpoints as literals equal to these tok
     1.1.2's lines. At the end both dice and how many rolls he took, the answer "You Beat the Old Man!", "The Old Man Wins"
     or "A Tie" with "+200 gold", "-200 gold" or "Your bet comes back", the next bet with the last in the box, then every roll
     of his as 1.1.2 told it.
-  - **Stones**: his rules, the box, and "Like Pairs" over "Same colors are yours" (L) and "Unlike Pairs" over "Different
-    colors are yours" (U): one press picks the side, bets and draws the first pair. Then the pair, its colors in words and
+  - **Stones**: the box, "Like Pairs" over "Same colors are yours" (L) and "Unlike Pairs" over "Different colors are yours"
+    (U), then his rules (before maintenance task 89b: his rules first, which on a phone left the box behind its own two buttons):
+    one press picks the side, bets and draws the first pair. A bet he cannot take: the box with what is wrong with it and both
+    buttons, then his words about the purse (before: his words first). Then the pair, its colors in words and
     "A like pair. Yours." (`.rz-stones`), three tiles (your stones, his, "In the bag: 4 red, 8 blue"), the stake, "Draw the
     Next Pair" (D) and 1.1.2's four lines. The last pair ends the game at once. A game stored before with nothing left to
     draw has "See Who Won" (W). The end has the dice's three headlines with 1.1.2's words.
@@ -1957,7 +1984,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     button works, and the joke is whole and free.
   - **Colors**: Cedrik's page's shape (tiles of the codes, a box, "Try"), with the barman's words.
   - **The first screen.** At 390 by 844, above the tabs: the room's four doors, the old man's first two games, both dice
-    with the stake and both buttons, both dice with the whole answer at the end, the pair with its tiles and button, the
+    with the stake and both buttons, both dice with the whole answer at the end, the stones' box with both its buttons,
+    after a refusal too (maintenance task 89b), the pair with its tiles and button, the
     five dice with the headline, and the enemy's name and six tiles. At 1280 by 650 the same, but three of the doors.
 
 - **The gallery** (approved by Jim on 2026-12-22, maintenance task 67; `modules/gallery.php`; before: the title twice, the
@@ -1978,7 +2006,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - "The Wall", "Gallery" beside it, the picture as low as a fight's. "Show" and its button, a form that changes nothing:
     "Races and Level 8" (the player's level; first, and when nothing was chosen), "Yours" once a second portrait is owned,
     "Masters, 3 of 14", each level as "Level 8 Creatures, 2 of 24" (the first number what the player has beaten) and "The
-    Green Dragon". An address with `group=` still shows its group.
+    Green Dragon". An address with `group=` still shows its group. At 360px and below the list has 8px at its left and none by its
+    arrow, and the button 10px at each side, so that "Races and Level 8" stands whole beside the arrow (maintenance task 89b;
+    before: 12px and 16px, and the words were cut).
   - Each group under its heading, its frames four across, two at 600 and below (`.rz-frames`, `.rz-frame-card`): the picture
     (loaded as it comes into view), the name, and "Buy" over the price; "Show This" for one that is owned, the player's own
     race too; "On your wall" and the gold edge for the one that is shown. A price the purse does not have stands in the
@@ -2084,7 +2114,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   costs, for its last member. "Leave the Clan" and Cancel. Left: the lobby, "You Left Order of the Ember" over it with the
   promotion's or deletion's line and "You have withdrawn from your clan." Those who had asked to join a clan that goes with
   its last member get a letter, "The Clan Is Gone" (maintenance task 69; before: nothing), and since maintenance task 89
-  wherever a clan ends: with its last leader's character, and when the list finds one with nobody in it.
+  wherever a clan ends: with its last member's character, whatever their rank (since maintenance task 89b; until then its last
+  leader's alone), and when the list finds one with nobody in it.
 - **The Crier's Board** (approved by Jim on 2026-12-22, maintenance task 69; `modules/criersboard.php`; before: the title
   again under the title, Barnaby's story over a one-line box, "Recent" and "Your notices" one under the other, and Read the
   board again, Following, Replies to your notices, Blocked players and the village in a menu).
@@ -2118,7 +2149,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     answered page has, `rz-board-answer`, the same for every notice). Where the box cannot stand any more (the notice gone
     or full, or below the level), the small page with what was typed to copy, as before. A line break typed becomes a space
     before anything is counted (before: refused); every other control character is refused as before.
-  - **Take Down** asks first: "Take down your notice?" or "Take down your reply?", its words with the letters the board
+  - **Take Down** asks first: "Take Down Your Notice?" or "Take Down Your Reply?" (before maintenance task 89b: in small letters but the first), its words with the letters the board
     shows, how many replies by others and by the player go with it, the ones that stand under it for the player (nothing at
     none), "Take It Down" and "Cancel". Then Barnaby's line where the press was, on
     Everyone, Replies or Yours; from Following and a player's page, on Everyone, and nothing says where the player was
@@ -2133,7 +2164,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     rows with "Unblock". Both private, and a name on a private row leads to the player's page by a word only the session
     reads; one blocked has no link (before: "Players you follow" and "Blocked players", plain lists).
   - **All of one player's notices**: "Notices Pinned by Page Maren", "Their Page" beside it (before: "Return to the bio"
-    and the village in a menu); Follow or Unfollow and Block as before; the notices to read, with "Report".
+    and the village in a menu); Follow or Unfollow and Block as before, 16px over the first notice (before maintenance task 89b:
+    4px); the notices to read, with "Report".
   - **Leaving** goes straight to the village, with "Behind you, Barnaby starts reading the board aloud to a pigeon." over the
     map once (before: a page saying it, then the village).
 
@@ -2248,7 +2280,8 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   - **Players:** Accounts, Bans, Petitions ("Petitions, 3 waiting": the new petitions, in words), Moderation
     ("Moderation, 3 reported" while a module offers a moderation page, the `moderatepages` hook, maintenance task 41: what
     players reported and staff have not answered, at 0 too), Contributor Points (before maintenance task 77: "Contributor
-    points"), Bios, Message of the day (a paper, in the same tab, maintenance task 70; before: the MoTD window);
+    points"), Bios, Message of the Day (a paper, in the same tab, maintenance task 70; before: the MoTD window; "Message of the
+    day" until maintenance task 89b);
   - **World:** Creatures, Masters, Weapons, Armor, Loot (only where `looteditor.php` exists), Mounts, Companions,
     Titles, Taunts, Rude Words (before maintenance task 82: "Nasty words"), then **Module editors**: one entry for each link a module adds in the `superuser` hook,
     named as the module named it;
@@ -2256,7 +2289,8 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
     keeps its key), Texts to Translate (before maintenance task 82b: "Untranslated texts");
   - **Records:** Game Log, Numbers, Referring Sites, Moderation Record (before maintenance task 74: "Game log", "Stats" and
     "Referring sites"; before task 76: "Moderation audit"; each keeps its key);
-  - **Back to the game** (`village.php`), last, set apart by a 1px `--border` line and outlined.
+  - **Back to the Game** (`village.php`), last, set apart by a 1px `--border` line and outlined (before maintenance task 89b:
+    "Back to the game").
 
   A section the account has no entry in has no heading. Section headings are `h2.rz-staffnav-head`: `--font-ui`, 15px, bold,
   `--muted`, no capitals (approved by Jim on 2026-12-22, maintenance task 74; before: Manrope 700, `--size-label`, caps); Module editors is `h3.rz-staffnav-sub`. Each entry is a nav row (the `navitem`
@@ -2268,8 +2302,8 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   link at `b2780d0` for the same flags; the entries the Grotto did not have take keys after them, and Staff home takes
   G (the key of Return to the Grotto, which it replaces) where it is free. A page's own links are given their keys
   first, as before, and an entry whose key one of them took shows no key on that page, so no two links on a page share
-  a key. `superusernav()`'s Return to the Grotto and Return to the Mundane fold into Staff home and Back to the game at
-  the same addresses; a module that handles the `mundanenav` hook replaces Back to the game as it replaced Return to
+  a key. `superusernav()`'s Return to the Grotto and Return to the Mundane fold into Staff home and Back to the Game at
+  the same addresses; a module that handles the `mundanenav` hook replaces Back to the Game as it replaced Return to
   the Mundane.
 - **This page.** The page's own links (its `addnav()` links, with their keys and section headings) go in the `pagenav`
   part above the content card: `<nav class="rz-pagenav">` labelled by its `h2` "This page", a `--panel` card holding
@@ -2448,14 +2482,6 @@ changes", and Staff chat under This page.
 **Staff Chat** (`superuser.php?op=chat`): the talk first, with its own line over the box, then the cave's story, every word, in the text
 color, then "Only staff read this." Staff Home is its way out and stays marked in the navigation (before: "Staff chat", the story in its
 color first, no way out). Where a module closes the talk, neither it nor the last line shows.
-
-**This page's disclosure.** A page can put a run of its link sections in one disclosure (`resurrection_nav_disclose()`,
-`lib/output.php`): a `details` element (`.rz-navmore`), closed, after the page's other links, whose `summary`
-(`.rz-navmore-summary`, an outlined control `--touch-target` tall with a chevron) names it and counts its links, and
-which opens with no script. Inside, the sections keep their headings, links and keys. No page of the game's own uses it since maintenance task 78b:
-until then Web maintenance, Account mail and every module's settings page had it for the modules' settings, "Module settings (N)", after the same three
-links (Standard settings, Web maintenance, Account mail), and Settings had it until task 78, where it is a line that opens now. Below 600px it spans the
-panel and its links are tiles in two columns.
 
 ### Staff screens: the players' pages (Maintenance task 15)
 
@@ -2887,7 +2913,7 @@ kill" or "2 dragon kills" (before: a table of four columns). "More" has "Delete"
 - **Under the list** the two sentences of help, in one quiet line (before: two paragraphs in color, under the form too).
 - **No title for no dragon kills** is said at the top, in the line that warns: "There is no title for no dragon kills. Until there is one, a new player is called Farmboy, a woman too. "Give" calls everybody with no dragon kills God or Goddess." (before: nothing).
 - **"Put Them Right"** is a part under the list with one row, "Give every player their title again", and its button "Give" (before: a link under "This page", "Give players the titles of their dragon kills"). It leads to the asking card,
-  "Give every player the title of their dragon kills?", with its words whole and "Cancel" (before: a heading and a form with no card).
+  "Give Every Player the Title of Their Dragon Kills?", with its words whole and "Cancel" (before: a heading and a form with no card).
 - **What it did**: "3 Titles Changed" and a row for each player, "Squire Bob" over "Was Farmboy Bob. Now Squire, for a man with 2 dragon kills."; "Left as They Were" and a row for each whose name would be too long; "No Title Changed" and "Everybody's
   title fits their dragon kills." A run that stopped has the line that warns, "It stopped before the end.", with how many players were looked at, and a button, "Give Them Again" (before: a line of text for each player, 395px wide at 390).
 - **"Delete Farmboy, Farmgirl?"** (before: "Delete this title?"). The only one for its number says what players with that many get from then on: the nearest one below by name, God or Goddess, or, for no dragon kills, what the line that warns says.
@@ -3127,7 +3153,7 @@ As approved by Jim on 2026-12-22 (`configuration.php?op=modulesettings&module=..
 thing that was wrong stood in one line over a form that had lost what was typed; "Settings saved." after a save.
 
 - **Its title** is the module's name and its way out the list of Modules it was opened from, or "Settings" for staff who can't open Modules, under whose entry it stands then.
-- **A setting** is a line: its label in the module's own words, "From 1 to 10." under it, and its box. "Yes" or "No" and a list are a choice.
+- **A setting** is a line: its label in the module's own words, "From 1 to 10." under it, or "0 or more." where the module's top is PHP's own number (before maintenance task 89b: "From 0 to 2147483647."), and its box. "Yes" or "No" and a list are a choice.
 - **Several sections** are headings, each without the module's name in front of its own ("Costs"). A note stands where the module wrote it, `--muted`.
 - **"Save"** stays in sight, with how many changes aren't saved.
 - **Refused** (400), the form again with everything typed, everything that is wrong at once, each beside its box, and one line at the top that links to each. **Saved**, the page again by a 303: "Saved: Cost to pet.",
@@ -3141,7 +3167,7 @@ maintenance", each a date in UTC) and "Turn on web maintenance", or "Make a new 
 
 - **How daily maintenance stands** comes first, by the setup checklist's own rule: the line that warns when it has never run, when the last run failed or when it's late; else one quiet line, "Daily maintenance ran 2
   hours ago, by the command."
-- **"Pick One"**, two numbered rows. "A schedule on your server", with the command: "Never seen" while nothing has ever run, "Working" while the last run came from it and isn't late, and nothing otherwise. "A web
+- **"Pick One"**, two numbered rows. "A schedule on your server", with the command: "Never seen" while nothing has ever run, "Working" while the last run came from it, didn't fail and isn't late, "The Last Run Failed" while the last run came from it and failed (before maintenance task 89b: "Working", or nothing once it was late), and nothing otherwise. "A web
   address": "Off" with "Turn On", or "On" with when it was made, when it was last used, "Make a New One" and "Turn Off".
 - **"Make a New One" and "Turn Off" ask** on the asking card, "Make a New Address?" and "Turn Off Web Maintenance?" (before: "Make a new maintenance address?", "Turn off web maintenance?"). After "Turn Off" the page
   again by a 303: "Web maintenance is off. The address doesn't work any more."
@@ -3219,7 +3245,7 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
 
 - **The shell** ("Staff screens", task 13). Every page only staff can open calls `superusernav()` and renders in the
   shell: the header with the Staff mark, the side navigation (Staff Home; Players, World, Game and Records; Back to the
-  game; only the entries the account's flags allow; the current one marked), This page above the content, and the
+  Game; only the entries the account's flags allow; the current one marked), This page above the content, and the
   game's own footer with the credits, the license block and the attribution line. The page's title is its entry's
   label. Below 900px the navigation is the Menu at the top, closed, opening with no script.
 - **The parts** ("Staff screens: the parts", task 74; `lib/staff_parts.php`). A heading, rows, a find, log lines, tiles and bars:
@@ -3241,8 +3267,8 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   browser dialog: the press shows a question and changes nothing, so it asks with JavaScript off. An action that can be
   undone does not ask. The question (`section.rz-ask` from `resurrection_staff_question()` in `lib/admin_table.php`, the asking card below; until maintenance
   task 78b the module manager had its own, `section.rz-module-confirm`, on the `--accent` box): a heading that
-  asks ("Delete this
-  account?"), the thing it acts on named in bold, what changes and what is lost in plain lines with counts where they
+  asks, in title case ("Delete This Account?"; before maintenance task 89b: "Delete this
+  account?" on most), the thing it acts on named in bold, what changes and what is lost in plain lines with counts where they
   are cheap, then the button that does it, named for what it does ("Delete the account"), and Cancel, a link back to
   where the staff member was, side by side, 44px on a phone. The answer posts back to the same address with the
   action's own fields, a fresh CSRF token, a fresh one-use intent for the same action and state, and `confirmed=1`; a
@@ -3314,8 +3340,8 @@ a line for the Daily News and for a player's page.
 ### The Message of the Day (Maintenance task 71)
 
 Approved by Jim on 2026-12-22 (`motd.php`, `lib/motd.php`; before: Phase 5 task 11's items, whose old values are named at each
-part). A paper, titled "Message of the Day" (before: "Message of the day"; the header's "MoTD" and the staff navigation keep
-their words), with no picture.
+part). A paper, titled "Message of the Day" (before: "Message of the day"; the header's "MoTD" keeps its
+word, and the staff navigation says the title since maintenance task 89b), with no picture.
 
 - **A message** is an `article.rz-motd`, a 1px `--border` line under each. Its title in Manrope (`--font-display`), 22px
   (before: `--size-heading`, 18px); who wrote it and when on a `--muted` line, 15px, "Farmboy Keeper, December 19", "today" for

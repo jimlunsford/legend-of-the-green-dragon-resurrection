@@ -4,10 +4,11 @@
 - The four tabs, each empty, with notices and on their second page; a follow's line; the replies' count; a locked box below
   the level; a name of 25 wide letters with a clan's short name, and a word of 280 letters with no space; a reported, a
   removed and a full notice; a refused notice, reply and reason; Take Down's question; reporting; who is blocked; one
-  player's notices and their page: at eleven sizes, nothing scrolls sideways, nothing cut, no word broken, every target on a
+  player's notices and their page: at thirteen sizes, nothing scrolls sideways, nothing cut, no word broken, every target on a
   phone 44px or more, text 4.5:1 or better, and no message in the console, the Content Security Policy's among them.
 - The first screen of each tab at 390 x 844, over the tabs at the bottom, and at 1280 x 650: the box with Post, the four
   tabs and the first notice with its buttons.
+- One player's notices: 16px between Follow and Block and the first of them.
 - A refused notice and a refused reply on the second page at 390 x 844: the reason and its box on the first screen, with
   scripts and without; a new reply's page opens at it.
 - With scripts off at 390 and 1280: the tabs, a notice pinned, Reply opened and sent, Follow, Take Down and Report.

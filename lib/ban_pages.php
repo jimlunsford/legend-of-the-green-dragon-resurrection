@@ -148,7 +148,7 @@ function resurrection_ban_ask(string $ipfilter, string $uniqueid, array $bans): 
         default => sprintf_translate('It stops %s accounts, which can sign in again at once.', number_format($stops['total'])),
     };
     $lines[] = (string)($count === 1 ? translate_inline('The ban is deleted, with its reason and end date: to ban again, add a new ban.') : translate_inline('The bans are deleted, with their reasons and end dates: to ban again, add a new ban.'));
-    resurrection_staff_question('user.php?op=delban', 'Bans', (string)($count === 1 ? translate_inline('Lift this ban?') : translate_inline('Lift these bans?')), implode(', ', resurrection_ban_matches($ipfilter, $uniqueid)), $lines,
+    resurrection_staff_question('user.php?op=delban', 'Bans', (string)($count === 1 ? translate_inline('Lift This Ban?') : translate_inline('Lift These Bans?')), implode(', ', resurrection_ban_matches($ipfilter, $uniqueid)), $lines,
         (string)($count === 1 ? translate_inline('Lift the ban') : translate_inline('Lift the bans')), RESURRECTION_BANS_WAY[1], null, ['ipfilter' => $ipfilter, 'uniqueid' => $uniqueid]);
 }
 

@@ -54,7 +54,9 @@ FIXTURE = 'resurrectionworldfixture'
 CODE = """<?php
 function NAME_getmoduleinfo(){return ['name'=>'`$World`0 <i>Fixture</i>','version'=>'1','author'=>'Tests','category'=>'Tests','prefs-creatures'=>['World Fixture,title','taste'=>'How it tastes,string,40|salty']];}
 function NAME_dohook($hook,$args){
-	if ($hook==='creatureportrait') { savesetting('fixture_portrait', $args['fight'] . ' ' . $args['creature']['creatureid']); $args['type'] = 'undead'; }
+	if ($hook==='everyhit' && ($dice=(int)getsetting('fixture_dice', 0))>0) mt_srand($dice);
+	// The player's double has no number.
+	if ($hook==='creatureportrait' && isset($args['creature']['creatureid'])) { savesetting('fixture_portrait', $args['fight'] . ' ' . $args['creature']['creatureid']); $args['type'] = 'undead'; }
 	return $args;
 }
 """
@@ -172,7 +174,8 @@ class WorldEditorsHttpTests(staff.StaffPages, unittest.TestCase):
             cls.extra = extra
             cls.query("INSERT INTO modules (modulename,formalname,moduleauthor,category,description,filename,installdate,installedby,filemoddate,infokeys,active,version)"
                       " VALUES (?,'`$World`0 <i>Fixture</i>','Tests','Tests','',?,NOW(),'Tests',NOW(),'|name|prefs-creatures|',0,'1')", [FIXTURE, FIXTURE + '.php'])
-            cls.query("INSERT INTO module_hooks (modulename,location,`function`,priority,whenactive) VALUES (?,'creatureportrait',?,50,'')", [FIXTURE, FIXTURE + '_dohook'])
+            for hook in ('creatureportrait', 'everyhit'):
+                cls.query("INSERT INTO module_hooks (modulename,location,`function`,priority,whenactive) VALUES (?,?,?,50,'')", [FIXTURE, hook, FIXTURE + '_dohook'])
             cls.shipped = {table: cls.table(table) for table in TABLES}
             cls.lock = threading.Lock()
         except BaseException:
@@ -187,7 +190,7 @@ class WorldEditorsHttpTests(staff.StaffPages, unittest.TestCase):
             if cls.db is not None and cls.db.poll() is None:
                 for table in ('module_hooks', 'module_objprefs', 'modules'):
                     cls.query(f'DELETE FROM {table} WHERE modulename=?', [FIXTURE])
-                cls.query("DELETE FROM settings WHERE setting='fixture_portrait'")
+                cls.query("DELETE FROM settings WHERE setting IN ('fixture_portrait','fixture_dice')")
         finally:
             super().cleanup()
 
@@ -964,9 +967,22 @@ class WorldEditorsHttpTests(staff.StaffPages, unittest.TestCase):
                 return body
         self.fail('The forest had nobody in 40 searches.')
 
+    def met_whole(self):
+        """met(), and the creature has not been struck yet: in one search of two it surprises the player and strikes first, and may be struck back at once.
+        The dice are the fixture's (maintenance task 89b; until then a creature struck back failed the test now and then): the first of its throws that
+        finds a creature and has no surprise, the same one every run, and held for every search after it."""
+        for dice in range(1, 41):
+            self.setting('fixture_dice', dice)
+            found, body = self.search(self.hero(level=5), 'forest.php')
+            self.assertEqual(200, found, text(body)[:600])
+            if 'An evil doppleganger of' not in body and ' surprises you ' not in text(body):
+                return body
+        self.fail('No throw in 40 found a creature that did not strike first.')
+
     def test_the_forest_and_the_graveyard_meet_a_creature_as_it_was_saved(self):
         """A creature moved, renamed and armed anew is met with its new level's numbers; one that lives nowhere is met in neither place; and the dead meet one
         of the graveyard's with the numbers of their own level."""
+        self.query('UPDATE modules SET active=1 WHERE modulename=?', [FIXTURE])
         browser = self.sign_in()
         self.saved(self.save(browser, self.edit('creatures', SPIDER, browser), creaturename='Mended Spider', creatureweapon='Darning Needle', creaturelevel='5', lives='both'), 'Saved: Mended Spider.', 'creatures.php?level=5')
         self.query('UPDATE creatures SET forest=0,graveyard=0 WHERE creatureid<>?', [SPIDER])
@@ -974,9 +990,8 @@ class WorldEditorsHttpTests(staff.StaffPages, unittest.TestCase):
         for name in chances:
             self.setting(name, 0)
         try:
-            words = ' '.join(text(main(self.met())).split())
-            # A creature that surprises the player strikes first, and may be struck back at once.
-            self.assertRegex(words, r'Mended Spider Level 5 · Darning Needle HP \d+ / 53\b')
+            words = ' '.join(text(main(self.met_whole())).split())
+            self.assertRegex(words, r'Mended Spider Level 5 · Darning Needle HP 53 / 53\b')
             stored = self.query('SELECT badguy FROM accounts WHERE acctid=?', [self.accounts[HERO]])[0]['badguy']
             for column, value in zip(NUMBERS, LEVELS[5]):
                 # The forest gives a little more or less experience than the row.
@@ -996,6 +1011,7 @@ class WorldEditorsHttpTests(staff.StaffPages, unittest.TestCase):
         finally:
             for name, rows in chances.items():
                 self.setting(name, rows[0]['value'] if rows else None)
+            self.setting('fixture_dice', None)
 
     def test_the_yard_has_a_master_as_he_was_saved(self):
         """A master who moved to level 10 is met by a player of level 10 with that level's numbers; a level without one trains with the nearest below, as the

@@ -58,10 +58,10 @@ function resurrection_forest_context(bool $entry = false): string {
  *
  * @param callable(): ?string $bound
  */
-function resurrection_forest_form(string $op,string $label,callable $bound,string $fields,string $group,bool $primary=false): void {
+function resurrection_forest_form(string $op,string $label,callable $bound,string $rounds,string $group,bool $primary=false): void {
     $url='forest.php?op='.$op; addnav('',$url);
-    resurrection_battle_action($group,resurrection_combat_made($url,'forest-'.$op,$bound,$fields,
-        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button>'));
+    resurrection_battle_action($group,resurrection_combat_made($url,'forest-'.$op,$bound,$rounds===''?'':'<input type="hidden" name="rounds" value="'.$rounds.'">',
+        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$rounds===''?$op:$rounds).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button>'));
 }
 
 /** Whether the player can search: alive, with no fight stored and no event open, and buffs and companions the search can read. */
@@ -165,10 +165,8 @@ function resurrection_forest_forms(): void {
     $bound=resurrection_combat_bound(static fn (): string => resurrection_forest_context());
     resurrection_forest_form('fight','Fight',$bound,'','main',true);
     resurrection_forest_form('run','Run',$bound,'','main');
-    if (getsetting('autofight',0)) {
-        foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $rounds=>$label) resurrection_forest_form('fight',$label,$bound,'<input type="hidden" name="rounds" value="'.$rounds.'">','auto');
-        if (getsetting('autofightfull',0)==1) resurrection_forest_form('fight','Until current enemy dies',$bound,'<input type="hidden" name="rounds" value="full">','auto');
-    }
+    $standing=count(array_filter(resurrection_forest_state()['enemies'],'resurrection_battle_stands'));
+    foreach (resurrection_battle_automatic(true,$standing) as $rounds=>$label) resurrection_forest_form('fight',$label,$bound,$rounds,'auto');
     resurrection_combat_forms();
     resurrection_forest_targets($bound);
 }
@@ -354,8 +352,7 @@ function resurrection_forest_combat(): never {
         }
         $type=\Resurrection\Http\Input::choice($_POST,'type',['','slum','thrill','suicide'],'');
         $rounds=\Resurrection\Http\Input::choice($_POST,'rounds',['','five','ten','full'],'');
-        if (($type!=='' && $op!=='search') || ($rounds!=='' && ($op!=='fight' || !getsetting('autofight',0))) ||
-            ($rounds==='full' && getsetting('autofightfull',0)!=1)) throw new InvalidArgumentException();
+        if (($type!=='' && $op!=='search') || ($rounds!=='' && $op!=='fight') || !resurrection_battle_takes($rounds,true)) throw new InvalidArgumentException();
         if ($op==='search' && is_new_day()) throw new DomainException('Begin the new day first.');
         if ($op==='dragon') require_once __DIR__ . '/dragon_view.php';
         $heard='';

@@ -244,8 +244,10 @@ class SetupFixture:
     def server(self, served, env=None, workers=None, ini=None, demote=False):
         """A PHP server for a tree() copy, on a port the OS chose: the error log, sessions and test prepend file of
         `served`, the given ini settings and environment. Yields its port once it answers; fails with a clear message
-        (and the server's output) if it exits or never answers. tree() and a test's second server both use it."""
-        arguments = [self.php, '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' + str(served.log),
+        (and the server's output) if it exits or never answers. tree() and a test's second server both use it.
+        The opcode cache is off, so that every request reads the settings file as it is: a test rewrites it as a host edits it,
+        and the cache, which PHP 8.5 always has, may give a file as it was up to two seconds ago (maintenance task 89b)."""
+        arguments = [self.php, '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' + str(served.log), '-d', 'opcache.enable=0',
                      '-d', 'session.save_path=' + str(served.sessions), '-d', 'auto_prepend_file=' + str(self.prepend),
                      *mail_capture.default_args()]
         for key, value in (ini or {}).items():

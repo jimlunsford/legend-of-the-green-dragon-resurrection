@@ -50,12 +50,6 @@ function resurrection_account_find(string $query, string $sort, string $module):
     ]);
 }
 
-/** The way back to the list from the ban pages. */
-function resurrection_account_back_link(): void {
-    addnav('', 'user.php');
-    rawoutput("<p class='rz-admin-back'><a href='user.php'>" . resurrection_admin_text(translate_inline('Back to Accounts')) . "</a></p>");
-}
-
 /** The line over the list: how many accounts there are, or match what, and which of them this page shows. */
 function resurrection_account_list_summary(int $total, int $page, int $shown, string $query): string {
     $first = ($page - 1) * RESURRECTION_ACCOUNT_PAGE_SIZE + 1;

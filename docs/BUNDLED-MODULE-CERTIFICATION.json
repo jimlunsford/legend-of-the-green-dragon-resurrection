@@ -378,6 +378,12 @@
           "whenactive": ""
         },
         {
+          "location": "bioactions",
+          "callback": "criersboard_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
           "location": "bioend",
           "callback": "criersboard_dohook",
           "priority": 50,

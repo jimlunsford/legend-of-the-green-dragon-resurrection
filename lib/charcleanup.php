@@ -156,17 +156,22 @@ function resurrection_suicide_context(array $user): string {
 }
 
 /**
- * charcleanup's 1.1.2 clan succession for a deleted account. Only a deleted leader (exactly CLAN_LEADER, as in
- * 1.1.2) hands on the clan. $successor is the first remaining member above applicant, by rank (highest first),
- * then join date (earliest first), then account ID. 1.1.2 promotes that member unless their rank already is
- * CLAN_LEADER, and deletes the clan when nobody above applicant remains.
+ * What becomes of the clan of a deleted account. $successor is the first remaining member above applicant, by rank (highest
+ * first), then join date (earliest first), then account ID.
+ *
+ * - Nobody remains: the clan ends, whatever the rank was, as when its last member leaves (maintenance task 89b). 1.1.2 ended it with
+ *   a deleted leader alone; any other's left it standing until somebody looked at the list of clans.
+ * - A deleted leader (exactly CLAN_LEADER) hands it on, 1.1.2's rule: that member leads, unless their rank already is CLAN_LEADER.
+ * - A deleted founder hands it on in the same way where no leader or founder remains (maintenance task 89b; until then nobody led).
+ * - Anybody else's deletion leaves it as it is.
  * @param array{acctid: int, clanrank: int}|null $successor
- * @return array{0: 'promote', 1: int}|array{0: 'keep'}|array{0: 'disband'}|null null when the clan is not affected.
+ * @return array{0: 'promote', 1: int}|array{0: 'keep'}|array{0: 'disband'}|null null for an account that is no clan's member.
  */
 function resurrection_char_cleanup_succession(int $clanid, int $clanrank, ?array $successor): ?array {
-    if ($clanid === 0 || $clanrank !== CLAN_LEADER) return null;
+    if ($clanid === 0 || $clanrank <= CLAN_APPLICANT) return null;
     if ($successor === null) return ['disband'];
-    return $successor['clanrank'] !== CLAN_LEADER ? ['promote', $successor['acctid']] : ['keep'];
+    $leads = $clanrank === CLAN_LEADER ? $successor['clanrank'] !== CLAN_LEADER : $clanrank > CLAN_LEADER && $successor['clanrank'] < CLAN_LEADER;
+    return $leads ? ['promote', $successor['acctid']] : ['keep'];
 }
 
 /**
@@ -183,8 +188,8 @@ function char_cleanup(int $id, int $type): bool
     $account = db_query('SELECT clanrank,clanid,login,name,superuser FROM ' . db_prefix('accounts') . ' WHERE acctid=? FOR UPDATE', true, [$id])[0] ?? null;
     $clanid = (int)($account['clanid'] ?? 0);
     $clanrank = (int)($account['clanrank'] ?? 0);
-    $leader = resurrection_char_cleanup_succession($clanid, $clanrank, null) !== null;
-    if ($leader) {
+    $member = resurrection_char_cleanup_succession($clanid, $clanrank, null) !== null;
+    if ($member) {
         // Lock every member, then the clan, as the accepted clan membership code does, so succession sees one clan.
         db_query('SELECT acctid FROM ' . db_prefix('accounts') . ' WHERE clanid=? ORDER BY acctid FOR UPDATE', true, [$clanid]);
         db_query('SELECT clanid FROM ' . db_prefix('clans') . ' WHERE clanid=? FOR UPDATE', true, [$clanid]);
@@ -199,7 +204,7 @@ function char_cleanup(int $id, int $type): bool
     // delete the comments the user posted, necessary to have the systemcomments with acctid 0 working
     db_query('DELETE FROM ' . db_prefix('commentary') . ' WHERE author=?', true, [$id]);
 
-    if ($leader) {
+    if ($member) {
         $rows = db_query('SELECT name,acctid,clanrank FROM ' . db_prefix('accounts') .
             ' WHERE clanid=? AND clanrank>? AND acctid<>? ORDER BY clanrank DESC, clanjoindate, acctid LIMIT 1', true,
             [$clanid, CLAN_APPLICANT, $id]);

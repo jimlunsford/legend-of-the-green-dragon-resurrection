@@ -46,7 +46,8 @@ resurrection_help_say($asked, "Okay, we did say you were the dumbest, so: it mea
 resurrection_help_ask($asked, "`^9. How do I check my charm?`n");
 resurrection_help_say($asked, "`@Take a peek in the mirror once in a while.`n");
 resurrection_help_say($asked, "We jest - there's no mirror.");
-resurrection_help_say($asked, "You'll have to ask a friend how you look today - the responses may be vague, but they'll give you a clue how you're doing.`n`n");
+resurrection_help_say($asked, "You'll have to ask a friend how you look today - the responses may be vague, but they'll give you a clue how you're doing.");
+resurrection_help_say($asked, "Or look in the Hall of Fame, which ranks everybody by it.`n`n");
 resurrection_help_ask($asked, "`^10. Who is the Management?`n");
 resurrection_help_say($asked, "`@Appleshiner, Foilwench and Catscradler are in charge of this FAQ, but if something goes wrong, blame MightyE or Kendaer.");
 resurrection_help_say($asked, "They're in charge of everything else.");

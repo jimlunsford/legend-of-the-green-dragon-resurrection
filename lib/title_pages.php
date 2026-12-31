@@ -89,7 +89,7 @@ function resurrection_title_give(): never {
     }
     if (!array_key_exists('confirmed', $_POST)) { page_header('Titles'); resurrection_staff_way_out('titleedit.php', (string)translate_inline('Titles')); }
     // 1.1.2 rebuilt every title on this link, in one unguarded pass. The link asks; only the answer goes on.
-    resurrection_staff_question('titleedit.php?op=reset', 'Titles', (string)translate_inline("Give every player the title of their dragon kills?"), '', [], (string)translate_inline("Give players the titles of their dragon kills"), 'titleedit.php',
+    resurrection_staff_question('titleedit.php?op=reset', 'Titles', (string)translate_inline("Give Every Player the Title of Their Dragon Kills?"), '', [], (string)translate_inline("Give players the titles of their dragon kills"), 'titleedit.php',
         ['title-rebuild', $context], [], false, ['said' => '<p>' . resurrection_admin_text((string)translate_inline("Every account whose title is not one of the titles for its number of dragon kills gets one of those titles, chosen at random, and its name is rebuilt around it. A custom title stays in the name. Accounts whose title already fits are not changed.")) . '</p>']);
     $given = resurrection_title_rebuild();
     page_header('Titles');

@@ -162,8 +162,9 @@ and installed off by default, and certified in the supported bundled scope:
 - **The text.** 280 characters as typed, colour codes included, the 281st refused; the word filter and the colour cap as
   the chat applies them: `testTwoHundredEightyCharactersTheWordFilterAndTheColourCap`. Every row is the chat's
   (`resurrection_comment_row()`, its board form): the text, the name and the clan tag escaped, nothing made a link,
-  never an emote or a game line: `testEveryPlayerValueIsEscapedAndNothingBecomesALink`; the chat's own rows byte for
-  byte as at `3602a9e`: `testTheChatsRowsAreByteForByteUnchanged`.
+  never an emote or a game line: `testEveryPlayerValueIsEscapedAndNothingBecomesALink`; the chat's own rows as maintenance
+  task 55 drew them, each one's class, link and ban reason still byte for byte as at `3602a9e`:
+  `testTheChatsRowsAreByteForByteUnchanged`.
 - **Replies and deleting.** One level deep, oldest first, at most 50, the 51st refused; a notice deleted takes its
   replies: `testRepliesOneLevelDeepFiftyAtMostOldestFirst`. Since maintenance task 89 a reply comes back to Everyone, opened at the
   reply: `test_criersboard_http.py::test_a_reply_comes_back_to_everyone_opened_at_the_reply`. Someone else's or one not there is refused and changes

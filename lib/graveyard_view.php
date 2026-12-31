@@ -253,8 +253,8 @@ function resurrection_graveyard_saved_context(): string {
 }
 
 /**
- * A graveyard form, made last. In the battle screen it joins $group (the bar or a group under the lines), with the
- * markup it always had. Outside it, a button of two lines: the gold one across the width, or a plain one.
+ * A graveyard form, made last. In the battle screen it joins $group (the bar, the row under it or a group under the lines),
+ * with the markup it always had. Outside it, a button of two lines: the gold one across the width, or a plain one.
  */
 function resurrection_graveyard_form(string $op, string $label, string $rounds = '', string $group = '', bool $primary = false, string $note = '', string $key = ''): string {
     $url = 'graveyard.php?op=' . $op;
@@ -279,7 +279,7 @@ function resurrection_graveyard_form(string $op, string $label, string $rounds =
                 'words' => resurrection_next_words($said, $note)]);
         }
         return '<form method="POST" action="' . $url . '">' . $fields . '<button class="' . resurrection_button_class($primary) . '"'
-            . resurrection_battle_attributes($group, $op) . '>' . htmlspecialchars($said, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button></form>';
+            . resurrection_battle_attributes($group, $rounds === '' ? $op : $rounds) . '>' . htmlspecialchars($said, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button></form>';
     });
     if ($group !== '') resurrection_battle_action($group, $made);
     return $made;

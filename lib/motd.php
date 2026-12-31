@@ -95,7 +95,7 @@ function resurrection_motd_meta(mixed $author, mixed $date): string {
 	$stamp = $date > "" ? strtotime((string)$date) : false;
 	$when = "";
 	if ($stamp !== false) {
-		$words = date("Y-m-d", $stamp) === date("Y-m-d") ? translate_inline("today", "datetime") : resurrection_day_words(new DateTimeImmutable(date("Y-m-d H:i:s", $stamp)));
+		$words = date("Y-m-d", $stamp) === date("Y-m-d") ? translate_inline("today", "datetime") : resurrection_news_day_words(new DateTimeImmutable(date("Y-m-d H:i:s", $stamp)));
 		$when = "<time class='rz-motd-date' datetime='" . date("c", $stamp) . "'>" . resurrection_plain_text($words) . "</time>";
 	}
 	if ($who === "" && $when === "") return "";

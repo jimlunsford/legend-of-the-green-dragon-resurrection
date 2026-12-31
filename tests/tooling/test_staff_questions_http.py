@@ -290,7 +290,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         doomed, special = self.synthetic_accounts(2)
         browser, page = self.found(MEGA, doomed)
         login = self.query('SELECT login,name FROM accounts WHERE acctid=?', [doomed])[0]
-        _, page = self.asks(browser, page, f'user.php?op=del&userid={doomed}', 'Delete this account?',
+        _, page = self.asks(browser, page, f'user.php?op=del&userid={doomed}', 'Delete This Account?',
                             lambda: self.count('SELECT COUNT(*) AS n FROM accounts WHERE acctid=?', [doomed]),
                             thing=f"{login['name']} (login {login['login']}, account {doomed}, level 1, 0 dragon kills)",
                             lines=['This cannot be undone.', 'Kept as they are: bans, so a ban outlives the account it was made for; and the lines '
@@ -303,10 +303,10 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         row = lambda: self.query('SELECT lasthit,allowednavs,restorepage,specialinc,emailvalidation FROM accounts WHERE acctid=?', [special])[0]
         browser, page = self.found(MEGA, special)
         path, status, page = self.press(browser, page, f'user.php?op=edit&userid={special}')
-        for name, button, question in (('newday', 'Grant New Day', 'Grant this account a new day?'),
-                                       ('fixnavs', 'Fix Broken Navs', "Fix this account's navigation?"),
+        for name, button, question in (('newday', 'Grant New Day', 'Grant This Account a New Day?'),
+                                       ('fixnavs', 'Fix Broken Navs', "Fix This Account's Navigation?"),
                                        ('clearvalidation', 'Allow sign-in without confirmation',
-                                        'Let this account sign in without confirming its email address?')):
+                                        'Let This Account Sign In Without Confirming Its Email Address?')):
             with self.subTest(action=name):
                 before, page = self.asks(browser, page, f'user.php?op=special&userid={special}', question, row, extra=[(name, button)])
                 after = row()
@@ -319,7 +319,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
                    [f'{MARKER} lift', MEGA])
         browser, page = self.staff_page(['user.php?op=removeban'])
         bans = lambda: self.count("SELECT COUNT(*) AS n FROM bans WHERE ipfilter='198.18.20.'")
-        self.asks(browser, page, 'user.php?op=delban', 'Lift this ban?', bans, fields=lambda f: f.get('ipfilter') == '198.18.20.', intent=False,
+        self.asks(browser, page, 'user.php?op=delban', 'Lift This Ban?', bans, fields=lambda f: f.get('ipfilter') == '198.18.20.', intent=False,
                   thing='The address 198.18.20.', lines=[f'Reason: {MARKER} lift', 'It is permanent.', 'It stops 1 account, which can sign in again at once.'])
         self.assertEqual(0, bans())
 
@@ -330,7 +330,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         self.query("UPDATE accounts SET bio=?,biotime='2026-12-01 02:03:04' WHERE acctid=?", [f'A bio {MARKER}', player])
         bio = lambda: tuple(self.query('SELECT bio,biotime FROM accounts WHERE acctid=?', [player])[0].values())
         browser, page = self.staff_page(['bios.php'])
-        self.asks(browser, page, f'bios.php?op=block&userid={player}', 'Block this bio?', bio, thing=f'Farmboy {PLAYER}',
+        self.asks(browser, page, f'bios.php?op=block&userid={player}', 'Block This Bio?', bio, thing=f'Farmboy {PLAYER}',
                   lines=[f'Its text, "A bio {MARKER}", is replaced by "Blocked for inappropriate usage" and is not kept: unblocking leaves the bio empty.'])
         self.assertEqual(('`iBlocked for inappropriate usage`i', '9999-12-31 23:59:59'), bio())
 
@@ -345,7 +345,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         for address in ['clan.php', f'clan.php?detail={clan}']:
             path, status, page = self.press(browser, page, address)
             self.assertEqual(200, status)
-        self.asks(browser, page, f'clan.php?detail={clan}', "Block this clan's public description?", described,
+        self.asks(browser, page, f'clan.php?detail={clan}', "Block This Clan's Public Description?", described,
                   extra=[('block', '1')], thing=f'Hall {MARKER} <QBLK>',
                   lines=['Its description is replaced by "Description blocked for inappropriate usage." and is not kept: unblocking leaves it empty.'])
         self.assertEqual(('Description blocked for inappropriate usage.', '4294967295'), described())
@@ -393,7 +393,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
             ('taunt.php', 'taunts', 'tauntid', {'taunt': f'Taunt {MARKER}', 'editor': MEGA}, lambda i: f'taunt.php?op=del&tauntid={i}', 'Delete This Taunt?'),
             ('companions.php', 'companions', 'companionid', {'name': f'Companion {MARKER}', 'companionactive': 0},
              lambda i: f'companions.php?op=del&id={i}', f'Delete Companion {MARKER}?'),
-            ('runmodule.php?module=drinks&act=editor&admin=true', 'drinks', 'drinkid', {'name': f'Drink {MARKER}', 'active': 0},
+            ('runmodule.php?module=drinks&act=editor', 'drinks', 'drinkid', {'name': f'Drink {MARKER}', 'active': 0},
              lambda i: f'runmodule.php?module=drinks&act=editor&op=del&drinkid={i}&admin=true', f'Delete Drink {MARKER}?'),
         ]
         browser, page = self.staff_page([])
@@ -444,7 +444,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         path, status, page = self.press(browser, village, 'news.php')
         self.assertEqual(200, status)
         rows = lambda: self.count('SELECT COUNT(*) AS n FROM news WHERE newsid=?', [news])
-        self.asks(browser, page, lambda a: a.startswith(f'superuser.php?op=newsdelete&newsid={news}&'), 'Delete this news line?', rows,
+        self.asks(browser, page, lambda a: a.startswith(f'superuser.php?op=newsdelete&newsid={news}&'), 'Delete This News Line?', rows,
                   lines=['It is deleted for good: nobody sees it in the Daily News again.'])
         self.assertEqual(0, rows())
 

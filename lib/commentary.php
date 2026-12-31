@@ -474,6 +474,20 @@ function resurrection_comment_broken(string $line): string {
 	return $broken;
 }
 
+/** A line of talk the game adds to is cut to the 200 letters that are kept. */
+function resurrection_comment_kept(string $line): string {
+	$letters = resurrection_comment_letters($line);
+	if ($letters === array() || mb_strlen($line, "UTF-8") <= 200) return $line;
+	$kept = "";
+	$length = 0;
+	foreach ($letters as $letter) {
+		$length += mb_strlen($letter, "UTF-8");
+		if ($length > 200) break;
+		$kept .= $letter;
+	}
+	return $kept;
+}
+
 function injectcommentary($section, $talkline, $comment, $schema=false) {
 	global $session,$doublepost, $translation_namespace;
 	if ($schema===false) $schema=$translation_namespace;
@@ -515,6 +529,7 @@ function injectcommentary($section, $talkline, $comment, $schema=false) {
 				substr($commentary,0,5) != "/game") {
 			$commentary = ":`3$talkline, \"`#$commentary`3\"";
 		}
+		$commentary = resurrection_comment_kept($commentary);
 		if (substr($commentary,0,5)=="/game" && ($session['user']['superuser']&SU_IS_GAMEMASTER)==SU_IS_GAMEMASTER) {
 			//handle game master inserts now, allow double posts
 			injectsystemcomment($section,$commentary);
@@ -572,12 +587,6 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
  	global $session,$REQUEST_URI,$doublepost, $translation_namespace;
 	global $emptypost;
     if (!is_string($section) || !preg_match('/\A[A-Za-z0-9_-]{1,20}\z/', $section)) { throw new InvalidArgumentException('Invalid commentary section.'); }
-    if ($section === '__all__' && (empty($session['loggedin']) || !($session['user']['superuser'] & SU_EDIT_COMMENTS))) { throw new DomainException('Comment moderation is not authorized.'); }
-    // Maintenance task 21: every place at once (__all__, a moderator's alone) leaves out the clan halls' and the petitions'
-    // comments in its query, so a page of it lists its full page size and its counts count only what it lists. 1.1.2 counted
-    // them and hid them. The moderator's own page has a list of its own since maintenance task 76 (lib/moderation_list.php).
-    $sectionWhere = $section === '__all__' ? "section NOT LIKE 'clan-%' AND section NOT LIKE 'pet-%'" : 'section=?';
-    $sectionParameters = $section === '__all__' ? [] : [$section];
     $limit = max(1, min(100, (int)$limit));
 
 	rawoutput("<a name='$section'></a>");
@@ -625,9 +634,9 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 			db_prefix("commentary") . " LEFT JOIN " .
 			db_prefix("accounts") . " ON " .
 			db_prefix("accounts") . ".acctid = " .
-			db_prefix("commentary"). ".author WHERE $sectionWhere AND " .
+			db_prefix("commentary"). ".author WHERE section=? AND " .
 			"(".db_prefix("accounts").".locked=0 or ".db_prefix('accounts').".locked is null) AND commentid > '$cid'";
-		$result = db_query($sql, true, $sectionParameters);
+		$result = db_query($sql, true, [$section]);
 		$row = db_fetch_assoc($result);
 		$newadded = $row['newadded'];
 	} else {
@@ -649,14 +658,14 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 			db_prefix("clans") . " ON " .
 			db_prefix("clans") . ".clanid=" .
 			db_prefix("accounts") .
-			".clanid WHERE $sectionWhere AND " .
+			".clanid WHERE section=? AND " .
 			"( ".db_prefix("accounts") . ".locked=0 OR ".db_prefix("accounts") .".locked is null ) ".
 			"ORDER BY commentid DESC LIMIT ?,?";
 		// Bound: `comscroll` is a request value. 1.1.2 pasted the page times the page size in; a page past PHP's
 		// integer range became a float there and the page failed with a database error. Past the end is empty.
 		// One more than the page shows, only to know whether an older page has any (maintenance task 55).
 		$offset = $com > intdiv(PHP_INT_MAX, $limit) ? PHP_INT_MAX : $com * $limit;
-		$result = db_query($sql, true, [...$sectionParameters, $offset, $limit + 1]);
+		$result = db_query($sql, true, [$section, $offset, $limit + 1]);
 		while($row = db_fetch_assoc($result)) $commentbuffer[] = $row;
 	} else {
 		$sql = "SELECT " . db_prefix("commentary") . ".*, " .
@@ -671,11 +680,11 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 			db_prefix("commentary"). ".author LEFT JOIN " .
 			db_prefix("clans") . " ON " . db_prefix("clans") . ".clanid=" .
 			db_prefix("accounts") .
-			".clanid WHERE $sectionWhere AND " .
+			".clanid WHERE section=? AND " .
 			"( ".db_prefix("accounts") . ".locked=0 OR ".db_prefix("accounts") .".locked is null ) ".
 			"AND commentid > '$cid' " .
 			"ORDER BY commentid ASC LIMIT $limit";
-		$result = db_query($sql, true, $sectionParameters);
+		$result = db_query($sql, true, [$section]);
 		while ($row = db_fetch_assoc($result)) $commentbuffer[] = $row;
 		$commentbuffer = array_reverse($commentbuffer);
 	}
@@ -689,10 +698,10 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 
 	// The chat feed's grant (maintenance task 37): the newest page of a section's list (no comscroll, or 0, and no
 	// cid), shown to a signed-in player, lets this session's script ask chatfeed.php for the section's new comments for
-	// LOGINTIMEOUT seconds (resurrection_commentary_feed()). A list with no box (message "X") and __all__ record none. The
-	// list then names the feed's address, its newest comment and the page's size (below).
+	// LOGINTIMEOUT seconds (resurrection_commentary_feed()). A list with no box (message "X") records none. The list then
+	// names the feed's address, its newest comment and the page's size (below).
 	$feed = null;
-	if ($com == 0 && $cid == 0 && $message != "X" && $section !== '__all__' && !empty($session['loggedin'])) {
+	if ($com == 0 && $cid == 0 && $message != "X" && !empty($session['loggedin'])) {
 		$_SESSION['commentary_feed'][$section] = time();
 		$_SESSION['commentary_feed_scope'][$section] = resurrection_commentary_feed_scope();
 		if ($rowcount > 0) $feed = " data-rz-feed='chatfeed.php?section=" . rawurlencode($section) . "' data-rz-feed-after='"

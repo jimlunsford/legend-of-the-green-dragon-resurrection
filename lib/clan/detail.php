@@ -48,7 +48,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 				if (!array_key_exists('confirmed', $_POST)) page_header('%s', full_sanitize((string)$row1['clanname']));
 				$lines = [sprintf_translate('Its description is replaced by "%s" and is not kept: unblocking leaves it empty.', $blockdesc)];
 				if ($changed) $lines[] = sprintf_translate('The new names, %s <%s>, are saved with it.', $clanname, $clanshort);
-				resurrection_staff_question("clan.php?detail=$detail", "Clans", translate_inline("Block this clan's public description?"),
+				resurrection_staff_question("clan.php?detail=$detail", "Clans", translate_inline("Block This Clan's Public Description?"),
 					sprintf_translate('%s <%s>', full_sanitize((string)$row1['clanname']), full_sanitize((string)$row1['clanshort'])), $lines,
 					translate_inline("Save & Block public description"), "clan.php?detail=$detail", ['clan-detail', $context],
 					['clanname' => $clanname, 'clanshort' => $clanshort, 'block' => (string)$_POST['block']]);

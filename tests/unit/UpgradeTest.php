@@ -2582,6 +2582,9 @@ final class UpgradeTest extends TestCase
             unset($once['rows']['upgrade_steps'], $twice['rows']['upgrade_steps']);
             self::assertSame($once, $twice);
             self::assertSame(['The database is current: 17 of 17 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            // The ledger has the time of the step's second run (maintenance task 89b: until then it was compared with the first's, and differed when the
+            // clock's second had turned).
+            $after['rows']['upgrade_steps'] = resurrection_database_snapshot()['rows']['upgrade_steps'];
             // One of the three done and the rest not: only the rest is made.
             db_query("ALTER TABLE settings MODIFY COLUMN value varchar(255) NOT NULL DEFAULT ''");
             $step();

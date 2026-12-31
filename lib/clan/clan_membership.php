@@ -24,7 +24,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 					require_once("lib/admin_table.php");
 					$founders = (int)db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('accounts') . ' WHERE clanid=? AND clanrank>=?', true,
 						[(int)$actor['clanid'], CLAN_FOUNDER])[0]['n'];
-					resurrection_staff_question("clan.php?op=membership&member=$target", 'Clan Halls', translate_inline('Step down as founder?'),
+					resurrection_staff_question("clan.php?op=membership&member=$target", 'Clan Halls', translate_inline('Step Down as Founder?'),
 						full_sanitize((string)$member['name']), [
 							sprintf_translate('Your rank becomes %s. You stay in the clan.', full_sanitize((string)($ranks[$allowed['stepdown']] ?? $allowed['stepdown']))),
 							$founders > 1
@@ -43,7 +43,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 					// Turning down one who only asked has its own question (maintenance task 68).
 					$asked = $member['clanrank'] <= CLAN_APPLICANT;
 					resurrection_staff_question("clan.php?op=membership&member=$target", 'Clan Halls',
-						translate_inline($asked ? 'Turn down this application?' : 'Remove this member from your clan?'),
+						translate_inline($asked ? 'Turn Down This Application?' : 'Remove This Member From Your Clan?'),
 						full_sanitize((string)$member['name']), $asked ? [
 							translate_inline('They stay out of your clan. They can ask again.'),
 							translate_inline('Their unread application notices to the officers are deleted.'),

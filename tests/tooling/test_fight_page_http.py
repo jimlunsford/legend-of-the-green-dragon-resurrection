@@ -445,11 +445,12 @@ class FightPageHttpTests(unittest.TestCase):
         for kind, (_, title, _) in KINDS.items():
             with self.subTest(kind=kind):
                 client, _, body = self.begin(kind, 'Order' + kind)
-                groups = (['special'] if kind in SPECIAL else []) + ['auto']
+                groups = ['special'] if kind in SPECIAL else []
                 self.page((200, None, body), 200, title)
-                self.assertEqual(['cards', 'bar', 'lines', *groups], self.order(body))
+                # Automatic fighting right under Fight and Run (maintenance task 89b; under the lines until then).
+                self.assertEqual(['cards', 'bar', 'auto', 'lines', *groups], self.order(body))
                 request, body = self.press(client, body, FIGHT[kind])
-                self.assertEqual(['cards', 'bar', 'lines', *groups], self.order(body))
+                self.assertEqual(['cards', 'bar', 'auto', 'lines', *groups], self.order(body))
                 # The picture is a strip, but for the Green Dragon's.
                 self.assertEqual(kind != 'dragon', ' rz-main-fight' in re.search(r'<main class="([^"]*)"', body).group(1))
                 # Fight first, the one gold button, then Run where the fight has one.
@@ -458,7 +459,7 @@ class FightPageHttpTests(unittest.TestCase):
                 self.assertEqual(1, body.count('rz-button-primary'))
                 # A page that only shows the stored fight has the cards and the buttons, and no line and no number of a round.
                 body = self.show(client, KINDS[kind][2], title)
-                self.assertEqual([part for part in ['cards', 'bar', *groups] if (kind, part) != ('player', 'auto')], self.order(body))
+                self.assertEqual(['cards', 'bar', *([] if kind == 'player' else ['auto']), *groups], self.order(body))
                 self.assertEqual(['player', 'foe'], [card['kind'] for card in cards(body)])
                 self.assertEqual([None, None], [card['change'] for card in cards(body)])
 
@@ -1275,6 +1276,95 @@ class FightPageHttpTests(unittest.TestCase):
         self.stored_fight(client, 'forest', self.foe(ETTIN, 300, 300))
         _, body = self.press(client, self.show(client, 'forest.php?op=fight'), SPECIAL['forest'], level='2')
         self.assertIn('`^Poison Attack', self.row(client)['bufflist'])
+
+    def automatic(self, body):
+        """Automatic fighting on a page: each button's words, its key, and the rounds its form sends; and nothing where there is none."""
+        group = re.search(r'(?s)<section class="rz-battle-group rz-battle-group-auto" aria-labelledby="rz-battle-auto"><h2 class="rz-battle-grouphead"><span id="rz-battle-auto">Automatic Fighting</span></h2>'
+                          r'<div class="rz-battle-buttons">(.*?)</div></section>', body)
+        if group is None:
+            self.assertNotIn('Automatic Fighting', body)
+            return []
+        found = re.findall(r'(?s)<form method="POST" action="([^"]+)">(.*?)<button class="button" data-rz-key="(\w)" aria-keyshortcuts="(\w)"><span class="rz-key" aria-hidden="true">(\w)</span>([^<]*)</button></form>', group[1])
+        self.assertEqual(group[1].count('<form'), len(found))
+        shown = []
+        for action, fields, *keys, words in found:
+            self.assertEqual(1, len(set(keys)))
+            sent = re.findall(r'name="(?:rounds|auto)" value="(\w+)"', fields) or re.findall(r'(?:&amp;|&)auto=(\w+)', action)
+            shown.append((words, keys[0], *sent))
+        return shown
+
+    # The settings' four choices: automatic fighting off, and on with "Never", "Always" and "Only when the player cannot run".
+    CHOICES = ((0, 1), (1, 0), (1, 1), (1, 2))
+
+    def test_what_automatic_fighting_offers_and_takes(self):
+        """Maintenance task 89b: each fight with each of the settings' four choices, against one foe and, where a fight can have more, three. To the end is offered and taken with "Always", and with "Only
+        when the player cannot run" in the fights nobody runs from; the dead can flee, and until then the graveyard offered it with that too. In the forest and on the road the button says how far it goes."""
+        few = [('For 5 Rounds', '5', 'five'), ('For 10 Rounds', '0', 'ten')]
+        refused = {'dragon': 409}
+        for kind in KINDS:
+            client, _, _ = self.begin(kind, 'Auto' + kind)
+            for several in ((False, True) if kind in ('forest', 'road') else (False,)):
+                for on, full in self.CHOICES:
+                    with self.subTest(kind=kind, several=several, on=on, full=full):
+                        self.setting('autofight', on)
+                        self.setting('autofightfull', full)
+                        end = [] if not on or not (full == 1 or full == 2 and kind not in RUN) else [('Until current enemy dies' if several else 'Until End', 'U', 'full')]
+                        offers = (few if on else []) + end
+
+                        def fresh():
+                            if kind in ('forest', 'road'):
+                                # The third is dead: one who stands is one foe, whoever else lies there.
+                                foes = [self.foe(ETTIN, 30, 84, creatureattack=1), self.foe(STEAM, 300 if several else 0, 300, creatureattack=1), self.foe(ETTIN, 0, 84)]
+                                self.stored_fight(client, kind, *(foes if several else [foes[0], foes[2]]), hitpoints=500)
+                            body = self.show(client, KINDS[kind][2])
+                            return self.press(client, body, FIGHT[kind])[1] if kind == 'player' else body
+                        body = fresh()
+                        self.assertEqual(offers, self.automatic(body))
+                        # What a fight takes is what it offers: anything else is refused and changes nothing.
+                        for rounds in {'five', 'ten', 'full'} - {offer[2] for offer in offers}:
+                            address, fields = self.form(body, FIGHT[kind])
+                            if kind == 'player':
+                                address += '&auto=' + rounds
+                                self.allow(client.acctid, address)
+                            else:
+                                fields['auto' if kind == 'dragon' else 'rounds'] = rounds
+                            before = self.row(client)['badguy']
+                            self.assertEqual(refused.get(kind, 400), client.request(address, fields)[0], rounds)
+                            self.assertEqual(before, self.row(client)['badguy'])
+                            body = self.show(client, KINDS[kind][2])
+
+    def test_automatic_rounds_do_what_they_did(self):
+        """5 and 10 rounds are as many items of the lines, and to the end is the current foe's end: the fight's, with one foe who stands."""
+        self.setting('autofight', 1)
+        self.setting('autofightfull', 1)
+        for kind in ('forest', 'road'):
+            client = self.player('Rounds' + kind)
+            for rounds, count in (('five', 5), ('ten', 10)):
+                with self.subTest(kind=kind, rounds=rounds):
+                    self.stored_fight(client, kind, self.foe(STEAM, 9000, 9000, creatureattack=1), hitpoints=500)
+                    _, body = self.press(client, self.show(client, KINDS[kind][2]), FIGHT[kind], rounds=rounds)
+                    self.assertEqual(count, body.count('<li class="rz-battle-round">'))
+            for others, ends in ((0, True), (1, False)):
+                with self.subTest(kind=kind, others=others):
+                    self.stored_fight(client, kind, self.foe(ETTIN, 9, 84, creatureattack=1), *[self.foe(STEAM, 9000, 9000, creatureattack=1)] * others, self.foe(ETTIN, 0, 84), hitpoints=500)
+                    _, body = self.press(client, self.show(client, KINDS[kind][2]), FIGHT[kind], rounds='full')
+                    self.assertEqual(ends, self.row(client)['badguy'] == '')
+                    if not ends:
+                        self.assertEqual([True, False, True], [foe['creaturehealth'] <= 0 for foe in self.foes(client)])
+                        # One stands now: the words go to the end.
+                        self.assertEqual(('Until End', 'U', 'full'), self.automatic(body)[-1])
+
+    def test_the_keys_of_automatic_fighting_beside_the_others(self):
+        """5, 0 and U, each a press of the page's own button, beside F and R and the abilities' 1 to 4, which are as they were; a key a link has stays the link's."""
+        self.setting('autofight', 1)
+        self.setting('autofightfull', 1)
+        client = self.player('AutoKeys')
+        self.stored_fight(client, 'forest', self.foe(ETTIN, 300, 300))
+        body = self.show(client, 'forest.php?op=fight')
+        self.assertEqual([[key, 'press'] for key in ('0', '1', '2', '3', '4', '5', 'F', 'R', 'U')], sorted(self.keys(body)))
+        special = re.search(r'(?s)<section class="rz-battle-group rz-battle-group-special".*?</section>', body)[0]
+        self.assertEqual(['1', '2', '3', '4'], re.findall(r' data-rz-key="(\w)"', special))
+        self.assertLess(body.index('rz-battle-group-auto'), body.index('rz-battle-group-special'))
 
     def test_a_key_a_link_has_stays_the_links(self):
         self.setting('fixture_fight_nav', 1)

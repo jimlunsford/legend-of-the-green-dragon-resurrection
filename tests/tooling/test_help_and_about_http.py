@@ -51,7 +51,12 @@ CHANGED = {
             "One thing you should probably keep an eye on though, are your hit points.  They're the green bar by your name.",
         # The headings are in title case.
         '`^`bThe village square`b`n': 'The Village Square', '`^`bYour first day`b`n': 'Your First Day', '`^`bPvP (Player versus Player)`b`n': 'PvP (Player Versus Player)',
-        '`^`bReady to take on the world!`b`n': 'Ready to Take On the World!'},
+        '`^`bReady to take on the world!`b`n': 'Ready to Take On the World!',
+        # What the winner of a player's fight gets (maintenance task 89b, Jim's words).
+        "If you attack someone else in PvP, you'll get %s%% of the experience they had, and any gold they had on hand.":
+            "If you attack someone else in PvP, you'll get %s%% of the experience they had, and gold by their level and what they had on hand.",
+        "If someone else attacks you and they lose, you'll gain the gold they had on hand, and %s%% of their experience.":
+            "If someone else attacks you and they lose, you'll gain gold by their level and what they had on hand, and %s%% of their experience."},
     'petition.php?op=faq1': {
         '`n`n`c`bGeneral questions`b`c`n': None,
         "Also, the thing to understand is that not all the comments are posted immediately, and that sometimes a person won't press the refresh or add button for several minutes, during "
@@ -59,6 +64,9 @@ CHANGED = {
             'Also, the thing to understand is that people type at different speeds, so an answer often stands several lines under what it answers.'},
     'petition.php?op=faq2': {},
     'petition.php?op=faq3': {
+        # Nothing watches the server (maintenance task 89b, Jim's words).
+        "Any server problems are caught less then 5 minutes after occurring, so if there is a problem, it's known - and we are working on it.":
+            "If it's down for everybody, we probably know - and we are working on it.",
         '`n`n`c`bSpecific and technical questions`b`c`n': None, '`^5. Why is the site giving me so many popups?`n': '`^5. Why did the site give me so many popups?`n',
         "`@Please turn off your popup blocker. These aren't ads.`n": POPUPS, 'We use popup windows in the game for the following purposes:`n': None, 'a) To file a petition.`n': None,
         'b) To write and receive Ye Olde Mail.`n': None, 'c) To make sure you see our newest Message of the Day (MoTD).`n': None,
@@ -257,7 +265,7 @@ class HelpAndAboutHttpTests(unittest.TestCase):
                             self.assertNotIn(piece, page)
                         continue
                     if now.lower() not in literal.lower():
-                        self.assertNotIn(pieces(literal)[-1][-40:], page)
+                        self.assertNotIn(max(pieces(literal), key=len)[-40:], page)
                     for piece in pieces(now):
                         found = page.find(piece, at)
                         self.assertGreaterEqual(found, 0, f'not after the one before it: {now[:120]}')
@@ -269,6 +277,24 @@ class HelpAndAboutHttpTests(unittest.TestCase):
                 self.assertNotIn('Return to Contents', body)
                 self.assertNotIn('<hr>', body)
         self.assertEqual({HELP: 13, 'petition.php?op=primer': 65, 'petition.php?op=faq1': 79, 'petition.php?op=faq2': 48, 'petition.php?op=faq3': 28, CITIES: 33}, counts)
+
+    def test_five_sentences_say_what_is_so(self):
+        """Maintenance task 89b, in Jim's words: nothing watches the server, the winner of a player's fight gets gold worked out from the loser's level and gold, the
+        post office is Mail, and the Hall of Fame ranks charm."""
+        for name, value in (('pvpattgain', 12), ('pvpdefgain', 7), ('pvpdeflose', 5), ('pvpattlose', 15)):
+            self.setting(name, value)
+        answers = {}
+        for address in ('petition.php?op=faq1', 'petition.php?op=faq2', 'petition.php?op=faq3'):
+            answers.update({question: lines for question, lines, _ in folds(self.show(self.visitor, address))})
+        self.assertEqual("But if you do want to converse with someone, send them an email through Ye Olde Post Office. It's Mail, at the top of every page.", answers["What if all I have to say is 'yo - sup?'?"][-1])
+        self.assertEqual("We jest - there's no mirror. You'll have to ask a friend how you look today - the responses may be vague, but they'll give you a clue how you're doing. "
+                         'Or look in the Hall of Fame, which ranks everybody by it.', answers['How do I check my charm?'][-1])
+        self.assertEqual(["Go outside play a bit in Real Life (tm). When you get back it will work again - if not it's a serious problem. If it's down for everybody, we probably know - and we are "
+                          'working on it. Every mail and ye olde mail reporting the same problem is just making it harder for us to work.'], answers['Nothing is responding for hours now - what should I do?'])
+        primer = said(self.show(self.visitor, 'petition.php?op=primer'))
+        self.assertIn("If you attack someone else in PvP, you'll get 12% of the experience they had, and gold by their level and what they had on hand. If you attack someone else and lose, however, "
+                      "you'll lose 15% of your experience, and you'll lose any gold that you had on hand. If someone else attacks you and they lose, you'll gain gold by their level and what they had "
+                      'on hand, and 7% of their experience.', primer)
 
     def test_a_hosts_translation_finds_the_old_strings(self):
         for before, after in (('`^1. What is the purpose of this game?`n', '`^1. Wozu das Spiel?`n'), ('`@To get chicks.`n', '`@Um `$Kueken`@ zu holen.`n'), ('`^`bThe village square`b`n', '`^`bDer Dorfplatz`b`n'),

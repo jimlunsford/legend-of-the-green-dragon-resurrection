@@ -1,7 +1,7 @@
 """The staff shell and its navigation over HTTP (Maintenance task 13; docs/history/maintenance/MAINT13-20261202.md).
 
 Every page only staff can open renders in one staff shell: the game's header with a Staff mark and the Mail control and
-no character panel; a side navigation (Staff home; Players, World, Game and Records; Back to the game) that lists only
+no character panel; a side navigation (Staff home; Players, World, Game and Records; Back to the Game) that lists only
 the entries the account's flags allow, the current one marked; the page's own links in a "This page" section above its
 content; and the game's own footer. Game pages keep the player frame. These tests take the staff member's path: they
 sign in through the home page's form, press the actual links (the village's Staff home, the shell's entries, the pages'
@@ -81,7 +81,7 @@ ENTRIES = [
     ('moderation', 'Players', 'Moderation', 'moderate.php', 'SU_EDIT_COMMENTS'),
     ('donators', 'Players', 'Contributor Points', 'donators.php', 'SU_EDIT_DONATIONS'),
     ('bios', 'Players', 'Bios', 'bios.php', 'SU_EDIT_COMMENTS'),
-    ('motd', 'Players', 'Message of the day', 'motd.php', 'SU_POST_MOTD'),
+    ('motd', 'Players', 'Message of the Day', 'motd.php', 'SU_POST_MOTD'),
     ('creatures', 'World', 'Creatures', 'creatures.php', 'SU_EDIT_CREATURES'),
     ('masters', 'World', 'Masters', 'masters.php', 'SU_EDIT_CREATURES'),
     ('weapons', 'World', 'Weapons', 'weaponeditor.php', 'SU_EDIT_EQUIPMENT'),
@@ -102,7 +102,7 @@ ENTRIES = [
     ('stats', 'Records', 'Numbers', 'stats.php', 'SU_EDIT_CONFIG'),
     ('referers', 'Records', 'Referring Sites', 'referers.php', 'SU_EDIT_CONFIG'),
     ('audit', 'Records', 'Moderation Record', 'moderate.php?op=audit', 'SU_AUDIT_MODERATION'),
-    ('back', None, 'Back to the game', 'village.php', None),
+    ('back', None, 'Back to the Game', 'village.php', None),
 ]
 # Pages titled other than their entry: Staff Chat, Staff Home's own page since maintenance task 14 (Staff Home is marked).
 TITLES = {'superuser.php?op=chat': 'Staff Chat', 'untranslated.php?op=text&ns=staffshell&text=' + hashlib.sha256(b'A text that waits here.').hexdigest()[:32]: 'One Text'}
@@ -118,15 +118,17 @@ WAITS = ('staffshell', 'A text that waits here.')
 TEXT = 'untranslated.php?op=text&ns=staffshell&text=' + hashlib.sha256(WAITS[1].encode()).hexdigest()[:32]
 # "Dag's Bounty Lists" until maintenance task 82b.
 MODULE_EDITORS = [('Bounties', BOUNTIES),
-                  # "Drink Editor" until maintenance task 81.
-                  ('Drinks', 'runmodule.php?module=drinks&act=editor&admin=true'),
+                  # "Drink Editor" until maintenance task 81; its address had admin=true, as DRINKS_RECORDED, until task 89b.
+                  ('Drinks', 'runmodule.php?module=drinks&act=editor'),
                   # Maintenance task 32: Thornquill's Gallery (on by default) lists its staff page, "Profiles" until task 76.
                   ('Mottos and Links', 'runmodule.php?module=gallery&op=profiles&admin=true'),
                   # Maintenance task 87: The Lodge's Book (on by default) lists its staff Lodge Names page.
                   ('Lodge Names', 'runmodule.php?module=lodgebook&op=names&admin=true')]
+# The drinks' entry as the record has it. The pages behind it keep the word in their own addresses.
+DRINKS_RECORDED = 'runmodule.php?module=drinks&act=editor&admin=true'
 # The flag each Module editors entry needs: the superuser hook's own check (Dag's and the drink editor's, SU_EDIT_USERS).
 MODULE_EDITOR_FLAGS = {'runmodule.php?module=gallery&op=profiles&admin=true': 'SU_EDIT_COMMENTS', 'runmodule.php?module=lodgebook&op=names&admin=true': 'SU_EDIT_COMMENTS'}
-# The links superusernav() added at b2780d0, which fold into Staff home and Back to the game, keeping their addresses.
+# The links superusernav() added at b2780d0, which fold into Staff home and Back to the Game, keeping their addresses.
 FOLDED = {('superuser.php', 'Return to the Grotto'): 'home', ('village.php', 'Return to the Mundane'): 'back'}
 # Links to the modules admitted after b2780d0, which the record could not hold (maintenance task 26: Deimos' Haberdashery,
 # the 25th bundled module; maintenance task 28: Multiple Cities, the 26th, installed off; maintenance task 31: Thornquill's
@@ -253,9 +255,10 @@ for _editor in ('weaponeditor.php', 'armoreditor.php'):
         EDITOR_LINKS[_list] = {f'{_editor}?op=add&level=0': ('act', 'Add One'), **{f'{_editor}?level={n}': ('choice', str(n), words) for n, words in SETS.items()}}
     EDITOR_LINKS[f'{_editor}?op=add&level=0'] = {f'{_editor}?level=0': ('way',), f'{_editor}?op=add&level=0': ('itself',)}
 # The new thing's page of these three had "Add a mount" and the like too, which opened it again.
-for _list, _add in (('mounts.php', 'mounts.php?op=add'), ('companions.php', 'companions.php?op=add'), ('runmodule.php?module=drinks&act=editor&admin=true', 'runmodule.php?module=drinks&act=editor&op=add&admin=true')):
+for _list, _add in (('mounts.php', 'mounts.php?op=add'), ('companions.php', 'companions.php?op=add'), (DRINKS_RECORDED, 'runmodule.php?module=drinks&act=editor&op=add&admin=true')):
     EDITOR_LINKS[_list] = {_add: ('act', 'Add One')}
     EDITOR_LINKS[_add] = {_list: ('way',), _add: ('itself',)}
+EDITOR_LINKS[MODULE_EDITORS[1][1]] = EDITOR_LINKS[DRINKS_RECORDED]
 # Maintenance task 82: "Reset Users Titles", in plain words since task 17, is "Give" in a row of its own, and the lists' own links are the entry.
 EDITOR_LINKS['titleedit.php'] = {'titleedit.php?op=add': ('act', 'Add One'), 'titleedit.php': ('entry',), 'titleedit.php?op=reset': ('row', 'Give', 'Give every player their title again')}
 EDITOR_LINKS['titleedit.php?op=add'] = EDITOR_LINKS['titleedit.php?op=reset'] = {'titleedit.php': ('way',)}
@@ -342,7 +345,7 @@ def map_items(body, ids=None):
 def staff_nav(body, ids=None):
     """The shell's navigation: [(group, sub, label, address, key, current)] in order."""
     markup = section(body, '<nav class="rz-staffnav"')
-    # Back to the game is in its own block after the groups (a translator's T link before it).
+    # Back to the Game is in its own block after the groups (a translator's T link before it).
     back = markup.find('<div class="rz-staffnav-back">')
     group, sub, found = None, None, []
     for m in STAFFNAV.finditer(markup):
@@ -554,7 +557,11 @@ class StaffShellHttpTests(unittest.TestCase):
         return label.format(waiting=self.waiting())
 
     def fixture(self, role):
-        return json.loads(FIXTURE.read_text())['roles'][role]
+        """The record's pages, reached as they are now: the drinks' entry on Staff Home has another address since maintenance task 89b."""
+        now = lambda address: MODULE_EDITORS[1][1] if address == DRINKS_RECORDED else address  # noqa: E731
+        return {now(address): {**page, 'path': [now(step) for step in page['path']],
+                               'navs': [[now(link) if address == 'superuser.php' else link, *rest] for link, *rest in page['navs']]}
+                for address, page in json.loads(FIXTURE.read_text())['roles'][role].items()}
 
     # The staff member's path ----------------------------------------------------------------------------------------
 
@@ -846,7 +853,7 @@ class StaffShellHttpTests(unittest.TestCase):
 
     def test_a_moderator_sees_only_its_entries_and_is_refused_the_rest(self):
         """TESTS 3: an account with only the comment moderation flag sees Staff home, Moderation, Bios, Rude Words and
-        Back to the game, each opening its page in the shell with the Grotto's hotkey of b2780d0, and is refused every other
+        Back to the Game, each opening its page in the shell with the Grotto's hotkey of b2780d0, and is refused every other
         staff page, its address allowed past the navigation check."""
         browser, village, home = self.staff_home(MODERATOR)
         nav = staff_nav(home, self.ids)
@@ -857,8 +864,8 @@ class StaffShellHttpTests(unittest.TestCase):
         self.assertEqual([(None, None, 'Staff Home', 'superuser.php'), ('Players', None, 'Moderation', 'moderate.php'),
                           ('Players', None, 'Bios', 'bios.php'), ('World', None, 'Rude Words', 'badword.php'),
                           ('World', 'Module editors', 'Mottos and Links', profiles), ('World', 'Module editors', 'Lodge Names', names),
-                          (None, None, 'Back to the game', 'village.php')], [entry[:4] for entry in nav])
-        # The Grotto's hotkeys at b2780d0, for the same addresses (Return to the Mundane is Back to the game, M); Staff home
+                          (None, None, 'Back to the Game', 'village.php')], [entry[:4] for entry in nav])
+        # The Grotto's hotkeys at b2780d0, for the same addresses (Return to the Mundane is Back to the Game, M); Staff home
         # takes G, the key of b2780d0's Return to the Grotto, which no entry here uses.
         grotto = {address: key.lower() for address, key, _ in self.fixture('moderator')['superuser.php']['navs']}
         self.assertEqual({**grotto, 'superuser.php': 'g'}, {entry[3]: entry[4].lower() for entry in nav if entry[3] not in (profiles, names)})
@@ -885,12 +892,12 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertEqual((403, 'This action is not authorized.'), (status, body))
 
     def each_entry_from_each_page(self, groups):
-        """TESTS 4: from the page of each entry in `groups`, every entry the page shows opens its own page (Back to the game
+        """TESTS 4: from the page of each entry in `groups`, every entry the page shows opens its own page (Back to the Game
         the village, the Message of the day its page in the player's frame) and an address the page does not offer is refused."""
         browser, village, home = self.staff_home(ADMIN)
         acctid = self.accounts[ADMIN]
         nav = staff_nav(home, self.ids)
-        # Staff home is the page of no group; Back to the game leads out of the shell.
+        # Staff home is the page of no group; Back to the Game leads out of the shell.
         pages = [entry for entry in nav if entry[0] in groups and entry[3] != 'village.php']
         self.assertTrue(pages)
         shown = home
@@ -946,7 +953,7 @@ class StaffShellHttpTests(unittest.TestCase):
         Settings since task 78: its two other pages are entries, and each module's settings a row in "The Modules' Settings"; Modules, Web
         Maintenance, Account Mail and a module's settings since task 78b, MODULE_LINKS, and Creatures, Masters, Weapons and Armor since
         task 80 and Mounts, Companions and Drinks since task 81, and Titles, Taunts and Rude Words since task 82 and Bounties since 82b, EDITOR_LINKS),
-        Return to the Grotto and Return to the Mundane as Staff home and Back to the game, the Grotto's as the shell's
+        Return to the Grotto and Return to the Mundane as Staff home and Back to the Game, the Grotto's as the shell's
         entries. Each keeps its hotkey wherever the page's links are those of the record (the same rows behind them); Return to the Grotto's G goes to Staff home where no entry uses it."""
         for login, role in ((ADMIN, 'admin'), (MODERATOR, 'moderator')):
             browser, village, home = self.staff_home(login)

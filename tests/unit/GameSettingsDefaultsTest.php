@@ -272,6 +272,20 @@ final class GameSettingsDefaultsTest extends TestCase
     }
 
     /** Maintenance task 78: a length of time as "Start each day later by" says it. */
+    /**
+     * What a module's range says under its setting: a top that is PHP's own is no top to name, so it says where the numbers begin
+     * (maintenance task 89b); any other range says both ends, and a setting without one nothing.
+     */
+    public function testWhatAModulesRangeSays(): void
+    {
+        require_once 'lib/module_settings_page.php';
+        $GLOBALS['settings'] = ['enabletranslation' => '0'];
+        foreach (['Price,int,0,2147483647|1' => '0 or more.', 'Price,int,5,2147483647|7' => '5 or more.', 'Price, int,1,2147483647|50' => '1 or more.', 'Price,range,-3,2147483647,1|0' => '-3 or more.',
+            'Price,int,0,2147483646|1' => 'From 0 to 2147483646.', 'Price,int,1,10|5' => 'From 1 to 10.', 'Price,floatrange,0.1,2,.1|1' => 'From 0.1 to 2.', 'Price,int|5' => '', 'Price|5' => '', 'Sure?,bool|1' => ''] as $declaration => $said) {
+            self::assertSame($said, resurrection_module_settings_help(SettingDescriptor::declare(['price' => $declaration])['price']), $declaration);
+        }
+    }
+
     public function testLaterInWords(): void
     {
         foreach ([0 => 'No later', 300 => '5 minutes', 3600 => '1 hour', 3660 => '1 hour 1 minute', 5400 => '1 hour 30 minutes', 450 => '7 minutes 30 seconds', 1 => '1 second', 86400 => '24 hours', 90000 => '25 hours', -60 => '-1 minute'] as $seconds => $words) {

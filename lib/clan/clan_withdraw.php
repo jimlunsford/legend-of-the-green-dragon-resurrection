@@ -22,7 +22,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 			$fees = resurrection_shop_amounts((int)$gold, (int)$gems);
 			$lines[] = $fees === '' ? translate_inline('Starting another clan costs nothing.') : sprintf_translate('Starting another clan costs %s.', $fees);
 		}
-		resurrection_staff_question('clan.php?op=withdraw', 'Clan Halls', translate_inline('Are you sure you want to withdraw from your clan?'),
+		resurrection_staff_question('clan.php?op=withdraw', 'Clan Halls', translate_inline('Are You Sure You Want to Withdraw From Your Clan?'),
 			$clanname, $lines, translate_inline('Leave the Clan'), 'clan.php',
 			['clan-withdraw', resurrection_clan_leaving_context($ranks, $actor, $leaving)]);
 		// Only the answer comes back from the question.

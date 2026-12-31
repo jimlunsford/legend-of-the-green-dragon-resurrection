@@ -66,11 +66,16 @@ function resurrection_comment_wait(int $acctid, int $superuser, ?int $now = null
         (int)getsetting('comment_post_limit', 6), $window, $now);
 }
 
-/** The commentary refusal: what did not happen, the limit, how long to wait, and that nothing was changed. */
+/**
+ * The commentary refusal: what did not happen, the limit, how long to wait, and that nothing was changed. The line goes through the
+ * translator with its numbers as values (maintenance task 89b), under "commentary" wherever the talk stands.
+ */
 function resurrection_comment_limited_message(int $wait): string {
-    return 'Your comment was not posted: you can post ' . resurrection_limit_count((int)getsetting('comment_post_limit', 6), 'comment', 'comments')
-        . ' in ' . resurrection_limit_duration((int)getsetting('comment_post_window', 60)) . '. Try again in ' . resurrection_limit_duration($wait)
-        . '. Nothing was changed.';
+    $limit = (int)getsetting('comment_post_limit', 6);
+    return (string)sprintf_translate(true, 'commentary', $limit === 1
+        ? 'Your comment was not posted: you can post %s comment in %s. Try again in %s. Nothing was changed.'
+        : 'Your comment was not posted: you can post %s comments in %s. Try again in %s. Nothing was changed.',
+        $limit, resurrection_limit_duration((int)getsetting('comment_post_window', 60)), resurrection_limit_duration($wait));
 }
 
 /**
@@ -89,11 +94,16 @@ function resurrection_mail_send_wait(int $acctid, ?int $now = null): int {
         (int)getsetting('mail_send_limit', 10), $window, $now);
 }
 
-/** The mail refusal: what did not happen, the limit, how long to wait, and that nothing was changed. */
+/**
+ * The mail refusal: what did not happen, the limit, how long to wait, and that nothing was changed. The line goes through the
+ * translator with its numbers as values (maintenance task 89b), under "mail" on a petition's page too.
+ */
 function resurrection_mail_limited_message(int $wait): string {
-    return 'Your message was not sent: you can send ' . resurrection_limit_count((int)getsetting('mail_send_limit', 10), 'message', 'messages')
-        . ' in ' . resurrection_limit_duration((int)getsetting('mail_send_window', 600)) . '. Try again in ' . resurrection_limit_duration($wait)
-        . '. Nothing was changed.';
+    $limit = (int)getsetting('mail_send_limit', 10);
+    return (string)sprintf_translate(true, 'mail', $limit === 1
+        ? 'Your message was not sent: you can send %s message in %s. Try again in %s. Nothing was changed.'
+        : 'Your message was not sent: you can send %s messages in %s. Try again in %s. Nothing was changed.',
+        $limit, resurrection_limit_duration((int)getsetting('mail_send_window', 600)), resurrection_limit_duration($wait));
 }
 
 /**

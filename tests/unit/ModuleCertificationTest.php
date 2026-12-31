@@ -271,6 +271,22 @@ final class ModuleCertificationTest extends TestCase
         }
     }
 
+    /** The record beside docs/BUNDLED-MODULE-CERTIFICATION.md lists each module's hooks as its install registers them (maintenance task 89b: the board's lacked bioactions). */
+    public function testTheRecordListsTheHooksEachModuleRegisters(): void
+    {
+        $record = json_decode((string)file_get_contents('docs/BUNDLED-MODULE-CERTIFICATION.json'), true, 512, JSON_THROW_ON_ERROR);
+        $line = static fn (array $hook): string => implode(' | ', [$hook['location'], $hook['callback'], (int)$hook['priority'], $hook['whenactive']]);
+        $listed = $registered = [];
+        foreach ($record['modules'] as $module) {
+            $listed[$module['module']] = array_map($line, $module['hook_registrations']);
+            $registered[$module['module']] = array_map($line, db_query('SELECT location,`function` AS callback,priority,whenactive FROM module_hooks WHERE modulename=?', true, [$module['module']]));
+            sort($listed[$module['module']]);
+            sort($registered[$module['module']]);
+        }
+        self::assertCount(29, $listed);
+        self::assertSame($registered, $listed);
+    }
+
     public function testEveryBundledLifecycleAndMetadataRoundTrip(): void
     {
         $expected = resurrection_bundled_modules();

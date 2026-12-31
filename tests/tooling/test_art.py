@@ -91,8 +91,8 @@ CHECKSUMS = {
 # checksums are assets/portraits/SHA256SUMS, itself pinned here with the kit, the list of what each one is;
 # tests/tooling/test_portraits.py checks the files against both.
 PORTRAIT_KIT = {
-    'portraits/SHA256SUMS': '23097b1bc04438c13b6376fc39cf8543e96bc8556ea17ed95cc661bce445a21e',
-    'portraits/creature/kit.json': 'a9055f530a98a749c4ffd0fb39b6fda0669270e2f21d6f85bfc7cc6dbff79b7c',
+    'portraits/SHA256SUMS': '196fd1f430da937bc4b7f1840629b650541862c1c6322ee2a0d1b8ff47c67ad2',
+    'portraits/creature/kit.json': '623f3996cb0a922b32be9d7af6011a7fed40b23ecd580938b1494f712ad3cf48',
 }
 # Batch 8, the small pictures of the places (Jim, approved 2026-12-22; maintenance task 56), each cut from the scene of its name.
 PLACES = {

@@ -253,7 +253,7 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
             del self.accounts[login]
 
     def test_removing_a_member_from_your_clan_asks_on_a_page_from_the_server(self):
-        """The clan leader's Remove From Clan, on View Membership: the press asks "Remove this member from your clan?" on
+        """The clan leader's Remove From Clan, on View Membership: the press asks "Remove This Member From Your Clan?" on
         a page from the server, naming the member; Cancel goes back to the membership list; the answer removes the member,
         who keeps their account. Promote and Demote can be set back and ask nothing. At cc15216 Remove asked in the
         browser."""
@@ -264,7 +264,7 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
         path, status, page = self.press(browser, page, 'clan.php?op=membership')
         self.assertEqual(200, status)
         state = lambda: tuple(self.query('SELECT clanid,clanrank FROM accounts WHERE acctid=?', [member])[0].values())
-        before, page = self.asks(browser, page, f'clan.php?op=membership&member={member}', 'Remove this member from your clan?', state,
+        before, page = self.asks(browser, page, f'clan.php?op=membership&member={member}', 'Remove This Member From Your Clan?', state,
                                  extra=[('clanaction', 'remove')], thing=f'Farmboy {MEMBER}', lines=[
             'They leave the clan at once and lose their rank. Their unread application notices to the officers are deleted.',
             'This cannot be undone: to come back they must apply again, and an officer must accept them.'])
@@ -282,7 +282,7 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
         self.assertEqual('20', str(state()[1]))
 
     def test_stepping_down_as_founder_asks_on_a_page_from_the_server(self):
-        """Maintenance task 22: the founder's Step down as founder, on View Membership, asks "Step down as founder?" on a
+        """Maintenance task 22: the founder's Step down as founder, on View Membership, asks "Step Down as Founder?" on a
         page from the server, naming the founder and the rank it leaves them; a clan's only founder is told it cannot be
         undone (only a founder can make a member founder). Cancel goes back to the membership list; an answer without its
         CSRF token is refused (403), and one carrying the intent the press spent (409); the answer makes them Leader. With
@@ -294,7 +294,7 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
         path, status, page = self.press(browser, page, 'clan.php?op=membership')
         self.assertEqual(200, status)
         rank = lambda: str(self.query('SELECT clanrank FROM accounts WHERE acctid=?', [leader])[0]['clanrank'])
-        before, page = self.asks(browser, page, f'clan.php?op=membership&member={leader}', 'Step down as founder?', rank,
+        before, page = self.asks(browser, page, f'clan.php?op=membership&member={leader}', 'Step Down as Founder?', rank,
                                  extra=[('clanaction', 'stepdown')], thing=f'Farmboy {LEADER}', lines=[
             'Your rank becomes Leader. You stay in the clan.',
             "This cannot be undone: only a founder can make a member founder, and you are this clan's only founder."])

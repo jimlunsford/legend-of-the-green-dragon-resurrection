@@ -184,7 +184,7 @@ repairing their own stored fight gets the same value in the session, so the page
 ### Dragon Point decision
 
 The history is the ledger of spent points: `unspent = dragonkills - count(history)`, and the New Day makes a player spend
-every unspent point before anything else (`lib/dragon_points.php`, `resurrection_dragon_point_boundary()`, line 117). An
+every unspent point before anything else (`lib/dragon_points.php`, `resurrection_dragon_point_boundary()`, line 171). An
 empty history, 1.1.2's reset of a history it could not read, would hand every point back, and the player would buy them
 all again on top of the attack, defense and hit points the earlier purchases already gave. So the repair keeps the
 count of spent points:
@@ -388,7 +388,6 @@ are not listed.
 | `lib/clan_authority.php` | `$lock ? ' FOR UPDATE' : ''` | 2 | server | Fixed lock clause chosen by a boolean argument. |
 | `lib/commentary.php` | `$cid` | 2 | server | `(int)` of the session's last comment ID. |
 | `lib/commentary.php` | `$limit` | 1 | server | `max(1, min(100, (int)$limit))` of the caller's fixed page size. |
-| `lib/commentary.php` | `$sectionWhere` | 3 | server | The fixed `section NOT LIKE 'clan-%' AND section NOT LIKE 'pet-%'` (the moderation overview, since maintenance task 21) or the fixed `section=?`; the section is bound. |
 | `lib/commentary.php` | `max(1, min(100, (int)$limit))` | 1 | server | Integer 1 to 100 from the caller's fixed page size. |
 | `lib/commentary_security.php` | `implode(',', array_fill(0, count($ids), '?'))` | 1 | server | Placeholders, one per comment a press names (`resurrection_comments_theirs()`, maintenance task 89: at most 100 of a page, or the one of "Del"); the numbers are bound. |
 | `lib/configuration_descriptors.php` | `$bounded('oldmail')` | 1 | not SQL | Game Settings' declaration of `oldmail` (Maintenance task 12): its label, "Delete player mail older than this many days", then its bounds from `resurrection_bounded_settings()` (`int,1,3650`), not a query: the scan reads the label's first word as an SQL statement. The file holds no SQL text. |

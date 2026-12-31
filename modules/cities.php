@@ -444,14 +444,16 @@ function cities_travel_scope(string $to, bool $su): string {
 
 /**
  * A road form, made last, bound by $bound (resurrection_combat_bound(), maintenance task 89): its action is $url (the road's op by
- * default); a fight's joins the battle screen's $group, and one that follows a win ('next') stands under its result.
+ * default), with the $rounds of automatic fighting; a fight's joins the battle screen's $group, and one that follows a win
+ * ('next') stands under its result.
  *
  * @param callable(): ?string $bound
  */
-function cities_form(string $scope, string $label, callable $bound, string $url, string $fields = '', string $group = '', bool $primary = false): void {
+function cities_form(string $scope, string $label, callable $bound, string $url, string $rounds = '', string $group = '', bool $primary = false): void {
 	require_once 'lib/specialty_combat.php';
 	addnav('', $url);
-	$html = resurrection_combat_made($url, 'cities-' . $scope, $bound, $fields, '<button class="' . resurrection_button_class($primary) . '"' . resurrection_battle_attributes($group, $scope) . '>' .
+	$html = resurrection_combat_made($url, 'cities-' . $scope, $bound, $rounds === '' ? '' : '<input type="hidden" name="rounds" value="' . $rounds . '">',
+		'<button class="' . resurrection_button_class($primary) . '"' . resurrection_battle_attributes($group, $rounds === '' ? $scope : $rounds) . '>' .
 		htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button>');
 	if ($group === '') rawoutput($html);
 	elseif ($group === 'next') resurrection_battle_next(resurrection_template_part('next', array('ways'=>$html)));
@@ -465,13 +467,9 @@ function cities_fight_forms(): void {
 	tlschema("fightnav");
 	cities_form('fight', translate_inline("Fight"), $bound, RESURRECTION_CITIES_ROAD . 'op=fight', '', 'main', true);
 	cities_form('run', translate_inline("Run"), $bound, RESURRECTION_CITIES_ROAD . 'op=run', '', 'main');
-	if (getsetting('autofight', 0)) {
-		foreach (['five'=>'For 5 Rounds', 'ten'=>'For 10 Rounds'] as $rounds=>$label) {
-			cities_form('fight', translate_inline($label), $bound, RESURRECTION_CITIES_ROAD . 'op=fight', '<input type="hidden" name="rounds" value="' . $rounds . '">', 'auto');
-		}
-		if (getsetting('autofightfull', 0) == 1) {
-			cities_form('fight', translate_inline('Until current enemy dies'), $bound, RESURRECTION_CITIES_ROAD . 'op=fight', '<input type="hidden" name="rounds" value="full">', 'auto');
-		}
+	$standing = count(array_filter(cities_fight_state()['enemies'], 'resurrection_battle_stands'));
+	foreach (resurrection_battle_automatic(true, $standing) as $rounds=>$label) {
+		cities_form('fight', translate_inline($label), $bound, RESURRECTION_CITIES_ROAD . 'op=fight', $rounds, 'auto');
 	}
 	tlschema();
 	resurrection_combat_forms('travel', RESURRECTION_CITIES_ROAD . 'op=specialty');
@@ -997,8 +995,7 @@ function cities_round(string $op): never {
 		if (array_diff(array_keys($_GET), ['module','op','c']) !== [] ||
 			array_diff(array_keys($_POST), ['csrf_token','action_token','rounds']) !== []) throw new InvalidArgumentException();
 		$rounds = \Resurrection\Http\Input::choice($_POST, 'rounds', ['','five','ten','full'], '');
-		if (($rounds !== '' && ($op !== 'fight' || !getsetting('autofight', 0))) ||
-			($rounds === 'full' && getsetting('autofightfull', 0) != 1)) throw new InvalidArgumentException();
+		if (($rounds !== '' && $op !== 'fight') || !resurrection_battle_takes($rounds, true)) throw new InvalidArgumentException();
 	} catch (InvalidArgumentException) {
 		cities_refuse(400, "That is not a move in this fight. Nothing was changed.", "You've been waylaid!");
 	}

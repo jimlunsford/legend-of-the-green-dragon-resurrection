@@ -35,6 +35,11 @@ final class PostingLimitsTest extends TestCase
             require_once 'lib/' . $library . '.php';
         }
         ob_end_clean();
+        // What the translator needs, for a run of this file alone.
+        if (!defined('LANGUAGE')) define('LANGUAGE', 'en');
+        $GLOBALS['translation_namespace'] ??= 'create';
+        $GLOBALS['translation_namespace_stack'] ??= [];
+        $GLOBALS['translation_table'] ??= [];
     }
 
     protected function setUp(): void
@@ -146,6 +151,34 @@ final class PostingLimitsTest extends TestCase
         // The wording rule (Phase 6 task 27): never a reload, a fresh form or an operator.
         foreach ([resurrection_comment_limited_message(5), resurrection_mail_limited_message(5), resurrection_signup_limited_message(5)] as $message) {
             self::assertDoesNotMatchRegularExpression('/reload|refresh|fresh form|operator|administrator|contact/i', $message);
+        }
+    }
+
+    /** The lines of the comment and the mail limits in a host's own words, with the numbers where they put them (maintenance task 89b). */
+    public function testTheLinesOfTheTwoLimitsAreTranslatedWithTheirNumbersAsValues(): void
+    {
+        $this->connect();
+        $kept = [$GLOBALS['translation_table'] ?? [], $GLOBALS['translation_namespace'] ?? null];
+        $words = static fn (string $what, string $noun): string => 'Your ' . $what . ': you can ' . ($noun[0] === 'c' ? 'post' : 'send') . ' %s ' . $noun . ' in %s. Try again in %s. Nothing was changed.';
+        $GLOBALS['translation_table'] = [
+            'commentary' => [$words('comment was not posted', 'comments') => 'Wait %3$s: %1$s of you in %2$s is 100%% enough.', $words('comment was not posted', 'comment') => 'Only %s in %s. Wait %s.'],
+            'mail' => [$words('message was not sent', 'messages') => 'Wait %3$s: %1$s letters in %2$s.', $words('message was not sent', 'message') => 'A letter (%s) in %s. Wait %s.'],
+        ];
+        try {
+            // Whatever page the talk stands on, and on a petition's as in the mail.
+            foreach (['village', 'inn', 'petition', 'mail'] as $page) {
+                tlschema($page);
+                self::settings(['comment_post_limit' => 6, 'comment_post_window' => 60, 'mail_send_limit' => 10, 'mail_send_window' => 600]);
+                self::assertSame('Wait 45 seconds: 6 of you in 60 seconds is 100% enough.', resurrection_comment_limited_message(45));
+                self::assertSame('Wait 4 minutes: 10 letters in 10 minutes.', resurrection_mail_limited_message(181));
+                self::settings(['comment_post_limit' => 1, 'mail_send_limit' => 1]);
+                self::assertSame('Only 1 in 60 seconds. Wait 1 second.', resurrection_comment_limited_message(1));
+                self::assertSame('A letter (1) in 10 minutes. Wait 2 seconds.', resurrection_mail_limited_message(2));
+                self::assertSame($page, $GLOBALS['translation_namespace'], 'the page goes on with its own words');
+                tlschema();
+            }
+        } finally {
+            [$GLOBALS['translation_table'], $GLOBALS['translation_namespace']] = $kept;
         }
     }
 

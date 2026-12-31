@@ -910,7 +910,7 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
         fields = ask(ipfilter='192.0.2.7')
         before = self.world()
         body = self.page(keeper.request(LIFT, fields), 200, 'Bans')
-        self.assertEqual('Lift these bans? The address 192.0.2.7 2 bans stand on it, and both go. Reason: Spam. · It holds through ' + self.in_words(self.day(2)) + '. Reason: More spam. · It is permanent. '
+        self.assertEqual('Lift These Bans? The address 192.0.2.7 2 bans stand on it, and both go. Reason: Spam. · It holds through ' + self.in_words(self.day(2)) + '. Reason: More spam. · It is permanent. '
                          'It stops 1 account, which can sign in again at once. The bans are deleted, with their reasons and end dates: to ban again, add a new ban. Lift the bans Cancel', spaced(question(body)))
         self.assertEqual(before, self.world())
         answer = self.press(body, LIFT, confirmed='1')
@@ -927,7 +927,7 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
         self.assertEqual(before, self.world())
         # One alone, on a browser that nobody has.
         body = self.page(keeper.request(LIFT, ask(uniqueid='abc')), 200, 'Bans')
-        self.assertEqual('Lift this ban? One browser, abc Reason: One browser. It holds through ' + self.in_words(self.day(0)) + '. It stops no account now. The ban is deleted, with its reason and end date: to ban again, add a new ban. Lift the ban Cancel', spaced(question(body)))
+        self.assertEqual('Lift This Ban? One browser, abc Reason: One browser. It holds through ' + self.in_words(self.day(0)) + '. It stops no account now. The ban is deleted, with its reason and end date: to ban again, add a new ban. Lift the ban Cancel', spaced(question(body)))
         self.assertEqual(['The ban is lifted: One browser, abc'], done(self.go(keeper, LIFT, self.press(body, LIFT, confirmed='1'), BANS)))
         # Without its token nothing is asked and nothing goes.
         fields = ask(ipfilter='192.0.2.')
@@ -951,8 +951,8 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
                  ('no browser', {'type': 'id', 'id': ''}, {'ban-id': "Write a browser's number."}), ('a browser too long', {'type': 'id', 'id': 'a' * 33}, {'ban-id': "That isn't a browser's number."}),
                  *((f'an address with {bad!r}', {'ip': bad}, {'ip': address}) for bad in ('198.51.100.%', '198.51.100.7/24', 'g', '198 51', '198.51.100.*', '<b>', '198.51.100.7\n1')),
                  ('an address too long', {'ip': 'a' * 41}, {'ip': 'That is longer than any address.'}),
-                 *((f'your own address by {bad}', {'ip': bad}, {'ip': "That's your own address."}) for bad in ('127.0.0.1', '127.', '1', ' 127.0.0. ')),
-                 ('your own browser', {'type': 'id', 'id': own}, {'ban-id': "That's your own browser."}),
+                 *((f'your own address by {bad}', {'ip': bad}, {'ip': "You don't really want to ban yourself now do you?? That's your own address."}) for bad in ('127.0.0.1', '127.', '1', ' 127.0.0. ')),
+                 ('your own browser', {'type': 'id', 'id': own}, {'ban-id': "You don't really want to ban yourself now do you?? That's your own browser."}),
                  *((f'{bad!r} days', {'duration': bad}, {'duration': days}) for bad in ('', ' ', '-1', '1.5', 'x', '36501', '99999999999', '1,000', '014', '+3')),
                  ('no reason', {'reason': ''}, {'ban-reason': 'Write a reason. A ban needs one.'}), ('spaces for one', {'reason': ' \t '}, {'ban-reason': 'Write a reason. A ban needs one.'}),
                  ('a reason too long', {'reason': 'x' * 256}, {'ban-reason': 'Too long. Use fewer letters.'}), ('one of 86 wide letters', {'reason': '雪' * 86}, {'ban-reason': 'Too long. Use fewer letters.'}),

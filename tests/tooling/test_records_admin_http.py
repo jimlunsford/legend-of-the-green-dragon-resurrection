@@ -635,7 +635,7 @@ class RecordsAdminHttpTests(unittest.TestCase):
         have a named way back beside the title (at their end until maintenance task 82b), not "[ Return ]"; the title editor's reset is in plain words and asks first (its Cancel
         goes back); the mount form has no stray "Mount Editor:" line."""
         self.query("UPDATE modules SET active=1 WHERE modulename='drinks'")
-        browser, page = self.staff_page(['runmodule.php?module=drinks&act=editor&admin=true'])
+        browser, page = self.staff_page(['runmodule.php?module=drinks&act=editor'])
         self.assertIn('33 of 100 drunk', text(page))
         self.assertNotIn('Drunkeness', page)
         path, status, form = self.press(browser, page, 'runmodule.php?module=drinks&act=editor&op=add&admin=true')
@@ -658,7 +658,7 @@ class RecordsAdminHttpTests(unittest.TestCase):
         self.assertNotIn('Reset Users Titles', page)
         titles = self.query('SELECT acctid,title,name FROM accounts ORDER BY acctid')
         path, status, question = self.press(browser, page, 'titleedit.php?op=reset')
-        self.assertIn("<h2 id='rz-staff-question-title'>Give every player the title of their dragon kills?</h2>", question)
+        self.assertIn("<h2 id='rz-staff-question-title'>Give Every Player the Title of Their Dragon Kills?</h2>", question)
         self.assertRegex(question, r"<button type='submit' class='button rz-button-danger'>Give players the titles of their dragon kills</button>")
         self.assertEqual(titles, self.query('SELECT acctid,title,name FROM accounts ORDER BY acctid'))
         path, status, back = self.press(browser, question, 'titleedit.php')

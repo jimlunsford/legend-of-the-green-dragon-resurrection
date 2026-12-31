@@ -87,8 +87,8 @@ function resurrection_requirevalidemail_allowed(): bool {
  * minutes (below 5 a shared address locks out its players, above 1000 it is no limit); signin_fail_account, failures
  * for one name from every address in an hour (below 20 anyone could keep a player out by failing on purpose, above
  * 1000 it is no limit). The limits on sign-ups, commentary and player mail (Maintenance task 4, lib/abuse_limits.php):
- * signup_hourly, accounts made from one address in an hour (0 would stop every sign-up, which allowcreation is for;
- * above 100 it is no limit); comment_post_limit and comment_post_window, the comments one account may post in a
+ * signup_hourly, every sign-up from one address in an hour once its form is in order, whether or not it makes an account (0
+ * would stop them all, which allowcreation is for; above 100 it is no limit); comment_post_limit and comment_post_window, the comments one account may post in a
  * window of that many seconds (below 1 nobody could post; above 100 a flood passes; a window under 10 seconds holds
  * nothing back, and over an hour makes a player who posted a burst wait an hour); mail_send_limit and
  * mail_send_window, the same for the mail one account sends (a window from a minute to a day). Two settings the code read

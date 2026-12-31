@@ -1679,7 +1679,7 @@ function criersboard_takedown_question(array $row, array $fields, string $back):
 	$notice = (int)$row['parent'] === 0;
 	$words = (int)$row['removed'] !== 0 ? translate_inline($notice ? "This notice was removed by staff." : "This reply was removed by staff.") : criersboard_words((string)$row['notice']);
 	$going = criersboard_going($row);
-	resurrection_staff_question(CRIERSBOARD_ADDRESS . '&op=delete', "The Crier's Board", translate_inline($notice ? "Take down your notice?" : "Take down your reply?"),
+	resurrection_staff_question(CRIERSBOARD_ADDRESS . '&op=delete', "The Crier's Board", translate_inline($notice ? "Take Down Your Notice?" : "Take Down Your Reply?"),
 		$words, $going === '' ? array() : array($going), translate_inline("Take It Down"), $back,
 		array('criersboard-takedown', (int)$session['user']['acctid'] . ':' . (int)$row['noticeid']), array_map('strval', $fields));
 }
