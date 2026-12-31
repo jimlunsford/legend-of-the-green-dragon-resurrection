@@ -59,6 +59,19 @@ final class DragonCombatState
         return ['dragonVictory'=>$state['dragonVictory'], 'dragonkills'=>$kills, 'dragonEncounter'=>$state['dragonEncounter']];
     }
 
+    /**
+     * The kill that waits to be recorded, with the player's new number of kills, as staff have just set it (maintenance task 91), so that
+     * victory() still finds it the player's; null for a stored value that is no such kill.
+     */
+    public static function recount(mixed $encoded, int $kills): ?string
+    {
+        $state = ScalarState::read($encoded);
+        if (!is_array($state) || !is_int($state['dragonkills'] ?? null)) return null;
+        try { $waiting = self::victory($encoded, $state['dragonkills']); }
+        catch (\DomainException) { return null; }
+        return serialize(array_replace($waiting, ['dragonkills'=>$kills]));
+    }
+
     private static function encounter(mixed $value): void
     {
         if (!is_string($value) || !preg_match('/^[a-f0-9]{32}$/D',$value)) throw new \DomainException('Invalid Dragon encounter identity.');

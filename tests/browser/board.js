@@ -215,6 +215,15 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     }
   }
 
+  // The board's tabs that list notices: 16px between the tabs and the first (maintenance task 91; 12px before).
+  for (const [width, height] of [[320, 640], [390, 844], [601, 900], [1280, 800]]) {
+    await rowan.setViewportSize({ width, height });
+    await set(rowan, ...calm, ...three);
+    await go(BOARD)(rowan);
+    const under = await rowan.evaluate(() => Math.round(document.querySelector('.rz-notices > .rz-notice').getBoundingClientRect().top - document.querySelector('.rz-boardtabs').getBoundingClientRect().bottom));
+    check(`the first notice at ${width}: ${under}px under the tabs`, under, 16);
+  }
+
   // One player's notices: 16px between Follow and Block and the first of them (maintenance task 89b).
   for (const [width, height] of [[320, 640], [390, 844], [601, 900], [1280, 800]]) {
     await rowan.setViewportSize({ width, height });

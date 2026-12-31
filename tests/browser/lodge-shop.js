@@ -143,9 +143,9 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     'door': [go('lodge.php'), [account('donation=0')]],
     'shop-named': [then(go('weapons.php'), press('.rz-ware button')), [...all('Widowmaker'), account('gold=99999')]],
     'stables-named': [go('stables.php'), all('Biscuit')],
-    'staff': [go(BOOK + '&op=names&admin=true'), [...all('Biscuit'), account('superuser=16')]],
-    'staff-wide': [go(BOOK + '&op=names&admin=true'), [...all(WIDE), account('superuser=16')]],
-    'staff-asks': [then(go(BOOK + '&op=names&admin=true'), press('.rz-lodge-names button')), [...all('Biscuit'), account('superuser=16')]],
+    'staff': [go(BOOK + '&op=names'), [...all('Biscuit'), account('superuser=16')]],
+    'staff-wide': [go(BOOK + '&op=names'), [...all(WIDE), account('superuser=16')]],
+    'staff-asks': [then(go(BOOK + '&op=names'), press('.rz-lodge-names button')), [...all('Biscuit'), account('superuser=16')]],
     'lodge-colors-offer': [go('lodge.php'), [rich]],
     'lodge-colored': [go('lodge.php'), colored('Yeoman `^Ro`@wan`0')],
     'lodge-plain-again': [go('lodge.php'), [...colored('Yeoman Rowan`0'), ['DELETE FROM module_userprefs WHERE setting=? AND userid=4', ['colorname']]]],
@@ -163,9 +163,9 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     'colors-poor': [go('runmodule.php?module=lodgebook&op=colors'), [account('donation=40')]],
     'colored-bought': [then(colors, swatch('^'), buy), [rich]],
     'plain-bought': [then(colors, swatch('none'), buy), colored('Yeoman `^Rowan`0')],
-    'staff-colors': [go(BOOK + '&op=names&admin=true'), [...colored('Yeoman `^Ro`@wan`0'), ...all('Biscuit'), account('superuser=16')]],
-    'staff-colors-long': [go(BOOK + '&op=names&admin=true'), [...colored('Yeoman `&' + LONG + '`0'), account('superuser=16')]],
-    'staff-colors-asks': [then(go(BOOK + '&op=names&admin=true'), press('.rz-lodge-names button')), [...colored('Yeoman `^Ro`@wan`0'), account('superuser=16')]],
+    'staff-colors': [go(BOOK + '&op=names'), [...colored('Yeoman `^Ro`@wan`0'), ...all('Biscuit'), account('superuser=16')]],
+    'staff-colors-long': [go(BOOK + '&op=names'), [...colored('Yeoman `&' + LONG + '`0'), account('superuser=16')]],
+    'staff-colors-asks': [then(go(BOOK + '&op=names'), press('.rz-lodge-names button')), [...colored('Yeoman `^Ro`@wan`0'), account('superuser=16')]],
   };
   const only = process.env.RZ_LODGE_ONLY ? process.env.RZ_LODGE_ONLY.split(',') : null;
   for (const [name, [reach, queries = []]] of Object.entries(cases)) {

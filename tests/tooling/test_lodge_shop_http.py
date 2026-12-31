@@ -23,7 +23,7 @@ LODGE = "JCP's Hunter Lodge"
 BOOK = 'runmodule.php?module=lodgebook&op='
 NIGHTS = BOOK + 'nights'
 ROOM = 'inn.php?op=room'
-NAMES = BOOK + 'names&admin=true'
+NAMES = BOOK + 'names'
 SU_EDIT_COMMENTS, SU_EDIT_USERS = 16, 64
 TITLES = {'weapon': 'Name Your Weapon', 'armor': 'Name Your Armor', 'mount': 'Name Your Mount'}
 KINDS = "A name has only letters, numbers, spaces and ' - . , ! ? & in it."
@@ -894,7 +894,7 @@ class LodgeShopHttpTests(unittest.TestCase):
 
     def clear(self, staff, who, thing):
         """The Clear button's press: the page that asks, and its answer."""
-        address = f'{BOOK}clear&thing={thing}&userid={who.acctid}&admin=true'
+        address = f'{BOOK}clear&thing={thing}&userid={who.acctid}'
         body = self.page(staff.request(*self.clears(self.get(staff, NAMES), address)), 200, 'Lodge Names')
         found = re.search(r'<form action="([^"]+)" method=\'POST\' class=\'rz-askbar\'>(.*?)</form>', body, re.S)
         self.assertEqual(address, html.unescape(found[1]))
@@ -964,7 +964,7 @@ class LodgeShopHttpTests(unittest.TestCase):
         staff = self.member('MayStaff', superuser=SU_EDIT_COMMENTS)
         me = self.member('MayMe')
         self.named(me, 'Widowmaker')
-        address = f'{BOOK}clear&thing=weapon&userid={me.acctid}&admin=true'
+        address = f'{BOOK}clear&thing=weapon&userid={me.acctid}'
         for login, flag in (('MayPlayer', 0), ('MayUsers', SU_EDIT_USERS)):
             other = self.member(login, superuser=flag)
             for asked in (NAMES, address):

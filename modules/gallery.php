@@ -149,8 +149,8 @@ function gallery_dohook($hookname, $args){
 		// The staff pages ask this hook of every module, one that is off too, whose page then does not open: no link to it.
 		if (($session['user']['superuser'] & SU_EDIT_COMMENTS) && is_module_active('gallery')) {
 			addnav("Module Configurations");
-			// admin=true lets runmodule.php run the page while the module is off. Named as its page is (page_header).
-			addnav("Mottos and Links", "runmodule.php?module=gallery&op=profiles&admin=true");
+			// Named as its page is (page_header).
+			addnav("Mottos and Links", "runmodule.php?module=gallery&op=profiles");
 		}
 		break;
 	}
@@ -1260,7 +1260,7 @@ function gallery_staff_context(string $op, int $id, array $profile): string {
 }
 
 /** The way back to the staff's page of mottos and links from a refusal of its own (maintenance task 76). */
-const GALLERY_STAFF_WAY = ['Back to Mottos and Links', 'runmodule.php?module=gallery&op=profiles&admin=true'];
+const GALLERY_STAFF_WAY = ['Back to Mottos and Links', 'runmodule.php?module=gallery&op=profiles'];
 
 /**
  * One staff button of a row (resurrection_staff_press()): a POST with the form token and an action token for this account, op
@@ -1269,7 +1269,7 @@ const GALLERY_STAFF_WAY = ['Back to Mottos and Links', 'runmodule.php?module=gal
  * @param array{motto:string, blocked:bool, links: array<int, string>, time:string} $profile
  */
 function gallery_staff_press(string $op, int $id, array $profile, string $label, string $name): string {
-	return resurrection_staff_press($label, 'runmodule.php?module=gallery&op=' . $op . '&userid=' . $id . '&admin=true',
+	return resurrection_staff_press($label, 'runmodule.php?module=gallery&op=' . $op . '&userid=' . $id,
 		resurrection_action_fields('gallery-profile-' . $op . '-' . $id, gallery_staff_context($op, $id, $profile)), $name);
 }
 
@@ -1330,9 +1330,9 @@ function gallery_staff_act(string $op, int $id): string {
 				translate_inline('The player is sent a mail saying so, and cannot set a motto until it is unblocked.')]
 			: [sprintf_translate('Their links, %s, are removed and are not kept.', implode(', ', array_filter($profile['links']))),
 				translate_inline('The player is sent a mail saying so, and can add new links.')];
-		resurrection_staff_question('runmodule.php?module=gallery&op=' . $op . '&userid=' . $id . '&admin=true', 'Mottos and Links',
+		resurrection_staff_question('runmodule.php?module=gallery&op=' . $op . '&userid=' . $id, 'Mottos and Links',
 			translate_inline($op === 'block' ? 'Block This Motto?' : 'Clear These Links?'), full_sanitize((string)$account['name']), $lines,
-			translate_inline($op === 'block' ? 'Block the motto' : 'Clear the links'), 'runmodule.php?module=gallery&op=profiles&admin=true',
+			translate_inline($op === 'block' ? 'Block the motto' : 'Clear the links'), 'runmodule.php?module=gallery&op=profiles',
 			['gallery-profile-' . $op . '-' . $id, gallery_staff_context($op, $id, $profile)]);
 	}
 	try {

@@ -79,7 +79,7 @@ function relativedate($indate){
 		$laston = translate_inline("Never");
 	else {
 		$laston= sprintf_translate("%s days", round((strtotime("now")-strtotime($indate)) / 86400,0));
-		rawoutput(tlbutton_clear());
+		resurrection_translator_loose();
 	}
 	tlschema();
 	return $laston;

@@ -80,6 +80,7 @@ function resurrection_refuse_form(string $purpose): never {
                     if (is_string($invited) && resurrection_login_valid($invited)) $page .= '?r=' . rawurlencode($invited);
                 }
                 $output = '';
+                resurrection_translator_forget();
                 $navbysection = [];
                 $navsection = '';
                 tlschema('refusal');
@@ -265,6 +266,7 @@ function resurrection_refuse_action(int $status, string $plain, ?array $way = nu
     // Whatever the refused page began to print or offer is dropped: only the refusal and its way out remain, without
     // the battle screen of a round that was rolled back (Phase 6 task 27).
     $output = '';
+    resurrection_translator_forget();
     $GLOBALS['resurrection_battle'] = null;
     $navbysection = [];
     $navsection = '';
@@ -332,6 +334,7 @@ function resurrection_refuse_page(int $status, string $plain, string $title, str
         // Only the refusal and its way out: not what the page printed, nor the battle screen of a round that was rolled
         // back (Phase 6 task 27: a Dragon, graveyard or PvP round the database refused showed the round it undid).
         $output = '';
+        resurrection_translator_forget();
         $GLOBALS['resurrection_battle'] = null;
         $navbysection = [];
         $navsection = '';
@@ -409,6 +412,7 @@ function resurrection_refuse_outside(string $header, string $footer, int $status
     try {
         if (!defined('RESURRECTION_REFUSAL_PRESENTATION')) define('RESURRECTION_REFUSAL_PRESENTATION', true);
         $output = '';
+        resurrection_translator_forget();
         // The refused page's own way out is not this one's.
         $GLOBALS['resurrection_way_out'] = null;
         $header($title);

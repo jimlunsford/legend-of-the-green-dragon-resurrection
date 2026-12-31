@@ -37,8 +37,10 @@ function drinks_run_private(){
         // is the barkeep's; a module's (a return link among its texts) has its own title, words and picture.
         $own = ($drinktext['return'] ?? '') > '' && is_string($drinktext['returnlink'] ?? null);
         if ($own || $drinktext['title'] !== getsetting('innname', LOCATION_INN)) {
-            tlschema($drinktext['schemas']['title']);
-            page_header($drinktext['title']);
+            // The title is a value of the header's, so that a % in it is a letter (maintenance task 91; until then the page had no title).
+            $title = drinks_title($drinktext);
+            tlschema('notranslate');
+            page_header('%s', $title);
             tlschema();
         } else {
             tlschema('inn');
@@ -93,6 +95,15 @@ function drinks_run_private(){
 }
 
 /**
+ * A bar's title, translated in its own namespace; its T, if there is one, waits for the heading it goes into.
+ * @param array<string, mixed> $drinktext drinks_gettexts() through drinks-text
+ */
+function drinks_title(array $drinktext): string {
+    $schema = (string)($drinktext['schemas']['title'] ?? '');
+    return (string)translate((string)$drinktext['title'], $schema !== '' ? $schema : 'module-drinks');
+}
+
+/**
  * A refused drink in the game's frame (Phase 6 task 28, no dead ends, part 2): the status and message, and one way out,
  * the bar the drink was ordered at: the page the drinks' texts name for a bar of a module's own (the dwarves' Great
  * Kegs of Ale), else the inn's bartender, whose GET only shows the drinks; the Shades for the dead.
@@ -103,7 +114,9 @@ function drinks_refuse(int $status, string $message): never {
     require_once 'lib/inn_economy.php';
     $texts = modulehook('drinks-text', drinks_gettexts());
     $own = ($texts['return'] ?? '') > '' && is_string($texts['returnlink'] ?? null);
-    resurrection_refuse_page($status, $message, sanitize(is_string($texts['title'] ?? null) ? $texts['title'] : getsetting('innname', LOCATION_INN)), $message,
+    // The refusal's title is a text of its own, so a % of the bar's is written as such a text has it.
+    $title = $own && is_string($texts['title'] ?? null) ? drinks_title($texts) : (is_string($texts['title'] ?? null) ? $texts['title'] : getsetting('innname', LOCATION_INN));
+    resurrection_refuse_page($status, $message, str_replace('%', '%%', sanitize($title)), $message,
         !empty($session['user']['alive']) ? ($own ? ['Return to the bar', $texts['returnlink']] : RESURRECTION_INN_BARTENDER_WAY) : null);
 }
 ?>

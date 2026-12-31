@@ -51,7 +51,8 @@ LONG = 'It says "yes" \\ <b>no</b> & \'maybe\'.\nOn two lines.`n'
 TORCH, SALE, PINK = 'A torch burns.`n', '`5You %s the %s for `^%s`5 gold.`n', '`%`bA `bpink`0 line with 100%% of %s.`n'
 ONE, TWO = 'texts.php?op=one', 'texts.php?op=two'
 PAGE = f'runmodule.php?module={FIXTURE}&part='
-HOME, SWITCH = 'untranslated.php', 'untranslated.php?op=tlinks'
+HOME, SWITCH, COLLECT = 'untranslated.php', 'untranslated.php?op=tlinks', 'untranslated.php?op=collect'
+LINE = "Texts in This Page's Buttons and Labels"
 SAVE, DELETE = 'translatortool.php?op=save', 'translatortool.php?op=del'
 LOOK, NOTHING, MEANWHILE, SAME = world.LOOK, world.NOTHING, world.MEANWHILE, world.SAME
 EXPIRED, TAKEN, BUTTONS, GONE, ADDRESS, WRONG = world.EXPIRED, world.TAKEN, world.BUTTONS, world.GONE, world.ADDRESS, world.WRONG
@@ -81,6 +82,21 @@ def at_text(part, words, op='text', page=1):
 
 def at_t(part, words):
     return f'translatortool.php?u={quote(part)}&t={quote(words)}'
+
+
+def loose(body):
+    """The line at the end of a page's content with the T's that stand beside no text (maintenance task 91): [(part, text, words, untranslated)], or None. The number
+    beside its name is how many there are."""
+    found = re.findall(r"<div class='rz-folds rz-loose'><details class='rz-fold'><summary><b>([^<]*)</b> <span>([0-9,]+)</span></summary><ul>(.*?)</ul></details></div>\n(.*)", body, re.S)
+    assert len(found) == body.count('rz-loose') and len(found) < 2
+    if not found:
+        return None
+    [(name, count, rows, after)] = found
+    items = re.findall(r"<li><a href='translatortool\.php\?u=([^&']*)&t=([^']*)' class='t(hot)?'>T</a><span>([^<]*)</span></li>", rows)
+    assert (u(name), count, len(items)) == (LINE, f'{len(items):,}', rows.count('<li>'))
+    # Nothing of the content comes after it.
+    assert re.match(r'\s*</div>', after), after[:80]
+    return [(urllib.parse.unquote(part), urllib.parse.unquote(words), u(shown), bool(hot)) for part, words, hot, shown in items]
 
 
 def read_only(body):
@@ -224,7 +240,7 @@ class TranslatingHttpTests(staff.StaffPages, unittest.TestCase):
             body = self.at(browser, HOME)
             self.assertEqual(('Texts to Translate', [line, 'No part of the game has a text waiting or a translation in your language.'], None), (title(body), notes(body), parts(body)))
             self.assertIn('<title>Texts to Translate</title>', body)
-            self.assertEqual(['Translate Where You See It', 'Translate a List'], [u(words) for words in re.findall(r'<h2>([^<]*)</h2>', main(body))])
+            self.assertEqual(['Translate Where You See It', 'Collect What Has No Translation', 'Translate a List'], [u(words) for words in re.findall(r'<h2>([^<]*)</h2>', main(body))])
             self.assertIn("<b>Put a T beside every text</b><small>It opens that text here. It stays until you turn it off or log out.</small>", main(body))
             self.assertNotIn('>Start<', body)
         self.waits('village', 'One')
@@ -307,6 +323,89 @@ class TranslatingHttpTests(staff.StaffPages, unittest.TestCase):
         self.assertRegex(self.at(self.sign_in(FAY), 'superuser.php'), r'<a [^>]*href="untranslated\.php[^"]*"[^>]*>(?:<[^>]*>|U)*Texts to Translate</span>')
 
     # One text -------------------------------------------------------------------------------------------------------
+
+    def test_the_ts_that_stand_beside_no_text_are_one_line_at_the_end(self):
+        """Of a player's page, a paper, the staff's frame, a refusal in each frame and a module's page: one line, closed, with every T of a button or a label and its words,
+        each text once, in the page's own words where it is translated. None of them is loose above it, a T beside its text stays there, and with the T's off a page has nothing of it."""
+        fay = self.sign_in(HERO)
+        self.query("UPDATE accounts SET badguy='',specialinc='',alive=1 WHERE acctid=?", [self.accounts[HERO]])
+        self.translated('prefs', 'Password', 'Mot `4de`0 passe <&>')
+        pages = {'prefs.php': ['About You', 'Save', 'New password'], 'village.php': ['More'], 'mail.php': ['More'], 'petition.php': ['More'], HOME: ['Translate a List', 'Turn On'], 'superuser.php': ['Turn On'],
+                 PAGE + 'one': ['More']}
+        for address in pages:
+            body = self.at(fay, address)
+            self.assertIsNone(loose(body), address)
+            self.assertNotIn(LINE, u(body), address)
+            self.assertNotIn('translatortool.php', body, address)
+        self.press(fay, self.at(fay, HOME), SWITCH)
+        for address, words in pages.items():
+            with self.subTest(address):
+                body = self.at(fay, address)
+                rows = loose(body)
+                self.assertTrue(set(words) - {'More', 'Turn On'} <= {row[2] for row in rows}, rows)
+                self.assertEqual(len(rows), len({row[:2] for row in rows}), 'each text once')
+                self.assertEqual(('common', LINE, LINE, True), rows[-1])
+                every = re.findall(r"<a href='(translatortool\.php[^']*)' class='t(?:hot)?'>T</a>", body)
+                self.assertEqual(len(every), len(set(every)), 'and not beside its words as well')
+                # Before the content's first words stands at most the title's own T.
+                inside = main(body).split('rz-loose')[0]
+                self.assertNotRegex(inside, r"T</a>\s*<a href='translatortool[^>]*>T</a>\s*<a href='translatortool")
+        self.assertIn(('prefs', 'Password', 'Mot de passe <&>', False), loose(self.at(fay, 'prefs.php')))
+        body = self.at(fay, PAGE + 'one')
+        self.assertRegex(body, r"class='thot'>T</a>A torch burns\.")
+        self.assertNotIn(TORCH, [row[1] for row in loose(body)])
+        # A refusal's page has its own and none of the page it stands in for: a staff page's, and a paper's.
+        for address in ('untranslated.php?op=nonsense', 'translatortool.php'):
+            [*_, (_, status, _, body)] = self.follow(fay, address)
+            self.assertEqual(400, status)
+            self.assertNotIn('Translate a List', [row[2] for row in loose(body)])
+            self.assertEqual(1, body.count('rz-loose'))
+
+    def test_collecting_is_turned_on_and_off(self):
+        """Off as the game ships. The row says so, with its button for a translator who may change Settings and without it for any other; the press is for the whole game and has a line
+        in the game log; while it is on a page's texts wait in a language that isn't English, and none in English."""
+        may, only = self.flags['SU_IS_TRANSLATOR'] | self.flags['SU_EDIT_CONFIG'], self.flags['SU_IS_TRANSLATOR']
+        said, more = 'A text that has no translation waits here once a page has shown it. Pages are slower while this is on.', ' Somebody who can change Settings turns it on.'
+        log = lambda: [(row['message'], row['category'], int(row['who'])) for row in self.query("SELECT message,category,who FROM gamelog WHERE message LIKE '%collecting texts' ORDER BY logid")]  # noqa: E731
+        is_on = lambda: self.query("SELECT value FROM settings WHERE setting='collecttexts'")[0]['value'] == '1'  # noqa: E731
+        self.query("DELETE FROM gamelog WHERE message LIKE '%collecting texts'")
+        self.addCleanup(self.query, "DELETE FROM gamelog WHERE message LIKE '%collecting texts'")
+        self.addCleanup(self.query, 'UPDATE accounts SET superuser=? WHERE acctid=?', [only, self.accounts[DEE]])
+        self.query('UPDATE accounts SET superuser=? WHERE acctid=?', [may, self.accounts[DEE]])
+        fay, dee, ann, reader = (self.sign_in(login) for login in (FAY, DEE, ANN, PLAYER))
+
+        def row(browser):
+            body = main(self.at(browser, HOME))
+            part = body.split('<h2>Collect What Has No Translation</h2>')[1].split('<h2>Translate a List</h2>')[0]
+            [(name, line, on)] = re.findall(r"<b>([^<]*)</b><small>([^<]*?)(?: <span class='rz-state'>([^<]*)</span>)?</small>", part)
+            self.assertEqual('Collect the texts players meet', name)
+            return u(line), on, re.findall(r'<button type="submit" class="button" aria-label="([^"]*)">([^<]*)</button>', part), COLLECT in u(part)
+
+        def meets(*browsers):
+            for browser in browsers:
+                self.at(browser, PAGE + 'one')
+        self.query("UPDATE settings SET value='' WHERE setting='collecttexts'")
+        for on, button, now in ((False, 'Turn On', 'Turned on collecting texts'), (True, 'Turn Off', 'Turned off collecting texts')):
+            self.assertEqual((said, 'On' if on else '', [(button + ': Collect the texts players meet', button)], True), row(dee))
+            self.assertEqual((said + more, 'On' if on else '', [], False), row(fay))
+            self.query('DELETE FROM untranslated')
+            meets(reader, ann)
+            self.assertEqual(on, ('fr', ONE, TORCH) in self.waiting())
+            self.assertEqual({'fr'} if on else set(), {language for language, *_ in self.waiting()}, 'nothing waits in English')
+            before = log()
+            # Without the token, by the translator who may not, and by an address alone: nothing changes.
+            token = dict(self.fields(self.at(dee, HOME), COLLECT))
+            for browser, sent, status in ((dee, None, 405), (dee, {'collect': 'on'}, 403), (fay, token, 403)):
+                self.assertEqual(status, self.follow(browser, COLLECT, sent)[-1][1])
+            for wrong in ({'collect': 'maybe'}, {'collect': ''}, {'more': '1'}):
+                self.assertEqual(400, self.follow(dee, COLLECT, {**token, **wrong})[-1][1])
+            self.assertEqual((on, before), (is_on(), log()))
+            hops = self.follow(dee, COLLECT, token)
+            self.assertEqual([(COLLECT, 302), (HOME, 200)], [(re.sub(r'[?&]c=[0-9-]+\Z', '', hop[0]), hop[1]) for hop in hops])
+            self.assertEqual((not on, [*before, (now, 'settings', self.accounts[DEE])]), (is_on(), log()))
+            # The same form again, and one from before the change: nothing more.
+            self.assertEqual(409, self.follow(dee, COLLECT, token)[-1][1])
+            self.assertEqual((not on, len(before) + 1), (is_on(), len(log())))
 
     def test_a_translation_is_saved_by_one_code_from_either_page(self):
         """A text the game collected, saved from the list and from the T beside it: the same row, off the ones that wait, and seen on the page it came from by a player who reads French.
@@ -753,7 +852,7 @@ class TranslatingHttpTests(staff.StaffPages, unittest.TestCase):
         self.assertEqual(([], [('fr', 'inn', TORCH)]), (self.stored(), self.waiting()))
         self.translated('inn', 'Old', 'Vieux')
         before = (self.table(), self.waiting())
-        addresses = (HOME, at_list('inn'), at_text('inn', TORCH), at_text('inn', 'Old', 'skip'), at_t('inn', TORCH), at_text('inn', TORCH, 'save'), at_text('inn', 'Old', 'del'), SAVE, DELETE, SWITCH)
+        addresses = (HOME, at_list('inn'), at_text('inn', TORCH), at_text('inn', 'Old', 'skip'), at_t('inn', TORCH), at_text('inn', TORCH, 'save'), at_text('inn', 'Old', 'del'), SAVE, DELETE, SWITCH, COLLECT)
         for flag in ('SU_IS_TRANSLATOR', 'SU_EDIT_CONFIG', 'SU_EDIT_USERS', 'SU_POST_MOTD', None):
             self.query('UPDATE accounts SET superuser=? WHERE acctid=?', [self.flags[flag] if flag else 0, self.accounts[PLAYER]])
             browser = self.sign_in(PLAYER)
@@ -761,7 +860,7 @@ class TranslatingHttpTests(staff.StaffPages, unittest.TestCase):
                 with self.subTest(flag=flag, address=address):
                     self.allow(address, PLAYER)
                     status = browser.request(address)[0]
-                    self.assertEqual((200, 200, 200, 303, 200, 405, 405, 405, 405, 405)[number] if flag == 'SU_IS_TRANSLATOR' else 403, status)
+                    self.assertEqual((200, 200, 200, 303, 200, 405, 405, 405, 405, 405, 403)[number] if flag == 'SU_IS_TRANSLATOR' else 403, status)
                     if number > 4 and flag != 'SU_IS_TRANSLATOR':
                         self.allow(address, PLAYER)
                         self.assertEqual(403, browser.request(address, {'trans': 'x'})[0])

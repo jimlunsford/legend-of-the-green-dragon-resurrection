@@ -37,13 +37,17 @@ function resurrection_limit_wait(array $times, int $max, int $window, int $now):
     return max(1, $times[$count - $max] + $window - $now);
 }
 
-/** A number of seconds as players read it: "1 second", "40 seconds", "4 minutes", "2 hours" (rounded up). */
+/**
+ * A number of seconds as players read it: "1 second", "40 seconds", "4 minutes", "2 hours" (rounded up). The words go through the
+ * translator (maintenance task 91), under "datetime" wherever they stand, as every length of time does (lib/datetime.php).
+ */
 function resurrection_limit_duration(int $seconds): string {
     $seconds = max(1, $seconds);
-    if ($seconds < 120) return $seconds === 1 ? '1 second' : $seconds . ' seconds';
+    if ($seconds === 1) return (string)sprintf_translate(true, 'datetime', '1 second');
+    if ($seconds < 120) return (string)sprintf_translate(true, 'datetime', '%s seconds', $seconds);
     $minutes = intdiv($seconds + 59, 60);
-    if ($minutes < 120) return $minutes . ' minutes';
-    return intdiv($minutes + 59, 60) . ' hours';
+    if ($minutes < 120) return (string)sprintf_translate(true, 'datetime', '%s minutes', $minutes);
+    return (string)sprintf_translate(true, 'datetime', '%s hours', intdiv($minutes + 59, 60));
 }
 
 /** A count with its noun: "1 comment", "6 comments". */

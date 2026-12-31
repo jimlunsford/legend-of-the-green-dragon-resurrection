@@ -394,7 +394,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
             ('companions.php', 'companions', 'companionid', {'name': f'Companion {MARKER}', 'companionactive': 0},
              lambda i: f'companions.php?op=del&id={i}', f'Delete Companion {MARKER}?'),
             ('runmodule.php?module=drinks&act=editor', 'drinks', 'drinkid', {'name': f'Drink {MARKER}', 'active': 0},
-             lambda i: f'runmodule.php?module=drinks&act=editor&op=del&drinkid={i}&admin=true', f'Delete Drink {MARKER}?'),
+             lambda i: f'runmodule.php?module=drinks&act=editor&op=del&drinkid={i}', f'Delete Drink {MARKER}?'),
         ]
         browser, page = self.staff_page([])
         for listing, table, key, changes, action, question in editors:
@@ -454,18 +454,18 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         target = self.synthetic_accounts(1)[0]
         self.query("INSERT INTO bounty (amount,target,setter,setdate,status,winner,windate) VALUES (250,?,0,NOW(),0,0,NULL)", [target])
         bounty = int(self.query('SELECT bountyid FROM bounty WHERE target=?', [target])[0]['bountyid'])
-        browser, page = self.staff_page(['runmodule.php?module=dag&manage=true&admin=true'])
+        browser, page = self.staff_page(['runmodule.php?module=dag&manage=true'])
         status = lambda: self.query('SELECT status FROM bounty WHERE bountyid=?', [bounty])[0]['status']
         # Maintenance task 21: the Close address carries the list it is on, so the question's Cancel goes back to it; without one it's the open ones'.
-        self.asks(browser, page, f'runmodule.php?module=dag&manage=true&op=closebounty&id={bounty}&admin=true',
+        self.asks(browser, page, f'runmodule.php?module=dag&manage=true&op=closebounty&id={bounty}',
                   f'Close the Bounty on Farmboy {MARKER}-000?', status, thing=f'Bounty {bounty}: 250 gold on Farmboy {MARKER}-000',
                   lines=['Nobody collects its gold, and a closed bounty cannot be opened again.'])
         self.assertEqual('1', status())
 
         self.query("UPDATE bounty SET windate='2020-01-01 00:00:00' WHERE bountyid=?", [bounty])
-        page = self.follow(browser, 'runmodule.php?module=dag&manage=true&admin=true')[-1][3]
+        page = self.follow(browser, 'runmodule.php?module=dag&manage=true')[-1][3]
         rows = lambda: self.count('SELECT COUNT(*) AS n FROM bounty WHERE bountyid=?', [bounty])
-        self.asks(browser, page, 'runmodule.php?module=dag&manage=true&op=cleanup&admin=true', 'Clear the Closed Bounties?', rows, thing='1 closed bounty, closed more than 18 days ago',
+        self.asks(browser, page, 'runmodule.php?module=dag&manage=true&op=cleanup', 'Clear the Closed Bounties?', rows, thing='1 closed bounty, closed more than 18 days ago',
                   lines=['Every bounty closed more than a tenth of the content expiry ago is deleted for good, with its amount, setter, target and winner. Open bounties are kept.'])
         self.assertEqual(0, rows())
 
@@ -528,19 +528,19 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         base = 'runmodule.php?module=dag&manage=true&op=viewbounties'
         listed = lambda page: [amounts[i] for i in re.findall(r'op=closebounty&(?:amp;)?id=([0-9]+)', page) if i in amounts]
         chosen = lambda page: re.findall(r'<option value="([^"]*)"( selected)?>([^<]*)</option>', re.search(r'<select name="show" id="rz-find-show">(.*?)</select>', page)[1])
-        home = 'runmodule.php?module=dag&manage=true&admin=true'
+        home = 'runmodule.php?module=dag&manage=true'
         browser, page = self.staff_page([home])
         self.assertEqual([('2', ' selected', 'Open'), ('3', '', 'Closed'), ('1', '', 'All')], chosen(page))
         self.assertEqual([200, 100, 300], listed(page))
         self.assertNotIn('rz-filter', page)
-        for show, address, words, rows in (('1', f'{base}&type=1&admin=true', 'All', [200, 100, 300]), ('3', f'{base}&type=3&admin=true', 'Closed', []), ('2', home, 'Open', [200, 100, 300])):
-            path, status, page = self.submit(browser, page, lambda a: a == f'{base}&type=search&admin=true', {'show': show})
+        for show, address, words, rows in (('1', f'{base}&type=1', 'All', [200, 100, 300]), ('3', f'{base}&type=3', 'Closed', []), ('2', home, 'Open', [200, 100, 300])):
+            path, status, page = self.submit(browser, page, lambda a: a == f'{base}&type=search', {'show': show})
             self.assertEqual((200, address), (status, path))
             self.assertEqual([words], [name for _, on, name in chosen(page) if on])
             self.assertEqual(rows, listed(page))
         orders = [(sort, dir_) for sort in range(1, 9) for dir_ in (1, 2)]
-        for address, words in [*((f'{base}&type=1&sort={sort}&dir={dir_}&admin=true', 'All') for sort, dir_ in orders), (f'{base}&type=2&sort=2&dir=2&admin=true', 'Open'),
-                               (f'{base}&type=3&sort=8&dir=1&admin=true', 'Closed'), ('runmodule.php?module=dag&manage=true&op=bounties&admin=true', 'Open')]:
+        for address, words in [*((f'{base}&type=1&sort={sort}&dir={dir_}', 'All') for sort, dir_ in orders), (f'{base}&type=2&sort=2&dir=2', 'Open'),
+                               (f'{base}&type=3&sort=8&dir=1', 'Closed'), ('runmodule.php?module=dag&manage=true&op=bounties', 'Open')]:
             with self.subTest(address=address):
                 self.query('UPDATE accounts SET allowednavs=? WHERE acctid=?', [f'a:1:{{s:{len(address)}:"{address}";b:1;}}', self.accounts[MEGA]])
                 hops = self.follow(browser, address)

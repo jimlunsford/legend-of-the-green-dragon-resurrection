@@ -638,7 +638,7 @@ class RecordsAdminHttpTests(unittest.TestCase):
         browser, page = self.staff_page(['runmodule.php?module=drinks&act=editor'])
         self.assertIn('33 of 100 drunk', text(page))
         self.assertNotIn('Drunkeness', page)
-        path, status, form = self.press(browser, page, 'runmodule.php?module=drinks&act=editor&op=add&admin=true')
+        path, status, form = self.press(browser, page, 'runmodule.php?module=drinks&act=editor&op=add')
         self.assertRegex(form, r"<label for='drink-drunkeness'>How drunk it makes you</label>")
         self.assertNotIn('Drunkeness', form)
         # The Message of the day's two add forms.

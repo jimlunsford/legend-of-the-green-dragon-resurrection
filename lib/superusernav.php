@@ -8,8 +8,8 @@ require_once __DIR__ . '/staff_shell.php';
  * The navigation every staff page asks for. For an account with a flag that gives the Grotto, the page renders in the
  * staff shell (Maintenance task 13, lib/staff_shell.php): its side navigation offers Staff home, every staff page the
  * account's flags allow and Back to the Game, each a nav the page allows, and the page's own links go under "This page".
- * The two links 1.1.2 added here, Return to the Grotto (G) and Return to the Mundane (M), fold into Staff home and Back
- * to the game, at the same addresses; the hooks that may replace them run as before. Anyone else (a player a module lets
+ * The two links 1.1.2 added here, Return to the Grotto (G) and Return to the Mundane (M), fold into Staff Home and Back
+ * to the Game, at the same addresses; the hooks that may replace them run as before. Anyone else (a player a module lets
  * open its editor) gets the player frame and Return to the Mundane, as before (Return to the Grotto was only ever for
  * an account with such a flag).
  */

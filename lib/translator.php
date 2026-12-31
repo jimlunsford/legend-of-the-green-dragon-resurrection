@@ -71,10 +71,11 @@ function translate($indata,$namespace=FALSE){
 				*/
 			} elseif (getsetting("collecttexts", false)) {
 				// Bound: the namespace can be the request URI. A failed collection still never stops the page, as in 1.1.2.
+				// English is the language the texts are written in, so none of them waits in it (maintenance task 91).
 				$sql = "INSERT IGNORE INTO " .  db_prefix("untranslated") .  " (intext,language,namespace) VALUES (?,?,?)";
-				db_query($sql,false,[(string)$indata, LANGUAGE, (string)$namespace]);
+				if (strtolower(LANGUAGE) !== "en") db_query($sql,false,[(string)$indata, LANGUAGE, (string)$namespace]);
 			}
-			tlbutton_push($indata,!$foundtranslation,$namespace);
+			tlbutton_push($indata,!$foundtranslation,$namespace,$outdata);
 		} else {
 			$outdata = $indata;
 		}
@@ -124,7 +125,9 @@ function sprintf_translate(){
 
 function translate_inline($in,$namespace=FALSE){
 	$out = translate($in,$namespace);
-	rawoutput(tlbutton_clear());
+	// Where the text goes is not known here, so its T stands in the line at the end of the page (maintenance task 91;
+	// until then wherever the page stood).
+	resurrection_translator_loose();
 	return $out;
 }
 
@@ -191,6 +194,9 @@ function translate_loadnamespace($namespace,$language=false){
 
 $translatorbuttons = array();
 $seentlbuttons = array();
+/** The words of each T this page has made, as the page shows them; and the T's that stand beside no text. T => words. */
+$translatorwords = array();
+$translatorloose = array();
 /**
  * Whether this page shows the translator's T links (maintenance task 17): only for an account with the translator flag
  * that has turned them on for this session (lib/translator_switch.php). 1.1.2 showed them to every translator, beside
@@ -201,8 +207,36 @@ function resurrection_translator_links_on(): bool {
 	return (((int)($session['user']['superuser'] ?? 0)) & SU_IS_TRANSLATOR) !== 0 && !empty($session['translator_links']);
 }
 
-function tlbutton_push($indata,$hot=false,$namespace=FALSE){
-	global $translatorbuttons;
+/**
+ * The T's that still wait for a place stand beside no text: they go into the line at the end of the page (maintenance
+ * task 91, resurrection_translator_line(), lib/pageparts.php). A text printed where it is translated has its T beside it
+ * as ever (tlbutton_pop(), tlbutton_clear()).
+ */
+function resurrection_translator_gather(): void {
+	global $translatorbuttons,$translatorwords,$translatorloose;
+	if (!resurrection_translator_links_on()) return;
+	foreach ($translatorbuttons as $link) if ($link !== "") $translatorloose[$link] = $translatorwords[$link] ?? "";
+	$translatorbuttons = array();
+}
+
+/**
+ * As resurrection_translator_gather(), where the T's were printed until maintenance task 91: the line break that was printed with them, or
+ * without one, stays, so that a page with the T's off is byte for byte what it was.
+ */
+function resurrection_translator_loose(): void {
+	resurrection_translator_gather();
+	rawoutput("");
+}
+
+/** What the page had printed is dropped (a refusal, lib/web_security.php), and its T's with it. */
+function resurrection_translator_forget(): void {
+	global $translatorbuttons,$seentlbuttons,$translatorwords,$translatorloose;
+	$translatorbuttons = $seentlbuttons = $translatorwords = $translatorloose = array();
+}
+
+/** $shown is the text as the page has it: its translation, or itself. */
+function tlbutton_push($indata,$hot=false,$namespace=FALSE,$shown=null){
+	global $translatorbuttons,$translatorwords;
 	global $translation_is_enabled,$seentlbuttons,$session;
 	if (!$translation_is_enabled) return;
 	if (!$namespace) $namespace="unknown";
@@ -219,6 +253,7 @@ function tlbutton_push($indata,$hot=false,$namespace=FALSE){
 					rawurlencode($uri)."&t=".rawurlencode($indata);
 				$link = "<a href='$link' class='t".
 					($hot?"hot":"")."'>T</a>";
+				$translatorwords[$link] = (string)($shown ?? $indata);
 			}
 			array_push($translatorbuttons,$link);
 		}

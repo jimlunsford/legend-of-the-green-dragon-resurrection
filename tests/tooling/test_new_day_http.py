@@ -21,6 +21,7 @@ import test_account_pages_http as pages
 import test_account_recovery_http as recovery
 import test_fight_page_http as fights
 from test_account_mail_http import text
+from test_anonymous_sessions_http import Forms
 
 ROOT, PASSWORD = recovery.ROOT, recovery.PASSWORD
 YESTERDAY = '2000-01-01'
@@ -996,6 +997,35 @@ class StoredFightAtTheNewDayHttpTests(unittest.TestCase):
                 return client
         self.fail('the Dragon never fell')
 
+    def test_staff_change_the_kills_of_a_player_whose_kill_waits(self):
+        """The waiting kill takes the number the staff type, in the same save, whatever it was before; another field leaves it, and a fight
+        that goes on is never touched. Then its page records it (maintenance task 91)."""
+        client = self.slain('SlainCounted')
+        before = self.read(self.row(client)['badguy'])
+
+        def save(player, **typed):
+            address = f'user.php?op=edit&userid={player.acctid}'
+            forms = Forms()
+            forms.feed(self.show(self.staff(), address))
+            action, fields = next((action, dict(fields)) for action, fields in forms.forms if 'op=save&' in action)
+            status, headers, body = self.staff().request(action, {**fields, **typed})
+            self.assertIn(status, (200, 303), text(body)[:600])
+            return self.row(player)
+        row = save(client, dragonkills='4')
+        self.assertEqual(('4', {**before, 'dragonkills': 4}), (str(row['dragonkills']), self.read(row['badguy'])))
+        self.assertEqual({**before, 'dragonkills': 4}, self.read(save(client, gold='77')['badguy']))
+        # One the number had left behind, as staff could leave it until now, is the player's again.
+        self.put(client.acctid, dragonkills=9)
+        row = save(client, dragonkills='6', level='14')
+        self.assertEqual(('6', '14', 6), (str(row['dragonkills']), str(row['level']), self.read(row['badguy'])['dragonkills']))
+        self.assertIn('Nothing in this record is broken', self.repair(client))
+        self.put(client.acctid, dragonpoints='a:6:{i:0;s:2:"hp";i:1;s:2:"hp";i:2;s:2:"hp";i:3;s:2:"hp";i:4;s:2:"hp";i:5;s:2:"hp";}')
+        self.press(client, self.show(client, 'dragon.php?op=prologue1'), 'dragon.php?op=prologue1')
+        self.assertEqual((7, ''), (int(self.row(client)['dragonkills']), self.row(client)['badguy']))
+        fighting, _, _ = self.begin('dragon', 'SlainNever')
+        stored = self.row(fighting)['badguy']
+        self.assertEqual(stored, save(fighting, dragonkills='2')['badguy'])
+
     def test_a_slain_dragon_is_left_whatever_the_rule_says_of_it(self):
         """In order, with the player below level 15, or with the kills changed, the day leaves the waiting kill as it is."""
         for state, fields in (('Order', {}), ('Below', {'level': 14}), ('Kills', {'dragonkills': 1, 'dragonpoints': 'a:1:{i:0;s:2:"hp";}'})):
@@ -1013,6 +1043,12 @@ class StoredFightAtTheNewDayHttpTests(unittest.TestCase):
                 if state == 'Order':
                     self.press(client, self.show(client, 'dragon.php?op=prologue1'), 'dragon.php?op=prologue1')
                     self.assertEqual(1, int(self.row(client)['dragonkills']))
+        # Below level 15 its page records it too: she is dead already (maintenance task 91; until then it refused).
+        client = self.slain('SlainLowly')
+        self.put(client.acctid, level=3)
+        self.next_day(client)
+        self.press(client, self.show(client, 'dragon.php?op=prologue1'), 'dragon.php?op=prologue1')
+        self.assertEqual((1, ''), (int(self.row(client)['dragonkills']), self.row(client)['badguy']))
         # An unfinished fight beside them does end: the day looked.
         client, _, _ = self.begin('dragon', 'SlainNot')
         self.put(client.acctid, level=14)

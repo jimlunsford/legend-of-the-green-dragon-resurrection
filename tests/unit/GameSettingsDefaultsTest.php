@@ -217,6 +217,13 @@ final class GameSettingsDefaultsTest extends TestCase
         }
         self::assertSame('Use a whole number, with no commas.', $why('suicidedk', 'many'));
         self::assertSame('Use a whole number from -2147483647 to 2147483647, with no commas.', $why('suicidedk', '99999999999'));
+        // A top that is PHP's own is no top to name, as the setting's help has it (maintenance task 91); any other range names both ends.
+        foreach (['0' => 'Use a whole number, 0 or more, with no commas.', '5' => 'Use a whole number, 5 or more, with no commas.', '-3' => 'Use a whole number, -3 or more, with no commas.'] as $bottom => $said) {
+            $price = SettingDescriptor::declare(['price' => "Price,int,$bottom,2147483647|7"])['price'];
+            foreach (['-9', 'many', '', '1,000', '2147483648'] as $value) self::assertSame($said, resurrection_game_settings_why('price', $price, $value), $value);
+            self::assertNull(resurrection_game_settings_why('price', $price, '2147483647'));
+        }
+        self::assertSame('Use a whole number from 0 to 2147483646, with no commas.', resurrection_game_settings_why('price', SettingDescriptor::declare(['price' => 'Price,int,0,2147483646|7'])['price'], '-1'));
         self::assertSame('Use a number from 0.25 to 20, with no commas.', $why('pvpattgain', '21'));
         self::assertSame('Use a whole number, or one with a percent sign after it, with no commas: -6 or 5%.', $why('innfee', 'x'));
         foreach (['csp_mode' => 'bogus', 'pvp' => '2', 'daysperday' => '7', 'gameoffsetseconds' => '21601'] as $key => $value) self::assertSame('Choose from what stands here.', $why($key, $value), $key);
@@ -271,7 +278,6 @@ final class GameSettingsDefaultsTest extends TestCase
         self::assertSame([], resurrection_game_settings_wrong($schema, $late, ['daysperday' => '3']));
     }
 
-    /** Maintenance task 78: a length of time as "Start each day later by" says it. */
     /**
      * What a module's range says under its setting: a top that is PHP's own is no top to name, so it says where the numbers begin
      * (maintenance task 89b); any other range says both ends, and a setting without one nothing.
@@ -286,6 +292,7 @@ final class GameSettingsDefaultsTest extends TestCase
         }
     }
 
+    /** Maintenance task 78: a length of time as "Start each day later by" says it. */
     public function testLaterInWords(): void
     {
         foreach ([0 => 'No later', 300 => '5 minutes', 3600 => '1 hour', 3660 => '1 hour 1 minute', 5400 => '1 hour 30 minutes', 450 => '7 minutes 30 seconds', 1 => '1 second', 86400 => '24 hours', 90000 => '25 hours', -60 => '-1 minute'] as $seconds => $words) {

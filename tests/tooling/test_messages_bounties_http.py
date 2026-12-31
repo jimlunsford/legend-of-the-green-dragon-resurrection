@@ -45,10 +45,10 @@ AGAIN, TOP = 'Every player gets the mark again.', 'It goes to the top of the lis
 MARKUP = '<b onclick="x">`$R`0 & "b"</b> \'q\' \\ \\\\ `% 100% %s'
 LONG = 'W' * 200
 NEW, POLL = 'motd.php?op=add', 'motd.php?op=addpoll'
-HOME = 'runmodule.php?module=dag&manage=true&admin=true'
-FIND = 'runmodule.php?module=dag&manage=true&op=viewbounties&type=search&admin=true'
-SET = 'runmodule.php?module=dag&manage=true&op=addbounty&admin=true'
-CLEAR = 'runmodule.php?module=dag&manage=true&op=cleanup&admin=true'
+HOME = 'runmodule.php?module=dag&manage=true'
+FIND = 'runmodule.php?module=dag&manage=true&op=viewbounties&type=search'
+SET = 'runmodule.php?module=dag&manage=true&op=addbounty'
+CLEAR = 'runmodule.php?module=dag&manage=true&op=cleanup'
 MOST = 1000000000
 AMOUNT = 'Use a whole number from 1 to 1000000000, with no commas.'
 MESSAGES, BOUNTIES, RETURN = ('Back to the Message of the Day', 'motd.php'), ('Back to Bounties', HOME), ('Return to the game', 'badnav.php')
@@ -729,7 +729,7 @@ class MessagesBountiesHttpTests(staff.StaffPages, unittest.TestCase):
         self.assertRegex(body, r'<a href="runmodule\.php\?module=dag[^"]*"[^>]*aria-current="page"[^>]*>(?:<[^>]*>)*Bounties<')
         self.whole(body)
         when = self.php_eval(f"echo date('g:i a', {self.now + 3600}), ' ', date('Y-m-d', {self.now + 3600}) === '{today}' ? 'today' : 'tomorrow';")
-        close = lambda at, more='': f'runmodule.php?module=dag&manage=true&op=closebounty&id={at}{more}&admin=true'
+        close = lambda at, more='': f'runmodule.php?module=dag&manage=true&op=closebounty&id={at}{more}'
         open_ = [('Squire 100%_Tam', [f'1,234,567 gold. Set by Yeoman Rowan. It counts from {when}.'], close(later), True),
                  ('Knight Brannock', ['900 gold. Set by the Green Dragon, yesterday.', '3,900 gold on them in all'], close(second), True), ('Knight Brannock', ['3,000 gold. Set by Yeoman Rowan, today.', '3,900 gold on them in all'], close(first), True)]
         closed = [('Knight Brannock', ['40 gold. Set by the Green Dragon, 10 days ago. Nobody won it.'], None, True), ('A deleted player', ['30 gold. Set by a deleted player, 10 days ago. Won by a deleted player, today.'], None, False),
@@ -740,15 +740,15 @@ class MessagesBountiesHttpTests(staff.StaffPages, unittest.TestCase):
         for kind, there in (('1', [(name, lines, close(at, '&type=1') if at else None, face) for (name, lines, _, face), at in zip(open_ + closed, (later, second, first, 0, 0, 0, 0))]), ('2', open_), ('3', closed)):
             for order in orders:
                 with self.subTest(kind=kind, order=order):
-                    got = self.at(browser, f'runmodule.php?module=dag&manage=true&op=viewbounties&type={kind}{order}&admin=true')
+                    got = self.at(browser, f'runmodule.php?module=dag&manage=true&op=viewbounties&type={kind}{order}')
                     self.assertEqual((there, kind), (rows(got), dict(self.fields(got, FIND))['show']))
-        self.assertEqual(open_, rows(self.at(browser, 'runmodule.php?module=dag&manage=true&op=bounties&admin=true')))
+        self.assertEqual(open_, rows(self.at(browser, 'runmodule.php?module=dag&manage=true&op=bounties')))
         for bad in ('type=4', 'type[]=1', 'page=0', 'page=x', 'q[]=x'):
-            hops = self.asks(browser, f'runmodule.php?module=dag&manage=true&op=viewbounties&{bad}&admin=true')
+            hops = self.asks(browser, f'runmodule.php?module=dag&manage=true&op=viewbounties&{bad}')
             self.small(hops, 400, ADDRESS, BOUNTIES)
         self.query('DELETE FROM bounty')
         for kind, said in (('2', 'No bounty is open.'), ('3', 'No bounty is closed.'), ('1', 'There are no bounties.')):
-            got = self.at(browser, f'runmodule.php?module=dag&manage=true&op=viewbounties&type={kind}&admin=true')
+            got = self.at(browser, f'runmodule.php?module=dag&manage=true&op=viewbounties&type={kind}')
             self.assertEqual(([], [said]), (rows(got), notes(got)))
             self.whole(got)
 
@@ -757,16 +757,16 @@ class MessagesBountiesHttpTests(staff.StaffPages, unittest.TestCase):
         browser = self.sign_in()
         seen = []
         for page, count in ((1, 25), (2, 25), (3, 10), (9, 10)):
-            body = self.at(browser, HOME if page == 1 else f'runmodule.php?module=dag&manage=true&op=viewbounties&type=2&page={page}&admin=true')
+            body = self.at(browser, HOME if page == 1 else f'runmodule.php?module=dag&manage=true&op=viewbounties&type=2&page={page}')
             got = [int(re.search(r'&id=(\d+)', address)[1]) for _, _, address, _ in rows(body)]
             self.assertEqual(count, len(got))
-            self.assertEqual([(HOME if n == 1 else f'runmodule.php?module=dag&manage=true&op=viewbounties&type=2&page={n}&admin=true', n == min(page, 3)) for n in (1, 2, 3)],
+            self.assertEqual([(HOME if n == 1 else f'runmodule.php?module=dag&manage=true&op=viewbounties&type=2&page={n}', n == min(page, 3)) for n in (1, 2, 3)],
                              [(u(href), bool(on)) for href, on, number in re.findall(r"<a class='rz-tap button(?: rz-pager-current)?' href=\"([^\"]*)\"( aria-current='page')?>(\d+)</a>", main(body))])
             seen += got if page < 4 else []
         self.assertEqual(ids[::-1], seen)
         # Closed on the third page, the list comes back at the third page, and at the last where that is gone.
         self.query('DELETE FROM bounty WHERE bountyid<?', [ids[9]])
-        third = 'runmodule.php?module=dag&manage=true&op=viewbounties&type=2&page=3&admin=true'
+        third = 'runmodule.php?module=dag&manage=true&op=viewbounties&type=2&page=3'
         body = self.at(browser, third)
         [(_, _, address, _)] = rows(body)
         question = self.press(browser, body, address)[-1][3]
@@ -811,7 +811,7 @@ class MessagesBountiesHttpTests(staff.StaffPages, unittest.TestCase):
                 self.assertEqual((name, '500 gold. Set by the Green Dragon, today.'), (rows(body)[0][0], rows(body)[0][1][0]))
         before = self.table('bounty')
         nobody, locked, first = 'Nobody has that name.', "That account is locked, so it can't have a bounty.", 'Type a name first.'
-        there = 'runmodule.php?module=dag&manage=true&op=viewbounties&type=1&q=Rowan&admin=true'
+        there = 'runmodule.php?module=dag&manage=true&op=viewbounties&type=1&q=Rowan'
         for typed, wrong in (({'contractname': ''}, {'dag-contractname': first}), ({'contractname': '  '}, {'dag-contractname': first}), ({'contractname': 'Nobody <b>`4'}, {'dag-contractname': nobody}), ({'contractname': 'W' * 101}, {'dag-contractname': nobody}),
                              ({'contractname': 'Farmboy Shutout'}, {'dag-contractname': locked}), ({'contractname': LOCKED}, {'dag-contractname': locked}), *(({'amount': value}, {'dag-amount': AMOUNT}) for value in ('', '0', '-5', '1.5', '1,000', 'ten', '1e3', '1000000001', '9' * 30)),
                              ({'contractname': '', 'amount': '0'}, {'dag-contractname': first, 'dag-amount': AMOUNT})):
@@ -909,10 +909,10 @@ class MessagesBountiesHttpTests(staff.StaffPages, unittest.TestCase):
         one that's gone get the small page."""
         ident, other = self.bounty(BRAN, 3000, ROWAN), self.bounty(BRAN, 5)
         browser = self.sign_in()
-        listed = 'runmodule.php?module=dag&manage=true&op=viewbounties&type=1&q=Rowan&admin=true'
+        listed = 'runmodule.php?module=dag&manage=true&op=viewbounties&type=1&q=Rowan'
         for number, address in ((ident, listed), (other, HOME)):
             body = self.at(browser, address)
-            close = next(at for _, _, at, _ in rows(body) if f'&id={number}&' in at)
+            close = next(at for _, _, at, _ in rows(body) if f'&id={number}&' in at + '&')
             hops = self.press(browser, body, close)
             question, amount = hops[-1][3], '3,000' if number == ident else '5'
             self.whole(question)
@@ -930,7 +930,7 @@ class MessagesBountiesHttpTests(staff.StaffPages, unittest.TestCase):
             self.assertLess(abs(time.time() - time.mktime(time.strptime(now[number]['windate'], '%Y-%m-%d %H:%M:%S'))), 120)
             self.small(self.asks(browser, close, fields), 409, EXPIRED, ('Back to Bounties', address))
         at_once = self.bounty(TAM, 7)
-        close = f'runmodule.php?module=dag&manage=true&op=closebounty&id={at_once}&admin=true'
+        close = f'runmodule.php?module=dag&manage=true&op=closebounty&id={at_once}'
         fields = self.fields(self.press(browser, self.at(browser, HOME), close)[-1][3], close)
         with ThreadPoolExecutor(2) as pool:
             self.assertEqual([303, 409], sorted(pool.map(lambda _: browser.request(close, fields)[0], range(2))))

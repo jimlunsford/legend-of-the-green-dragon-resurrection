@@ -19,10 +19,14 @@ function resurrection_dragon_context(?array $specialty = null): string {
     return hash('sha256', json_encode([$combat,$state], JSON_THROW_ON_ERROR));
 }
 
+/**
+ * Whether the player may do this of hers. She is met, fought and begun again at level 15; her last page, where the kill is recorded
+ * (prologue1), asks no level, since she is dead already (maintenance task 91).
+ */
 function resurrection_dragon_authority(string $op): void {
     global $session, $companions;
     if (empty($session['loggedin']) ||
-        $session['user']['level'] < 15 || $session['user']['specialinc'] !== '') throw new DomainException();
+        ($op !== 'prologue1' && $session['user']['level'] < 15) || $session['user']['specialinc'] !== '') throw new DomainException();
     // The companions the Dragon rounds read, as every other combat route checks them.
     \Resurrection\Game\CompanionState::collection($companions);
     if (in_array($op,['restart','godmode'],true) && !($session['user']['superuser'] & SU_DEVELOPER)) throw new DomainException();

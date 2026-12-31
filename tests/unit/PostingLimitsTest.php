@@ -126,6 +126,7 @@ final class PostingLimitsTest extends TestCase
 
     public function testDurationsAndCountsReadAsAPlayerReadsThem(): void
     {
+        $this->connect();
         foreach ([0 => '1 second', 1 => '1 second', 2 => '2 seconds', 60 => '60 seconds', 119 => '119 seconds', 120 => '2 minutes',
                      121 => '3 minutes', 600 => '10 minutes', 3540 => '59 minutes', 3599 => '60 minutes', 3600 => '60 minutes',
                      7140 => '119 minutes', 7141 => '2 hours', 7200 => '2 hours', 86400 => '24 hours'] as $seconds => $read) {
@@ -152,6 +153,25 @@ final class PostingLimitsTest extends TestCase
         foreach ([resurrection_comment_limited_message(5), resurrection_mail_limited_message(5), resurrection_signup_limited_message(5)] as $message) {
             self::assertDoesNotMatchRegularExpression('/reload|refresh|fresh form|operator|administrator|contact/i', $message);
         }
+    }
+
+    /** The lengths of time in a host's own words, under "datetime" wherever they stand (maintenance task 91). */
+    public function testTheWordsOfALengthOfTimeAreTranslated(): void
+    {
+        $this->connect();
+        $kept = [$GLOBALS['translation_table'] ?? [], $GLOBALS['translation_namespace'] ?? null];
+        $GLOBALS['translation_table'] = ['datetime' => ['1 second' => 'une seconde', '%s seconds' => '%s secondes', '%s minutes' => '%s bonnes minutes', '%s hours' => 'heures: %s'],
+            'mail' => ['Your message was not sent: you can send %s messages in %s. Try again in %s. Nothing was changed.' => '%s lettres en %s. Encore %s.']];
+        try {
+            foreach (['village', 'create', 'mail'] as $page) {
+                tlschema($page);
+                foreach ([1 => 'une seconde', 2 => '2 secondes', 119 => '119 secondes', 120 => '2 bonnes minutes', 7141 => 'heures: 2'] as $seconds => $read) self::assertSame($read, resurrection_limit_duration($seconds));
+                self::settings(['mail_send_limit' => 10, 'mail_send_window' => 600]);
+                self::assertSame('10 lettres en 10 bonnes minutes. Encore 45 secondes.', resurrection_mail_limited_message(45));
+                self::assertSame($page, $GLOBALS['translation_namespace']);
+                tlschema();
+            }
+        } finally { [$GLOBALS['translation_table'], $GLOBALS['translation_namespace']] = $kept; }
     }
 
     /** The lines of the comment and the mail limits in a host's own words, with the numbers where they put them (maintenance task 89b). */

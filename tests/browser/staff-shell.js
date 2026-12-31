@@ -16,7 +16,7 @@ const [base, out] = process.argv.slice(2);
 const pictures = process.env.RZ_STAFF_PICTURES;
 const ADMIN = ['CrawlAdmin', 'Synthetic crawl admin password'], PLAYER = ['CrawlPlayer', 'Synthetic crawl player password'];
 // MAINT8A's inventory of scripts only staff can open, and a module's admin pages.
-const STAFF = /^(superuser|user|viewpetition|moderate|bios|donators|untranslated|titleedit|creatures|taunt|masters|mounts|companions|weaponeditor|armoreditor|badword|modules|configuration|referers|stats|gamelog|looteditor)\.php|^runmodule\.php\?(?=.*(?:admin=true|manage=true))/;
+const STAFF = /^(superuser|user|viewpetition|moderate|bios|donators|untranslated|titleedit|creatures|taunt|masters|mounts|companions|weaponeditor|armoreditor|badword|modules|configuration|referers|stats|gamelog|looteditor)\.php|^runmodule\.php\?(?=.*(?:act=editor|manage=true|op=profiles|op=names))/;
 // Every link that changes something, and pages that are not a staff page's own view.
 // (mounts.php?op=xml is the mount list's owner lookup, an XML answer for its script, not a page.)
 const SKIP = /op=(del|delete|save|saveban|delban|special|savemodule|lasthit|activate|deactivate|install|uninstall|mass|reinstall|webcron_|accountmail_|confirm|keepalive|newsdelete|repair|close|mark|status|addbounty|cleanup|closebounty|grant|rebuild|setstat|block|unblock|xml)|logout|setnewday|fixnavs|\bsubop=|commentid|removecomment|massmod|translatortool/i;
@@ -58,7 +58,7 @@ const PARTS = { home: 'superuser.php', chat: 'superuser.php?op=chat', log: 'game
   site: 'referers.php?site=example.com', sort: 'referers.php?op=rebuild', gone: 'referers.php?site=nowhere', rows: 'crawl-parts.php',
   accounts: 'user.php', sought: 'user.php?sort=emailaddress&q=Crawl', account: 'user.php?op=edit&userid=2', lines: 'user.php?op=edit&userid=2!', module: 'user.php?op=edit&subop=module&userid=2&module=outhouse',
   record: 'user.php?op=debuglog&userid=2', repair: 'user.php?op=repair&userid=3', nobody: 'user.php?op=edit&userid=999', nothing: 'user.php?q=nobody-has-this' };
-const BOARD = 'runmodule.php?module=criersboard&op=staff', MOTTOS = 'runmodule.php?module=gallery&op=profiles&admin=true';
+const BOARD = 'runmodule.php?module=criersboard&op=staff', MOTTOS = 'runmodule.php?module=gallery&op=profiles';
 const MODERATES = { moderation: 'moderate.php', older: 'moderate.php?area=&comscroll=1', place: 'moderate.php?area=inn', hall: 'moderate.php?area=clan-1', silent: 'moderate.php?area=veterans', refused: 'moderate.php?area=nowhere',
   deletions: 'moderate.php?op=audit', mine: 'moderate.php?op=audit&moderator=1', bios: 'bios.php', mottos: MOTTOS, board: BOARD, opened: BOARD + '!', boards: BOARD + 'audit' };
 const BANS = 'user.php?op=removeban', ADD = 'user.php?op=setupban', PETITION = 'viewpetition.php?op=view&id=';
@@ -82,7 +82,7 @@ const WORLD = { creatures: 'creatures.php', 'creatures-all': 'creatures.php?leve
   armor: 'armoreditor.php?level=12', 'one-armor': 'armoreditor.php?op=edit&id=5&level=0', 'armor-new': 'armoreditor.php?op=add&level=1' };
 // And of maintenance task 81: the lists of mounts, companions and drinks, one of each with every line open and with its first alone, a new one, and what is
 // gone and not there. crawl-things.php makes one of each of a host's without a name (91). Multiple Cities is on for them, for its line on each.
-const DRINKS = 'runmodule.php?module=drinks&act=editor', AT = '&admin=true';
+const DRINKS = 'runmodule.php?module=drinks&act=editor', AT = '';
 const THINGS = { mounts: 'mounts.php', mount: 'mounts.php?op=edit&id=1', 'mount-open': 'mounts.php?op=edit&id=1!', 'mount-nameless': 'mounts.php?op=edit&id=91!', 'mount-new': 'mounts.php?op=add!', 'mount-gone': 'mounts.php?op=edit&id=9999', 'mount-bad': 'mounts.php?op=other',
   companions: 'companions.php', companion: 'companions.php?op=edit&id=1', 'companion-open': 'companions.php?op=edit&id=1!', 'companion-nameless': 'companions.php?op=edit&id=91!', 'companion-new': 'companions.php?op=add!', 'companion-gone': 'companions.php?op=edit&id=9999', 'companion-get': 'companions.php?op=save&id=1',
   drinks: DRINKS + AT, drink: DRINKS + '&op=edit&drinkid=1' + AT, 'drink-open': DRINKS + '&op=edit&drinkid=1' + AT + '!', 'drink-nameless': DRINKS + '&op=edit&drinkid=91' + AT + '!', 'drink-new': DRINKS + '&op=add' + AT + '!', 'drink-gone': DRINKS + '&op=edit&drinkid=9999' + AT, 'drink-bad': DRINKS + '&op=other' + AT };

@@ -2126,8 +2126,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     the level, today's line in its place. Then four tabs (`nav.rz-boardtabs`), "Everyone", "Following", "Replies" and
     "Yours", the open one in `--accent` and marked `aria-current` (before: links in the menu; Your notices under Recent on
     the front page, now at its own address, `op=yours`). "Replies" carries how many replies by others are new, in the
-    circle Mail has (`.rz-badge`), none at none (before: a button, "New replies to your notices"). Then the notices,
-    newest first, 25 to a page, and Older and Newer only where they lead; on Everyone, Barnaby's story whole after them
+    circle Mail has (`.rz-badge`), none at none (before: a button, "New replies to your notices"). Then the notices, 16px
+    under the tabs (before maintenance task 91: 12px), newest first, 25 to a page, and Older and Newer only where they lead; on Everyone, Barnaby's story whole after them
     (before: over the box), in `--text`, his name in its color. At the foot of each tab "Players You Blocked", a quiet link,
     then the line about Bonumark Stream. With none, today's line for each tab. The picture is the board's scene, the
     player's height, and none in a window wider than 600 and no taller than 700, so that the box, the tabs and the first
@@ -3002,9 +3002,20 @@ As approved by Jim on 2026-12-22 (`untranslated.php`, `lib/translation_pages.php
 
 - **On top** one line: "340 texts wait in Français." with "Start", which opens the first of them; or, with nothing, "Nothing waits. The game runs in English, the language it's written in." or "Nothing waits in Français.", and how many wait in other languages (before: a panel for it, or one text at random with its form).
 - **"Translate Where You See It"**: a row, "Put a T beside every text", "It opens that text here. It stays until you turn it off or log out.", with "Turn On" or "Turn Off" and "On" in `--good` while it is. The same row is on a translator's Staff Home, under "Translation", with a row for this page over it.
+- **"Collect What Has No Translation"** (maintenance task 91; before: nothing in the game turned it on): a row like the one over it, "Collect the texts players meet", "A text that has no translation waits here once a page has shown it. Pages are slower while this is on.", with "On" and "Turn On" or "Turn Off". It is for the whole game, so the button is for
+  staff who may change Settings; any other translator has the row and its state without it, and the line goes on: "Somebody who can change Settings turns it on."
 - **"Translate a List"**: "Part of the game", each with how many wait ("village, 3 wait"), and "Show". Under it the part's texts, 25 a page, the whole row the way in: those that wait, then "Translated Already" with how many, each with its translation and who made it (before: a table of the texts that waited,
   and those that were translated only at an address no page led to).
-- **Its first screen** at 390 x 844 has all three parts.
+- **Its first screen** at 390 x 844 has all three parts (four since maintenance task 91, whose last, "Translate a List", begins on it).
+
+### The T's that stand beside no text (Maintenance task 91)
+
+On every page of a translator who has turned the T's on, a paper and the staff's frame among them (`resurrection_translator_line()`, `lib/pageparts.php`; before: loose T's in rows wherever the page stood when it translated a text, two rows of them over the first line of Preferences).
+
+- **One line** at the end of the page's content, 28px under it: the game's own line that opens (`.rz-folds.rz-loose`, `details.rz-fold`), closed, "Texts in This Page's Buttons and Labels" with how many at its end, 16px in `--muted`, before the caret. No script.
+- **Open**, a row for each text, two columns and one on a phone (600px and below): its T, 44px wide and tall at every width, and the text's first words, 15px, as the page shows them, without their colors, 120 letters at most. Each text once; the same words in two parts of the game are two texts.
+- **It is made last**, so that what the frame translates (the header, the character panel, the footer) is in it, its own name too. No line where there is nothing for it, and nothing of it while the T's are off.
+- **A T beside its text** stays there: before a line of the story, a link of the menu, and the page's title, whose T is the first thing under it.
 
 ### One Text (Maintenance task 82b)
 

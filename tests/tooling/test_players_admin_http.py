@@ -56,7 +56,7 @@ OFFERED = {
     16384: "Moderate the clan halls' comments",
     131072: 'Moderation audit: see and restore deleted comments',
     32: 'Contributor Points *',
-    4096: 'Message of the day',
+    4096: 'Message of the Day',
     67108864: 'Post comments and send mail as the game master',
     4: 'Creatures and masters and taunts',
     524288: 'How a creature fights (its page in Creatures) *',

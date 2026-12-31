@@ -120,7 +120,7 @@ function pvplist($location=false,$link=false,$extra=false,$sql=false){
 			'link'=>"bio.php?char=".$id."&ret=".urlencode($_SERVER['REQUEST_URI']), 'do'=>$do,
 			'clanshort'=>$row['clanshort'] ?? '', 'clanrank'=>$row['clanrank'] ?? 0));
 	}
-	rawoutput(tlbutton_clear());
+	resurrection_translator_loose();
 	if ($rows === array()) resurrection_pvp_words("`iThere are no available targets.`i");
 	rawoutput(resurrection_player_rows($rows));
 

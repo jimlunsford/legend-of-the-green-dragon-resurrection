@@ -363,7 +363,7 @@ class DebugOutputHttpTests(unittest.TestCase):
 
         def follows(href):
             script = href.split('?')[0]
-            return script in STAFF and not SKIP.search(href) and (script != 'runmodule.php' or 'admin=true' in href or 'manage=true' in href)
+            return script in STAFF and not SKIP.search(href) and (script != 'runmodule.php' or re.search(r'module=(?:drinks&act=editor|dag&manage=true|gallery&op=profiles|lodgebook&op=names)(?:&|\Z)', href))
         opened = self.crawl(STAFFER, browser, path, body, follows, 6)
         scripts = {entry[0].split('?')[0] for entry in opened.values()}
         # Every entry of the staff navigation was reached, Accounts and Bans among them.

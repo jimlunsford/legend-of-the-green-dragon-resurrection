@@ -78,12 +78,12 @@ final class CharacterDeletionTest extends TestCase
         foreach ([CLAN_MEMBER, CLAN_OFFICER] as $gone) foreach ([CLAN_MEMBER, CLAN_OFFICER, CLAN_LEADER, CLAN_FOUNDER] as $rank) {
             self::assertSame(['keep'], resurrection_char_cleanup_succession(3, $gone, $member($rank)));
         }
-        // A leader, 1.1.2's rule: the first remaining member is made leader unless already one.
+        // A leader: the same (Jim's decision of 2026-12-30, maintenance task 91).
         self::assertSame(['promote', 7], resurrection_char_cleanup_succession(3, CLAN_LEADER, $member(CLAN_MEMBER)));
         self::assertSame(['promote', 7], resurrection_char_cleanup_succession(3, CLAN_LEADER, $member(CLAN_OFFICER)));
         self::assertSame(['keep'], resurrection_char_cleanup_succession(3, CLAN_LEADER, $member(CLAN_LEADER)));
-        // 1.1.2's != CLAN_LEADER also rewrote a remaining founder to leader; carried unchanged and recorded.
-        self::assertSame(['promote', 7], resurrection_char_cleanup_succession(3, CLAN_LEADER, $member(CLAN_FOUNDER)));
+        // 1.1.2's != CLAN_LEADER also rewrote a remaining founder to leader, a rank nothing gives back: the founder keeps it since task 91.
+        self::assertSame(['keep'], resurrection_char_cleanup_succession(3, CLAN_LEADER, $member(CLAN_FOUNDER)));
     }
 
     public function testEmailTransportRefusesInvalidAddressesAndHeaderBreaks(): void

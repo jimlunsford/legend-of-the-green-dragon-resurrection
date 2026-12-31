@@ -724,6 +724,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT90-20261230.md](history/maintenance/MAINT90-20261230.md): maintenance task 90, a stored fight that can't go on: the eight ways a
   player was shut out, what ends at the new day and what stays, the Dragon's level in the staff's Repair, what was found and left alone, and the
   tests (2026-12-30).
+- [MAINT91-20261231.md](history/maintenance/MAINT91-20261231.md): maintenance task 91, the last known leftovers: the ten parts, each with its
+  files and the test that holds it, where a translator's T's stand and which stay beside their text, how collecting works, every test that changed
+  with why, what was found and left alone, and the tests (2026-12-31).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

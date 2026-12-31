@@ -30,7 +30,7 @@ STAFF, OTHER = staff.STAFF, staff.OTHER
 RIDER, OWNER, SECOND, HOSTESS, GUEST = 'EditorsRider', 'EditorsOwner', 'EditorsSecond', 'EditorsHostess', 'EditorsGuest'
 TABLES = {'mounts': 'mountid', 'companions': 'companionid', 'drinks': 'drinkid'}
 NAMES = {'mounts': 'mountname', 'companions': 'name', 'drinks': 'name'}
-DRINKS = 'runmodule.php?module=drinks&act=editor&admin=true'
+DRINKS = 'runmodule.php?module=drinks&act=editor'
 LISTS = {'mounts': 'mounts.php', 'companions': 'companions.php', 'drinks': DRINKS}
 TITLES = {'mounts': 'Mounts', 'companions': 'Companions', 'drinks': 'Drinks'}
 NEW = {'mounts': 'A New Mount', 'companions': 'A New Companion', 'drinks': 'A New Drink'}
@@ -263,7 +263,7 @@ class MountsCompanionsDrinksHttpTests(staff.StaffPages, unittest.TestCase):
 
     def address(self, table, op, ident=0):
         if table == 'drinks':
-            return f'runmodule.php?module=drinks&act=editor&op={op}' + (f'&drinkid={ident}' if ident else '') + '&admin=true'
+            return f'runmodule.php?module=drinks&act=editor&op={op}' + (f'&drinkid={ident}' if ident else '') + ''
         return f'{LISTS[table]}?op={op}' + (f'&id={ident}' if ident else '')
 
     def saves(self, table, ident=0):
@@ -691,7 +691,7 @@ class MountsCompanionsDrinksHttpTests(staff.StaffPages, unittest.TestCase):
                 with self.subTest(table=table, module=module, op=op):
                     old = f'runmodule.php?module=drinks&act=editor&drinkid={thing}&op={op}&subop=module&editmodule={module}' if table == 'drinks' else f'{LISTS[table]}?op={op}&subop=module&id={thing}&module={module}'
                     hops = self.open(browser, old)
-                    page = self.address(table, 'edit', thing) if table != 'drinks' else f'runmodule.php?module=drinks&act=editor&admin=true&op=edit&drinkid={thing}'
+                    page = self.address(table, 'edit', thing) if table != 'drinks' else f'runmodule.php?module=drinks&act=editor&op=edit&drinkid={thing}'
                     self.assertEqual([(old, 303), (f'{page}&open={module}#module-{module}', 200)], [hop[:2] for hop in hops])
                     self.whole(hops[-1][3])
                     there = parts(hops[-1][3])
@@ -1368,7 +1368,7 @@ class MountsCompanionsDrinksHttpTests(staff.StaffPages, unittest.TestCase):
         # The way out is the list, once, and the village stays among the links.
         way = lambda body: (re.sub(r'&c=[-0-9]+', '', world.way(body)[0]), world.way(body)[1])
         self.assertEqual((DRINKS, 'Drinks'), way(body))
-        there = r'href="runmodule\.php\?module=drinks&amp;act=editor&amp;admin=true[^"]*"'
+        there = r'href="runmodule\.php\?module=drinks&amp;act=editor[^"]*"'
         self.assertEqual((1, 1), (len(re.findall(r'<a class="rz-wayout" ' + there, body)), len(re.findall(r'<div class="rz-navout"><a ' + there, body))))
         self.assertIn('href="village.php', body)
         self.assertEqual((DRINKS, 'Drinks'), way(self.press(browser, 'drinks', 1, 'Delete')))

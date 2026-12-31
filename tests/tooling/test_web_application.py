@@ -1987,12 +1987,12 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             status,body=self._security_client(login=None)('create.php'); self.assertEqual(200,status,body[:1500]); pages['create.php']=content(body)
             self.query('UPDATE accounts SET superuser=? WHERE acctid=?',[64|2|65536,player])
             category=self.query("SELECT category FROM modules WHERE modulename='dag'")[0]['category']
-            for url in ['runmodule.php?module=dag&manage=true&admin=true','companions.php?op=add','modules.php?cat='+urllib.parse.quote(category)]:
+            for url in ['runmodule.php?module=dag&manage=true','companions.php?op=add','modules.php?cat='+urllib.parse.quote(category)]:
                 status,body=request(url); self.assertEqual(200,status,url+' '+body[:1500]); pages[url]=content(body)
             # Labels (6.5): the Warriors list's search, Cedrik's gem wish, Dag's player and admin bounty forms (the staff's one find and form since maintenance task 82b).
             for url,names in [('list.php?page=1',{'name'}),('runmodule.php?module=cedrikspotions&op=gems',{'gemcount','wish'}),
                               ('runmodule.php?module=dag&op=addbounty',{'contractname','amount'}),
-                              ('runmodule.php?module=dag&manage=true&admin=true',{'q','show','contractname','amount'})]:
+                              ('runmodule.php?module=dag&manage=true',{'q','show','contractname','amount'})]:
                 with self.subTest(url=url): self.assertTrue(names<={c['name'] for c in pages[url].controls},(url,pages[url].controls))
                 labelled(pages[url],url)
             # Maintenance task 81: a companion's yes or no ones, boxes to tick until then, are choices, and every control of its page has its label.
@@ -11848,8 +11848,8 @@ function MODULE_run() {
         self.query(ALL_MODULES_ON)
         request=self._security_client()
         base='runmodule.php?module=dag&manage=true'
-        place=base+'&op=addbounty&admin=true'
-        listing=base+'&op=viewbounties&type=1&sort=1&dir=1&admin=true'
+        place=base+'&op=addbounty'
+        listing=base+'&op=viewbounties&type=1&sort=1&dir=1'
         cleanup=base+'&op=cleanup'
         def call(url,fields=None): self._security_allow(player,url); return request(url,fields)
         ident=self._security_target('DagAdminTargetFixture')
@@ -11883,12 +11883,12 @@ function MODULE_run() {
             _,body=call(base)  # the open bounties
             status,body=call(listing); self.assertEqual(200,status)
             self.assertNotIn('<img src=x>',body)
-            search=base+'&op=viewbounties&type=search&admin=true'
-            self.assertEqual(303,call(search,{'q':target['name'],'show':'2'})[0]); status,body=call(base+'&op=viewbounties&type=2&q='+urllib.parse.quote(target['name'],safe='')+'&admin=true')
+            search=base+'&op=viewbounties&type=search'
+            self.assertEqual(303,call(search,{'q':target['name'],'show':'2'})[0]); status,body=call(base+'&op=viewbounties&type=2&q='+urllib.parse.quote(target['name'],safe='')+'')
             self.assertEqual(200,status); self.assertNotIn('<img src=x>',body); self.assertIn('op=closebounty&amp;id='+bounty['bountyid']+'&amp;',body)
             _,body=call(base)
             for invalid in [{'q[]':'x'},{'q':'x','show':'9'},{'q':b'\xff'},{'target':'x'}]: self.assertEqual(400,call(search,invalid)[0])
-            close=base+'&op=closebounty&id='+bounty['bountyid']+'&admin=true'
+            close=base+'&op=closebounty&id='+bounty['bountyid']+''
             form=self._security_fields(body,close)
             self.assertEqual(405,call(close)[0]); self.assertEqual(403,call(close,{})[0])
             # Close asks on a page from the server first (maintenance task 20): the press closes nothing; the answer closes.
@@ -11902,11 +11902,11 @@ function MODULE_run() {
             self.assertEqual(404,call(base+'&op=closebounty&id=999999',form)[0])
             # Issue a legitimate close form, then remove its record before submission.
             # The list's Close carries the list it is on (maintenance task 21), without the order it had until 82b; its fields serve 1.1.2's address too.
-            self.query('UPDATE bounty SET status=0 WHERE bountyid=?',[bounty['bountyid']]); _,body=call(listing); form=self._security_fields(body,base+'&op=closebounty&id='+bounty['bountyid']+'&type=1&admin=true')
+            self.query('UPDATE bounty SET status=0 WHERE bountyid=?',[bounty['bountyid']]); _,body=call(listing); form=self._security_fields(body,base+'&op=closebounty&id='+bounty['bountyid']+'&type=1')
             self.query('DELETE FROM bounty WHERE bountyid=?',[bounty['bountyid']]); self.assertEqual(404,call(close,form)[0])
             self.query("INSERT INTO bounty(amount,target,setter,setdate,status,windate) VALUES (250,?,0,'2020-01-01 00:00:00',1,'2020-01-01 00:00:00')",[target['acctid']])
             # The list's fields with the answer to Clean up's question (maintenance task 20).
-            _,body=call(base); form={**self._security_fields(body,cleanup+'&admin=true'),'confirmed':'1'}
+            _,body=call(base); form={**self._security_fields(body,cleanup+''),'confirmed':'1'}
             self.assertEqual(405,call(cleanup)[0]); self.assertEqual(403,call(cleanup,{})[0])
             self.assertEqual(303,call(cleanup,form)[0]); self.assertEqual(409,call(cleanup,form)[0])
             self.assertEqual([],self.query('SELECT * FROM bounty WHERE target=?',[target['acctid']]))
@@ -11923,9 +11923,9 @@ function MODULE_run() {
         prefs=self.query('SELECT setting,value FROM module_userprefs WHERE modulename=? AND userid=?',['drinks',player])
         self.query(ALL_MODULES_ON)
         request=self._security_client()
-        base='runmodule.php?module=drinks&act=editor&admin=true'
-        add='runmodule.php?module=drinks&act=editor&op=add&admin=true'
-        save='runmodule.php?module=drinks&act=editor&op=save&admin=true'
+        base='runmodule.php?module=drinks&act=editor'
+        add='runmodule.php?module=drinks&act=editor&op=add'
+        save='runmodule.php?module=drinks&act=editor&op=save'
         created=[]
         # Maintenance task 81: a save and every press end in a 303 to the list, a GET of either is a 405, and a buff's modifier is never below zero and its rounds never none.
         def call(url,fields=None): self._security_allow(player,url); return request(url,fields)
@@ -11952,17 +11952,17 @@ function MODULE_run() {
                 drink=self.query('SELECT * FROM drinks ORDER BY drinkid DESC LIMIT 1')[0]; ident=drink['drinkid']; created.append(ident)
                 for key in ['name','remarks','costperlevel','drunkeness','buffrounds','hpmin','hpmax','turnmin','turnmax','hppercent','buffatkmod']:
                     self.assertEqual(values[key],drink[key])
-                edit=f'runmodule.php?module=drinks&act=editor&op=edit&drinkid={ident}&admin=true'
+                edit=f'runmodule.php?module=drinks&act=editor&op=edit&drinkid={ident}'
                 for invalid in [{'costperlevel':'2147483648'},{'drunkeness':'101'},{'buffrounds':'128'},{'hpmin':'-21'},{'turnmax':'6'},{'active':'1'},{'name[]':'array'},{'buffatkmod':'INF'},{'buffatkmod':'-1'},{'buffrounds':'0'},{'name':'`2 '}]:
                     _,body=call(edit); bad=dict(self._user_editor_form(body,save)); self.assertEqual({k:v for k,v in drink.items() if k!='active'},{k:v for k,v in bad.items() if k in drink}); bad.update(invalid)
                     self.assertEqual(400,call(save,bad)[0]); self.assertEqual(drink,self.query('SELECT * FROM drinks WHERE drinkid=?',[ident])[0])
                 for op,active in [('activate','1'),('deactivate','0')]:
-                    url=f'runmodule.php?module=drinks&act=editor&op={op}&drinkid={ident}&admin=true'
+                    url=f'runmodule.php?module=drinks&act=editor&op={op}&drinkid={ident}'
                     _,body=call(base); form=self._security_fields(body,url)
                     self.assertEqual(405,call(url)[0]); self.assertEqual(403,call(url,{})[0])
                     self.assertEqual(303,call(url,form)[0]); self.assertEqual(409,call(url,form)[0])
                     self.assertEqual(active,self.query('SELECT active FROM drinks WHERE drinkid=?',[ident])[0]['active'])
-                delete=f'runmodule.php?module=drinks&act=editor&op=del&drinkid={ident}&admin=true'
+                delete=f'runmodule.php?module=drinks&act=editor&op=del&drinkid={ident}'
                 _,body=call(base); form=self._security_fields(body,delete)
                 self.assertEqual(405,call(delete)[0]); self.assertEqual(403,call(delete,{})[0])
                 if delegated:
@@ -11972,8 +11972,8 @@ function MODULE_run() {
                 self.assertEqual(kept,self.query('SELECT * FROM drinks WHERE drinkid=?',[ident])); form={**self._security_fields(body,delete),'confirmed':'1'}
                 self.assertEqual(303,call(delete,form)[0]); self.assertEqual(404,call(delete,form)[0]); self.assertEqual([],self.query('SELECT * FROM drinks WHERE drinkid=?',[ident]))
             for ident in ['0','-1','1e2','32768','1%20OR%201=1']:
-                self.assertEqual(400,call(f'runmodule.php?module=drinks&act=editor&op=edit&drinkid={ident}&admin=true')[0])
-            self.assertEqual(404,call('runmodule.php?module=drinks&act=editor&op=edit&drinkid=32767&admin=true')[0])
+                self.assertEqual(400,call(f'runmodule.php?module=drinks&act=editor&op=edit&drinkid={ident}')[0])
+            self.assertEqual(404,call('runmodule.php?module=drinks&act=editor&op=edit&drinkid=32767')[0])
         finally:
             for ident in created: self.query('DELETE FROM drinks WHERE drinkid=?',[ident])
             self.query('DELETE FROM module_userprefs WHERE modulename=? AND userid=?',['drinks',player])
@@ -14340,8 +14340,8 @@ function MODULE_run() {
             q("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','motto',?,'Mine'),('gallery','link1',?,'https://example.net/m'),('gallery','profiletime',?,'2026-02-01 00:00:00')",[player,player,player])
             q("DELETE FROM module_userprefs WHERE modulename='gallery' AND userid=? AND setting IN ('motto','link1')",[target])
             q("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','link2',?,'https://example.org/t'),('gallery','motto',?,'Target motto')",[target,target])
-            list_url='runmodule.php?module=gallery&op=profiles&admin=true'
-            act=lambda op,who=target:f'runmodule.php?module=gallery&op={op}&userid={who}&admin=true'
+            list_url='runmodule.php?module=gallery&op=profiles'
+            act=lambda op,who=target:f'runmodule.php?module=gallery&op={op}&userid={who}'
             for role in [0,32|8|1024]:
                 login(role)
                 for url,data in [(list_url,None),(act('block'),None),(act('block'),{'x':'1'})]: self.assertEqual(403,request(url,data)[0],(role,url))
@@ -14357,7 +14357,7 @@ function MODULE_run() {
                 self.assertEqual(303,answered[0],answered[1][-1500:]); self.assertIn(line,text(page(list_url)))
             before=(prefs(target),mails(target),logs(target))
             for op in ['block','unblock','clearlinks']: self.assertEqual(405,request(act(op))[0]); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
-            for url in ['runmodule.php?module=gallery&op=block&admin=true','runmodule.php?module=gallery&op=block&userid=abc&admin=true','runmodule.php?module=gallery&op=block&userid=0&admin=true','runmodule.php?module=gallery&op=block&userid=4294967296&admin=true']:
+            for url in ['runmodule.php?module=gallery&op=block','runmodule.php?module=gallery&op=block&userid=abc','runmodule.php?module=gallery&op=block&userid=0','runmodule.php?module=gallery&op=block&userid=4294967296']:
                 self.assertEqual(400,request(url,{'x':'1'})[0],url)
             fields=form('block')
             self.assertEqual(403,request(act('block'),{'action_token':fields['action_token']})[0]); self.assertEqual(400,request(act('block'),{**fields,'bio':'x'})[0])
@@ -14867,13 +14867,13 @@ function MODULE_run() {
                 self.assertIn(status,(400,403))
                 self.assertEqual(pref_before,self.query('SELECT modulename,setting,value FROM module_userprefs WHERE userid=? ORDER BY modulename,setting',[player]))
             # Editor authorization is checked even with an issued route fixture.
-            editor='runmodule.php?module=drinks&act=editor&op=edit&drinkid='+drink['drinkid']+'&admin=true'
+            editor='runmodule.php?module=drinks&act=editor&op=edit&drinkid='+drink['drinkid']+''
             self.query('UPDATE accounts SET superuser=0 WHERE acctid=?',[player])
             allow(editor); status,_=request(editor)
             self.assertEqual(403,status)
             self.query('UPDATE accounts SET superuser=64 WHERE acctid=?',[player])
             allow(editor); status,body=request(editor)
-            save='runmodule.php?module=drinks&act=editor&op=save&admin=true'
+            save='runmodule.php?module=drinks&act=editor&op=save'
             self.assertEqual(200,status)
             original_drink=self.query('SELECT * FROM drinks WHERE drinkid=?',[drink['drinkid']])[0]
             values=dict(self._user_editor_form(body,save)); values['name']="`2O'Reilly <img>"; values['remarks']="UTF-8 🐉 \\ apostrophe's"
@@ -14884,7 +14884,7 @@ function MODULE_run() {
             self.assertEqual(403,status)
             status,body=request(save,values)
             self.assertEqual(303,status)
-            editor_list='runmodule.php?module=drinks&act=editor&admin=true'; allow(editor_list); status,body=request(editor_list)
+            editor_list='runmodule.php?module=drinks&act=editor'; allow(editor_list); status,body=request(editor_list)
             self.assertNotIn("Reilly <img>",body); self.assertIn("Reilly &lt;img&gt;",body)
             saved=self.query('SELECT name,remarks FROM drinks WHERE drinkid=?',[drink['drinkid']])[0]
             self.assertEqual(values['name'],saved['name']); self.assertEqual(values['remarks'],saved['remarks'])

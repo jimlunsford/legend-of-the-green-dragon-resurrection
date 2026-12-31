@@ -12,8 +12,8 @@ require_once __DIR__ . '/../../lib/editor_pages.php';
 require_once __DIR__ . '/../../lib/account_list.php';
 require_once __DIR__ . '/security.php';
 
-/** The page. "admin=true" is in its address since 1.1.2, where it opened the page of a module that was off; it opens none now (runmodule.php). */
-const DAG_BOUNTIES_ADDRESS = 'runmodule.php?module=dag&manage=true&admin=true';
+/** The page. */
+const DAG_BOUNTIES_ADDRESS = 'runmodule.php?module=dag&manage=true';
 const DAG_BOUNTIES_NAME = 'the bounties';
 /** Bounties a page. */
 const DAG_BOUNTIES_PAGE = 25;
@@ -42,7 +42,8 @@ function dag_bounties_asked(array $from): array {
  */
 function dag_bounties_address(array $list, string $op = 'viewbounties', array $words = []): string {
     if ($op === 'viewbounties' && $list['type'] === '2' && $list['q'] === '' && $list['page'] === 1) return DAG_BOUNTIES_ADDRESS;
-    return 'runmodule.php?module=dag&manage=true&op=' . $op . '&' . http_build_query($words + ($op !== 'viewbounties' && $list['type'] === '2' ? [] : ['type' => $list['type']]) + ($list['q'] === '' ? [] : ['q' => $list['q']]) + ($list['page'] === 1 ? [] : ['page' => $list['page']]) + ['admin' => 'true'], '', '&', PHP_QUERY_RFC3986);
+    $query = http_build_query($words + ($op !== 'viewbounties' && $list['type'] === '2' ? [] : ['type' => $list['type']]) + ($list['q'] === '' ? [] : ['q' => $list['q']]) + ($list['page'] === 1 ? [] : ['page' => $list['page']]), '', '&', PHP_QUERY_RFC3986);
+    return DAG_BOUNTIES_ADDRESS . '&op=' . $op . ($query === '' ? '' : '&' . $query);
 }
 
 /**
@@ -174,7 +175,7 @@ function dag_bounties_list(array $list): string {
     $options = [];
     foreach (DAG_BOUNTIES_LISTS as $type => $words) $options[] = [(string)$type, (string)translate_inline($words)];
     $q = $list['q'];
-    $out = resurrection_staff_find('runmodule.php?module=dag&manage=true&op=viewbounties&type=search&admin=true', ['post' => true,
+    $out = resurrection_staff_find('runmodule.php?module=dag&manage=true&op=viewbounties&type=search', ['post' => true,
         'box' => ['name' => 'q', 'label' => (string)translate_inline('Target, who set it or who won it'), 'value' => $q, 'most' => DAG_BOUNTIES_FIND_LENGTH - 1],
         'choice' => ['name' => 'show', 'label' => (string)translate_inline('Show'), 'options' => $options, 'chosen' => $list['type']],
         'button' => (string)translate_inline('Find'), 'clear' => $q === '' ? null : [(string)translate_inline('Clear'), dag_bounties_address(['type' => $list['type'], 'q' => '', 'page' => 1])]]);

@@ -179,7 +179,7 @@ if ($listed !== array()) {
 	$said = sprintf_translate($op=="money" ? "You're around `b%s of %s`b." : "You're `b%s of %s`b.", resurrection_hof_place($mine), number_format($totalplayers));
 	rawoutput("<p class='rz-lead rz-fame-mine'>".resurrection_appoencode_closed($said)."</p>");
 }
-rawoutput(tlbutton_clear());
+resurrection_translator_loose();
 rawoutput($rows === array() ? "<p class='rz-people-note'>".resurrection_plain_text(translate_inline($none))."</p>" : resurrection_player_rows($rows, $from));
 if ($foot !== false) rawoutput("<p class='rz-people-note'>".resurrection_plain_text(translate_inline($foot))."</p>");
 $links = array();
@@ -187,7 +187,7 @@ if ($page > 1) $links[] = array("hof.php?op=$op&subop=$subop&page=".($page-1), s
 if ($page * $playersperpage < $totalplayers) $links[] = array("hof.php?op=$op&subop=$subop&page=".($page+1), sprintf_translate("Next %s", $playersperpage));
 // The same page of the other end's list, as "Best" and "Worst" led there.
 $links[] = $subop == "least" ? array("hof.php?op=$op&subop=most&page=$page", translate_inline("From the Top")) : array("hof.php?op=$op&subop=least&page=$page", translate_inline("From the Bottom"));
-rawoutput(tlbutton_clear());
+resurrection_translator_loose();
 rawoutput(resurrection_player_links($links));
 page_footer();
 ?>

@@ -1799,6 +1799,17 @@ a.hotmotd { color: var(--accent); }
 .rz-primer { margin-bottom: 20px; }
 
 /*
+  The T's that stand beside no text (maintenance task 91, resurrection_translator_line()), at the end of a translator's page: a line
+  that opens, how many beside its name, and a row each with the T and the text's words, two columns wide and one on a phone.
+*/
+.rz-loose { clear: both; margin-top: 28px; }
+.rz-loose > .rz-fold > summary > span { flex: none; margin-left: auto; color: var(--muted); font-size: 16px; font-variant-numeric: tabular-nums; }
+.rz-loose ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 0; padding: 0 0 16px; list-style: none; font-family: var(--font-ui); font-size: 15px; line-height: 1.4; }
+.rz-loose li { display: flex; align-items: center; min-width: 0; margin: 0; }
+.rz-loose li > a { flex: none; display: inline-flex; align-items: center; justify-content: flex-start; width: var(--touch-target); min-height: var(--touch-target); }
+.rz-loose li > span { min-width: 0; padding: 4px 0; overflow-wrap: anywhere; }
+
+/*
   Preferences (Maintenance task 73, lib/prefs_view.php): the help's lines that open, each with what it is set to beside its
   name, under it on a phone. A part is the narrow form (.rz-paperform); a choice, and a box to tick, is a row whose whole
   width is its label, with what the choice looks like now at its end. A saved or refused part opens at its line, with the
@@ -2437,6 +2448,7 @@ a.hotmotd { color: var(--accent); }
   .rz-askstaff > a, .rz-about-section a, .rz-about-authors a, .rz-about-host a, .rz-about-credit a { margin: 0 -3px; padding: 13px 3px; }
   .rz-mods > li > small a { margin: 0 -13px; padding: 13px; }
   .rz-about-section, .rz-about-authors, .rz-about-host { font-size: var(--size-body-phone); line-height: 1.6; }
+  .rz-loose ul { grid-template-columns: minmax(0, 1fr); }
   /* Preferences (Maintenance task 73): a part's name over what it is set to. */
   .rz-prefs-part > summary { grid-template-columns: minmax(0, 1fr) auto; }
   .rz-prefs-part > summary > span { grid-row: 2; font-size: 15px; }
@@ -2992,6 +3004,8 @@ a.hotmotd { color: var(--accent); }
 .rz-content .rz-notices { margin: 0 0 16px; }
 /* One player's notices: Follow and Block, which have 4px of their own under them, stand 16px over the first (maintenance task 89b). */
 .rz-content > div:not([class]) + .rz-notices { margin-top: 12px; }
+/* The first notice stands 16px under the tabs, as under what the other lists have over them (maintenance task 91). */
+.rz-boardtabs + .rz-notices { margin-top: 16px; }
 .rz-notices > .rz-notice:first-child { border-top: 1px solid var(--border); }
 .rz-notice-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .rz-notice-acts > form { margin: 0; }

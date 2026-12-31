@@ -353,7 +353,7 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false,$fold
 			tlschema("showform");
 			while (list($k,$v)=resurrection_array_next($vals)){
 				$vals[$k]=translate($v);
-				rawoutput(tlbutton_pop());
+				resurrection_translator_loose();
 			}
 			tlschema();
 			reset($vals);

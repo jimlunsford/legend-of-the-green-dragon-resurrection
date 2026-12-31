@@ -642,7 +642,7 @@ class LodgeColorsHttpTests(unittest.TestCase):
 
     def clear_colors(self, staff, who):
         """The Clear button's press: the page that asks, and its answer."""
-        address = f'{BOOK}clear&thing=colors&userid={who.acctid}&admin=true'
+        address = f'{BOOK}clear&thing=colors&userid={who.acctid}'
         body = self.page(staff.request(*self.clears(self.get(staff, NAMES), address)), 200, 'Lodge Names')
         found = re.search(r'<form action="([^"]+)" method=\'POST\' class=\'rz-askbar\'>(.*?)</form>', body, re.S)
         self.assertEqual(address, html.unescape(found[1]))
@@ -742,7 +742,7 @@ class LodgeColorsHttpTests(unittest.TestCase):
                 self.named(me, 'Widowmaker', thing)
                 if not carried:
                     self.put(me.acctid, **{thing: 'Frostbrand'})
-                address = f'{BOOK}clear&thing={thing}&userid={me.acctid}&admin=true'
+                address = f'{BOOK}clear&thing={thing}&userid={me.acctid}'
                 body = self.page(staff.request(*self.clears(self.get(staff, NAMES), address)), 200, 'Lodge Names')
                 found = re.search(r'<form action="([^"]+)" method=\'POST\' class=\'rz-askbar\'>(.*?)</form>', body, re.S)
                 self.page(staff.request(address, {**dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', found[2])), 'confirmed': '1'}), 200)

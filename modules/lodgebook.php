@@ -144,7 +144,7 @@ function lodgebook_dohook($hookname, $args){
 		if (($session['user']['superuser'] & SU_EDIT_COMMENTS) && is_module_active('lodgebook')) {
 			addnav("Module Configurations");
 			// Named as its page is (page_header), with the address the staff navigation knows a module's staff page by.
-			addnav("Lodge Names", "runmodule.php?module=lodgebook&op=names&admin=true");
+			addnav("Lodge Names", "runmodule.php?module=lodgebook&op=names");
 		}
 		break;
 	}
@@ -974,7 +974,7 @@ function lodgebook_staff_context(int $id, string $thing, string $name): string {
 
 /** The address of the staff's page, and of Clear for one name. */
 function lodgebook_staff_url(int $id = 0, string $thing = ''): string {
-	return 'runmodule.php?module=lodgebook&op=' . ($id === 0 ? 'names' : 'clear&thing=' . $thing . '&userid=' . $id) . '&admin=true';
+	return 'runmodule.php?module=lodgebook&op=' . ($id === 0 ? 'names' : 'clear&thing=' . $thing . '&userid=' . $id);
 }
 
 /**

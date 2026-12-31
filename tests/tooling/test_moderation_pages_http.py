@@ -56,7 +56,7 @@ GAME = [('village', 'Degolburg Square'), ('superuser', 'Staff Chat'), ('shade', 
         ('veterans', 'Veterans Club'), ('hunterlodge', "Hunter's Lodge"), ('gardens', 'Gardens'), ('waiting', 'Clan Hall Waiting Area')]
 BOARD = 'runmodule.php?module=criersboard&op=staff'
 BOARD_RECORD = BOARD + 'audit'
-MOTTOS = 'runmodule.php?module=gallery&op=profiles&admin=true'
+MOTTOS = 'runmodule.php?module=gallery&op=profiles'
 LINE = 'New since you were here'
 NOT_YOURS = "That isn't one of the places you moderate. Nothing was changed."
 EXPIRED = 'That action has expired. Nothing was changed.'
@@ -960,7 +960,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
         body = self.show(keeper, MOTTOS)
         self.assertEqual([('Page ModeHespera', ['Slow to anger & <b>quick</b>', 'https://example.com/a?b=1&c=2', 'https://example.org/'], ['Block Motto', 'Clear Links']), ('Page ModeCorwin', ['https://example.net/'], ['Clear Links'])],
                          [(row['name'], row['lines'], row['acts']) for row in rows(body)])
-        address = lambda op, acctid: f'runmodule.php?module=gallery&op={op}&userid={acctid}&admin=true'
+        address = lambda op, acctid: f'runmodule.php?module=gallery&op={op}&userid={acctid}'
         for op, acctid, question, line, left in (('block', hespera, 'Block This Motto?', "Page ModeHespera's motto is blocked. A letter tells them so.", {'motto': BLOCKED, 'mottoblocked': '1', 'link1': 'https://example.com/a?b=1&c=2', 'link3': 'https://example.org/'}),
                                                  ('clearlinks', hespera, 'Clear These Links?', "Page ModeHespera's links are cleared. A letter tells them so.", {'motto': BLOCKED, 'mottoblocked': '1'}),
                                                  ('unblock', hespera, None, 'Page ModeHespera can set a motto again. A letter tells them so.', {})):

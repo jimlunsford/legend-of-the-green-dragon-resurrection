@@ -197,7 +197,7 @@ function resurrection_user_editor_flag_groups(): array {
             SU_MODERATE_CLANS => 'Moderate the clan halls\' comments',
             SU_AUDIT_MODERATION => 'Moderation audit: see and restore deleted comments',
             SU_EDIT_DONATIONS => 'Contributor Points',
-            SU_POST_MOTD => 'Message of the day',
+            SU_POST_MOTD => 'Message of the Day',
             SU_IS_GAMEMASTER => 'Post comments and send mail as the game master',
         ],
         'World' => [
@@ -638,6 +638,12 @@ function resurrection_user_editor_save(int $userid, array $userinfo, string $ret
                     debuglog($session['user']['name'] . "`0 changed $key to $val", $userid);
                     if ($session['user']['acctid'] == $userid) {
                         $session['user'][$key] = $val;
+                    }
+                    // A kill that waits to be recorded knows the number it follows, and takes the new one with it (maintenance task 91).
+                    $waiting = $key === 'dragonkills' ? \Resurrection\Game\DragonCombatState::recount($oldvalues['badguy'], (int)$val) : null;
+                    if ($waiting !== null) {
+                        $sql .= 'badguy=?,'; $parameters[] = $waiting;
+                        if ($session['user']['acctid'] == $userid) $session['user']['badguy'] = $waiting;
                     }
                 }
             }
