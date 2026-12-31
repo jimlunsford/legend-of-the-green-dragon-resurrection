@@ -636,6 +636,47 @@ class DragonPagesHttpTests(unittest.TestCase):
             self.query('UPDATE accounts SET clanid=0 WHERE clanid=?', [clanid])
             self.query('DELETE FROM clans WHERE clanid=?', [clanid])
 
+    def test_a_kill_leaves_no_marks_and_the_dark_horse_lets_him_out(self):
+        """The kill put each column it resets back to the default as DESCRIBE reports it, so a text column's empty default went in as
+        two quotes, and the Dark Horse Tavern would not let the slayer out again (maintenance task 93). A whole kill, his new day, his
+        mount's way to the tavern, the old man and the door."""
+        import test_tavern_pages_http as tavern  # that file imports from this one at its top
+        self.query('UPDATE modules SET active=1 WHERE modulename IN (' + ','.join('?' * len(tavern.GAMES)) + ')', tavern.GAMES)
+        buff = self.serialized({'name': 'Pony', 'rounds': 20, 'atkmod': 1.1, 'schema': 'mounts'})
+        self.query("INSERT INTO mounts (mountname,mountcategory,mountactive,mountbuff) VALUES ('Grey Pony','Fixture',1,?)", [buff])
+        mount = self.query('SELECT MAX(mountid) i FROM mounts')[0]['i']
+        try:
+            self.query("INSERT INTO module_objprefs (modulename,objtype,setting,objid,value) VALUES ('darkhorse','mounts','findtavern',?,'1')", [mount])
+            me = self.hero('SlayerAtTheHorse', hashorse=mount)
+            self.press(me, self.slay(me, False), FALL, title='Victory!')
+            row = self.row(me)
+            self.assertEqual(('1', '', '', ''), (row['dragonkills'], row['specialmisc'], row['specialinc'], row['badguy']))
+            self.assertEqual([], [column for column, value in row.items() if value is not None and ("''" in value or "\\'\\'" in value)])
+
+            # "It Is a New Day": the point he earned, the race and the specialty the kill asks him for again, and a day that is due.
+            self.put(me.acctid, lastnewday='')
+            status, headers, _ = me.request('news.php')
+            self.assertEqual('newday.php', headers['Location'], status)
+            body = self.page(me.request('newday.php'), 200, 'Dragon Points')
+            for choice in ({'allocation': 'single', 'type': 'hp'}, {'onboarding': 'race', 'setrace': 'Human'}, {'onboarding': 'specialty', 'setspecialty': 'MP'}):
+                status, headers, _ = me.request(*self.form(body, 'newday.php?continue=1', **choice))
+                self.assertEqual((303, 'newday.php'), (status, headers['Location']), choice)
+                body = self.page(me.request('newday.php'))
+            self.assertEqual(('1', 'Human', 'MP'), tuple(self.row(me)[k] for k in ('age', 'race', 'specialty')))
+
+            ride = 'runmodule.php?module=darkhorse&op=enter'
+            _, room = self.press(me, self.get(me, 'forest.php', 'The Forest'), ride, title=tavern.TAVERN)
+            oldman = self.page(me.request(tavern.doors(room)[0][0]), 200, 'The Old Man')
+            self.assertEqual(['Dice', 'Five Sixes', 'Stones'], sorted(game[0] for game in tavern.games(oldman)))
+            self.assertGreater(int(self.row(me)['gold']), 0)
+            room = self.get(me, 'forest.php?op=tavern', tavern.TAVERN)
+            _, out = self.press(me, room, 'forest.php?op=leave', title='The Forest')
+            self.assertEqual('The Mist Clears', heading(answer(out)))
+            self.assertEqual(('', ''), (self.row(me)['specialinc'], self.row(me)['specialmisc']))
+        finally:
+            self.query("DELETE FROM module_objprefs WHERE modulename='darkhorse' AND objtype='mounts' AND objid=?", [mount])
+            self.query('DELETE FROM mounts WHERE mountid=?', [mount])
+
     def test_a_title_too_long_for_the_name_keeps_the_old_name(self):
         name = 'Longname' + 'x' * 50
         me = self.hero('LongTitle', name=name)

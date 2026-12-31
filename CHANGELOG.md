@@ -6,21 +6,15 @@ entry links its release notes, which say in full what changed, how to upgrade an
 1.1.2 is in [docs/CHANGES-FROM-1.1.2.md](docs/CHANGES-FROM-1.1.2.md), and how versions work is in
 [docs/VERSIONING.md](docs/VERSIONING.md).
 
-## 1.2.0 (in progress)
-
-The release after `1.1.0`: every page rebuilt, the players' and the staff's, for a phone as for a desktop, with new art
-and new fonts; five new modules, three of them on; talk that comes in by itself; points for a Dragon kill; and
-`robots.txt` with a sitemap. The numbers of a fight are 1.1.2's. Its notes, in progress:
-[docs/RELEASE-NOTES-1.2.0.md](docs/RELEASE-NOTES-1.2.0.md).
-
-## 1.2.0-rc.1 (not yet cut)
+## 1.2.0-rc.1 (2026-12-31)
 
 The first test build of `1.2.0`: every page is new, with one press where there were two or three; a hat shop, a gallery
 for titles and portraits, and names and colors for sale at the Hunter's Lodge are on, and more than one village and a
 notice board are there for a host to turn on; 25 scenes, 318 portraits and 20 icons are new; talk comes in without a
 reload; and the staff's pages have one list, one form and one way to answer. A host backs up, runs seven upgrade steps
-and adds two rules to the server. Its version was set on 2026-12-31. Notes:
-[docs/RELEASE-NOTES-1.2.0-rc.1.md](docs/RELEASE-NOTES-1.2.0-rc.1.md).
+and adds two rules to the server. Its version was set on 2026-12-31, and it was cut the same day. Notes:
+[docs/RELEASE-NOTES-1.2.0-rc.1.md](docs/RELEASE-NOTES-1.2.0-rc.1.md). `1.2.0` itself is in progress, and its notes are
+written in its own version commit: [docs/RELEASE-NOTES-1.2.0.md](docs/RELEASE-NOTES-1.2.0.md).
 
 ## 1.1.0 (2026-12-05)
 
