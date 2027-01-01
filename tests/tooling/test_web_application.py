@@ -8112,7 +8112,8 @@ function MODULE_dohook($hook,$args) {
             for url in [f'user.php?op=savemodule&module=nosuchmodule&userid={target}',f'user.php?op=savemodule&module=&userid={target}']:
                 self.assertIn(request(url,change(fields))[0],[400,409],url)
             self.assertEqual(400,request(f'user.php?op=savemodule&module=<b>&userid={target}',change(fields))[0])
-            status,body=request(save,change(fields,level=13));self.assertEqual(200,status);self.assertIn('Unlucky level',body);self.assertEqual([],pref('level'))
+            # Maintenance task 94: what the hook refuses is answered 400, with what was typed kept (200 with the stored values until then).
+            status,body=request(save,change(fields,level=13));self.assertEqual(400,status);self.assertIn('Unlucky level',body);self.assertEqual([],pref('level'))
             status,body=request(f['edit'](extra=extra));fields=self._user_editor_form(body,save)
             status,body=request(save,change(fields,level=7,flag=1,mood=10)+[('showFormTabIndex','1')]);self.assertEqual(200,status,body[:2000])
             self.assertEqual((['7'],['1'],['10']),(pref('level'),pref('flag'),pref('mood')));self.assertEqual(409,request(save,change(fields,level=8))[0])
@@ -8948,9 +8949,11 @@ function MODULE_dohook($hook,$args) {
                             'masters.php?op=other','masters.php?op=edit&id=abc','masters.php?op=edit&id=-1','masters.php?op=del']: self.assertEqual(400,request(url)[0],url)
                 for url in ['creatures.php?op=edit&creatureid=4294967295','masters.php?op=edit&id=4294967295']: self.assertEqual(404,request(url)[0],url)
                 # Creature object preferences: only an installed module's declared preferences (none of the shipped modules declares any).
-                for url,data in [(module,{'evil':'1'}),(module.replace('specialtydarkarts','nosuchmodule'),{'evil':'1'}),(module.replace('specialtydarkarts','..%2Fx'),{'evil':'1'}),
-                                 (module.replace('op=save','op=edit'),None),(module+'&objtype=mounts',{'evil':'1'})]:
-                    self.assertEqual(400,request(url,data)[0],url)
+                # Maintenance task 94: they stand on the creature's page, and the old address answers as a mount's does: a look leads
+                # there, and a form sent there without its token is refused (until then 400 for each).
+                for url,status,data in [(module,403,{'evil':'1'}),(module.replace('specialtydarkarts','nosuchmodule'),403,{'evil':'1'}),(module.replace('specialtydarkarts','..%2Fx'),403,{'evil':'1'}),
+                                        (module.replace('op=save','op=edit'),303,None),(module+'&objtype=mounts',400,{'evil':'1'})]:
+                    self.assertEqual(status,request(url,data)[0],url)
                 self.assertEqual(before,(creatures(),masters(),prefs()))
                 # Add a creature: only the form's declared fields; the stats from 1.1.2's level table.
                 # Maintenance task 80: where it lives is one choice for its two columns, and a save ends in a 303 to the list, with one line.
@@ -10110,11 +10113,16 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
             for ret,expected in [('','list.php'),('/list.php','list.php'),('/village.php','village.php'),('/logd/inn.php?c=3-1','inn.php'),
                                  ('/motd.php?x=/forest.php?op=fight','motd.php'),('/user.php?op=edit&userid=5','user.php?op=edit&userid=5'),
                                  ('javascript:alert(1)','list.php'),('http://evil.example/village.php','list.php'),('//evil.example/village.php','list.php'),
-                                 ('/runmodule.php?module=darkhorse&op=x','list.php'),('/forest.php?op=fight','list.php'),("/village.php'><script>",'list.php')]:
+                                 # Maintenance task 94: the forest is a page's way out, and returned to without its words, never the fight.
+                                 ('/runmodule.php?module=darkhorse&op=x','list.php'),('/forest.php?op=fight','forest.php'),("/village.php'><script>",'list.php')]:
                 for char in [target,4294967295]:
                     with self.subTest(ret=ret,char=char):
                         body,navs=bio(ret,char);self.assertIn(expected,navs)
-                        self.assertFalse([link for link in navs if 'forest' in link or 'evil' in link or 'javascript' in link or 'runmodule' in link or "'" in link],navs)
+                        forest=[link for link in navs if 'forest' in link]
+                        # Where the forest is the return, it and the player's own page with the same way back (maintenance task 94).
+                        if expected=='forest.php': self.assertEqual({'forest.php',f'bio.php?char={player}&ret=forest.php'},set(forest),navs)
+                        else: self.assertEqual([],forest,navs)
+                        self.assertFalse([link for link in navs if 'op=fight' in link or 'evil' in link or 'javascript' in link or 'runmodule' in link or "'" in link],navs)
                         # The page's only link, so its way out, beside the title (maintenance task 47), by its whole name; of a
                         # player who is gone, the small page's wide button (maintenance task 48).
                         name,label=('Return to the warrior list','The warrior list') if expected=='list.php' else ('Return whence you came','Back')

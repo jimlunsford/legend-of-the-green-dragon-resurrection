@@ -69,7 +69,8 @@ def validate():
     require(problem is None, problem)
     problem = approval_problem(meta['version'], meta['public_game_hosting_approved'], meta['commercial_use_approved'])
     require(problem is None, problem)
-    require(meta['archive_modules_imported'] == 0, 'Foundation excludes extra archive modules')
+    # Deimos' Haberdashery (maintenance task 26) and Multiple Cities (task 28), each admitted by name (docs/MODULE-POLICY.md).
+    require(meta['archive_modules_imported'] == 2, 'Two modules from the archive are admitted: a new one is named by a task')
     base = json.loads((ROOT / 'docs/provenance/baseline.json').read_text())
     require(base['commit'] == 'bdc29df9bc344774b41e0ad7cae7f6ed2f7512e2', 'Core source SHA mismatch')
     require(base['tree'] == '4013a0ccc5227e87cd7a22de00b7c322d7aa237c' and base['files'] == 417, 'Baseline metadata mismatch')

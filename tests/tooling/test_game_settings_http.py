@@ -1491,7 +1491,8 @@ class GameSettingsHttpTests(unittest.TestCase):
         page = self.open_group(browser, body, 'play')
         self.settings({'turns': '12'})
         marker = self.log_marker()
-        page = self.save(browser, page, 'play', {'turns': '11'}, 'Saved: Forest fights per day.')
+        # The later save wins, and the line says what it replaced (maintenance task 94).
+        page = self.save(browser, page, 'play', {'turns': '11'}, 'Saved: Forest fights per day. Somebody else had changed it to 12 since you opened this page.')
         self.assertEqual([LOG.format(key='turns', old='12', new='11')], self.logged(marker))
         self.settings({'turns': '15'})
         before, marker = self.stored(), self.log_marker()
@@ -1508,6 +1509,22 @@ class GameSettingsHttpTests(unittest.TestCase):
         self.settings({'multibasemax': '20'})
         self.save(browser, hops[-1][3], 'play', {'multibasemin': '9', 'multibasemax': '3'}, 'Saved: Smallest group and 1 more.')
         self.assertEqual(('9', '20'), tuple(self.stored()[key] for key in ('multibasemin', 'multibasemax')))
+
+    def test_what_a_save_replaced_is_said_by_name_for_one_of_several_and_for_more_than_one(self):
+        """Maintenance task 94: among several saved the one somebody else had changed is named with its value; for more than one, their names. One
+        this save didn't change, and one changed to what this save sets, say nothing."""
+        self.settings({'turns': '10', 'multibasemin': '2', 'multibasemax': '6', 'pvpday': '3'})
+        browser, body = self.open_settings()
+        page = self.open_group(browser, body, 'play')
+        self.settings({'multibasemax': '8', 'pvpday': '5'})
+        page = self.save(browser, page, 'play', {'turns': '11', 'multibasemax': '7'}, 'Saved: Forest fights per day and 1 more. Somebody else had changed Largest group to 8 since you opened this page.')
+        self.assertEqual(('11', '7', '5'), tuple(self.stored()[key] for key in ('turns', 'multibasemax', 'pvpday')))
+        self.settings({'turns': '15', 'multibasemax': '9'})
+        page = self.save(browser, page, 'play', {'turns': '12', 'multibasemax': '8'}, 'Saved: Forest fights per day and 1 more. Somebody else had changed Forest fights per day and Largest group since you opened this page.')
+        # The page as saved is what was opened: nothing to say of it, nor of a value changed to the same.
+        self.settings({'turns': '13'})
+        page = self.save(browser, page, 'play', {'turns': '13'}, 'Nothing was changed.')
+        self.save(browser, page, 'play', {'multibasemin': '3'}, 'Saved: Smallest group.')
 
     def test_a_pair_broken_while_the_question_stood(self):
         """The rules between settings are looked at again, under the lock, as "Save It" saves: a start of the day somebody made too late meanwhile refuses it beside its box, with everything typed kept and nothing stored."""

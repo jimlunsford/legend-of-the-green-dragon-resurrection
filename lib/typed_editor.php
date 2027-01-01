@@ -125,59 +125,6 @@ function resurrection_settings_write(string $namespace,array $old,array $patch):
 }
 
 /**
- * The settings in the sections their layout declares ("Game Setup,title" and so on), in order: section title => keys.
- * Settings before the first title go in a section of their own.
- *
- * @param array<int|string,mixed> $layout
- * @param array<string,array<string,mixed>> $schema
- * @return list<array{title:string,keys:list<string>}>
- */
-function resurrection_editor_sections(array $layout, array $schema): array {
-    $sections=[]; $current=null; $locked=resurrection_editor_locked($layout);
-    foreach ($layout as $key=>$declaration) {
-        if (is_array($declaration)) $declaration=$declaration[0] ?? '';
-        if (!is_string($key)) {
-            $parts=array_map('trim', explode(',', (string)$declaration));
-            if (($parts[1] ?? '')==='title') { $sections[]=['title'=>$parts[0],'keys'=>[]]; $current=count($sections)-1; }
-            continue;
-        }
-        if (!isset($schema[$key]) && !isset($locked[$key])) continue;
-        if ($current===null) { $sections[]=['title'=>'Settings','keys'=>[]]; $current=count($sections)-1; }
-        $sections[$current]['keys'][]=$key;
-    }
-    return array_values(array_filter($sections, static fn($section)=>$section['keys']!==[]));
-}
-
-/**
- * @param array<string,array<string,mixed>> $schema
- * @param array<string,mixed> $values
- * @param array<int|string,mixed> $layout the declarations the schema came from: their sections become tabs (Phase 5
- *   task 11), as showform() drew them in 1.1.2. (The one list was kept for the 1.1.2 skins until Phase 5 task 15.) */
-function resurrection_editor_form(string $url,string $scope,string $context,array $schema,array $values,array $layout=[]): void {
-    $escape=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
-    rawoutput('<form method="POST" action="'.$escape($url).'">'.resurrection_action_fields($scope,$context));
-    $sections=resurrection_editor_sections($layout, $schema);
-    if (count($sections)>1) {
-        // showform()'s tabs (Phase 5 task 9) without the index field: the editor takes only the settings it declares.
-        require_once __DIR__.'/showform.php';
-        $titles=[];
-        foreach ($sections as $n=>$section) $titles[$n+1]=translate_inline($section['title']);
-        rawoutput(str_replace(" data-rz-tabs=", " data-rz-tabs-noindex data-rz-tabs=", showform_tabs('settings', $titles, 1)));
-        foreach ($sections as $n=>$section) {
-            $x=$n+1;
-            rawoutput("<div id='showFormTable$x' class='rz-form-section' role='tabpanel' aria-labelledby='showFormButton$x'>"
-                ."<h2 class='rz-form-section-title'>".resurrection_plain_text($titles[$x])."</h2>");
-            resurrection_editor_fields($schema, $values, $section['keys'], resurrection_editor_locked($layout));
-            rawoutput('</div>');
-        }
-        rawoutput('<button class="button">Save</button></form>'.resurrection_form_script());
-        return;
-    }
-    resurrection_editor_fields($schema, $values, $sections[0]['keys'] ?? array_keys($schema), resurrection_editor_locked($layout));
-    rawoutput('<button class="button">Save</button></form>');
-}
-
-/**
  * The layout's locked settings (Phase 6 task 7; lib/settings.php, resurrection_locked_settings()): key => label. Only a
  * setting the game holds at one value may be declared locked.
  *
@@ -242,60 +189,14 @@ function resurrection_editor_bounds_note(string $key, array $descriptor): string
 }
 
 /**
- * Each setting's row, in the order given: its label around its control. A locked setting shows the value the game holds
- * it at in a disabled control with no name, so a browser never sends it, and the line saying why.
- *
- * @param array<string,array<string,mixed>> $schema
- * @param array<string,mixed> $values
- * @param list<string>|null $keys the settings to show, in order (null: every one in the schema)
- * @param array<string,string> $locked resurrection_editor_locked() */
-function resurrection_editor_fields(array $schema,array $values,?array $keys=null,array $locked=[]): void {
-    $escape=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
-    foreach ($keys ?? array_keys($schema) as $key) {
-        if (isset($locked[$key])) {
-            $held=resurrection_locked_settings()[$key];
-            $id='rz-locked-'.$key;
-            $doc='';
-            if (($link=resurrection_editor_locked_doc($key))!==null) {
-                require_once 'lib/source_link.php';
-                $doc=' See '.resurrection_doc_link(...$link).'.';
-            }
-            rawoutput('<p class="rz-setting-locked"><label>'.$escape($locked[$key]).' <select disabled aria-describedby="'.$escape($id).'">'
-                .'<option selected>'.($held==='1' ? 'Yes' : 'No').'</option></select></label>'
-                .'<span class="rz-setting-locked-note" id="'.$escape($id).'">'.$escape(resurrection_editor_locked_reason($key)).$doc.'</span></p>');
-            continue;
-        }
-        if (!isset($schema[$key])) continue;
-        $descriptor=$schema[$key];
-        $value=$values[$key] ?? $descriptor['default'];
-        if (!empty($descriptor['bounded'])) {
-            // Phase 6 task 8: a bounded whole number shows its range and why, and the browser keeps to it too.
-            $id='rz-bounds-'.$key;
-            rawoutput('<p class="rz-setting-bounded"><label>'.$escape($descriptor['label']).' <input name="'.$escape($key).'" value="'.$escape($value).'"'
-                .' type="number" inputmode="numeric" step="1" min="'.(int)$descriptor['min'].'" max="'.(int)$descriptor['max'].'" aria-describedby="'.$escape($id).'"></label>'
-                .'<span class="rz-setting-bounds" id="'.$escape($id).'">'.$escape(resurrection_editor_bounds_note($key,$descriptor)).'</span></p>');
-            continue;
-        }
-        rawoutput('<p><label>'.$escape($descriptor['label']).' ');
-        if (in_array($descriptor['type'],['bool','enum'],true)) {
-            $options=$descriptor['type']==='bool' ? ['0'=>'No','1'=>'Yes'] : $descriptor['options'];
-            rawoutput('<select name="'.$escape($key).'">');
-            foreach ($options as $v=>$label) rawoutput('<option value="'.$escape($v).'"'.((string)$v===(string)$value?' selected':'').'>'.$escape($label).'</option>');
-            rawoutput('</select>');
-        } else rawoutput('<input name="'.$escape($key).'" value="'.$escape($value).'">');
-        rawoutput('</label></p>');
-    }
-}
-
-/**
  * The object types whose modules' settings staff can change: the table and its ID column, the flag that opens them and, for the drinks, the
  * player's preference that does too, as in the drinks' own editor. 'page' is the thing's page, where they stand since maintenance task 81
- * (lib/editor_pages.php), the thing's ID at its end; 'url' the address of a page of their own, which the creatures' alone still have.
- * @return array<string,array{id:string,access:int,pref?:array{0:string,1:string},page?:string,url?:string}> */
+ * (lib/editor_pages.php), a creature's since task 94, the thing's ID at its end.
+ * @return array<string,array{id:string,access:int,pref?:array{0:string,1:string},page:string}> */
 function resurrection_object_types(): array {
     return [
         'mounts'=>['id'=>'mountid','access'=>SU_EDIT_MOUNTS,'page'=>'mounts.php?op=edit&id='],
-        'creatures'=>['id'=>'creatureid','access'=>SU_EDIT_CREATURES,'url'=>'creatures.php?op=save&subop=module&creatureid='],
+        'creatures'=>['id'=>'creatureid','access'=>SU_EDIT_CREATURES,'page'=>'creatures.php?op=edit&creatureid='],
         'companions'=>['id'=>'companionid','access'=>SU_EDIT_MOUNTS,'page'=>'companions.php?op=edit&id='],
         'drinks'=>['id'=>'drinkid','access'=>SU_EDIT_USERS,'pref'=>['canedit','drinks'],'page'=>'runmodule.php?module=drinks&act=editor&op=edit&drinkid='],
     ];
@@ -307,21 +208,6 @@ function resurrection_object_access(string $type): void {
     if ($object===null) throw new DomainException('Unsupported object.');
     if (isset($object['pref']) && get_module_pref(...$object['pref'])) return;
     check_su_access($object['access']);
-}
-
-/**
- * @return array{schema:array<string,array<string,mixed>>,object:array<string,mixed>,values:array<string,string>} */
-function resurrection_object_editor_state(string $type,string $module,int $id,bool $lock=false): array {
-    $object=resurrection_object_types()[$type] ?? null;
-    if ($object===null || $id<1 || $id>2147483647) throw new DomainException('Unsupported object.');
-    resurrection_object_access($type);
-    if ($lock && !db_query('SELECT modulename FROM '.db_prefix('modules').' WHERE modulename=? FOR UPDATE',true,[$module])) throw new DomainException('Module removed.');
-    $info=resurrection_editor_module($module);
-    $schema=\Resurrection\Http\SettingDescriptor::declare($info['prefs-'.$type] ?? []);
-    if (!$schema) throw new DomainException('Undeclared object preferences.');
-    $rows=db_query('SELECT * FROM '.db_prefix($type).' WHERE '.$object['id'].'=?'.($lock?' FOR UPDATE':''),true,[$id]);
-    if (count($rows)!==1) throw new DomainException('Object no longer exists.');
-    return ['schema'=>$schema,'object'=>$rows[0],'values'=>resurrection_object_values($type,$module,$id,$lock)];
 }
 
 /**
@@ -386,7 +272,8 @@ function resurrection_object_settings_page(string $type,int $id,string $module):
 }
 
 /**
- * An old address of a module's settings for a mount, a companion or a drink, which had a page of their own until maintenance task 81: to look, it
+ * An old address of a module's settings for a mount, a companion, a drink or a creature, which had a page of their own until maintenance task 81
+ * (a creature's until task 94): to look, it
  * leads to the thing's page, at that module's line, by a 303. A form that was open on the old page is refused, with the way back.
  * @param array{0:string,1:string} $way [label, address] */
 function resurrection_object_settings_moved(string $type,int $id,string $module,array $way): never {
@@ -398,34 +285,11 @@ function resurrection_object_settings_moved(string $type,int $id,string $module,
 }
 
 /**
- * @param array{schema:array<string,array<string,mixed>>,object:array<string,mixed>,values:array<string,string>} $state */
-function resurrection_object_context(array $state): string {
-    return hash('sha256',json_encode($state['object'],JSON_THROW_ON_ERROR).resurrection_editor_context($state['schema'],$state['values']));
-}
-
-function resurrection_object_editor(string $type,string $module,int $id,bool $save): void {
-    $own=resurrection_object_types()[$type]['url'] ?? null;
-    if ($own===null && isset(resurrection_object_types()[$type])) {
-        // They stand on the thing's own page (maintenance task 81): whoever asks for the form by its old name gets the way there.
-        require_once __DIR__.'/staff_parts.php';
-        rawoutput(resurrection_staff_links([[(string)translate_inline('Change it on its own page'),resurrection_object_settings_page($type,$id,$module)]]));
-        return;
-    }
-    $state=resurrection_object_editor_state($type,$module,$id);
-    $scope='object-'.$type.'-'.$module.'-'.$id;
-    $context=resurrection_object_context($state);
-    if ($save) {
-        resurrection_consume_action($scope,$context);
-        $patch=\Resurrection\Http\SettingDescriptor::patch($state['schema'],$_POST);
-        resurrection_player_mutation(function () use ($type,$module,$id,$context,$patch) {
-            $locked=resurrection_object_editor_state($type,$module,$id,true);
-            if (resurrection_object_context($locked)!==$context) throw new DomainException('Object changed.');
-            resurrection_object_settings_write($type,$module,$id,$patch);
-        });
-        output('Preferences saved.');
-        $state=resurrection_object_editor_state($type,$module,$id);
-    }
-    $url=$own.$id.'&module='.rawurlencode($module);
-    addnav('',$url);
-    resurrection_editor_form($url,$scope,resurrection_object_context($state),$state['schema'],$state['values']);
+ * A module's settings for one thing stand on the thing's own page (maintenance task 81, a creature's since task 94): whoever
+ * asks for the form by its old name (module_objpref_edit(), lib/modules.php) gets the way there.
+ */
+function resurrection_object_editor(string $type,string $module,int $id): void {
+    if (!isset(resurrection_object_types()[$type])) throw new DomainException('Unsupported object.');
+    require_once __DIR__.'/staff_parts.php';
+    rawoutput(resurrection_staff_links([[(string)translate_inline('Change it on its own page'),resurrection_object_settings_page($type,$id,$module)]]));
 }

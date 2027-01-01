@@ -619,7 +619,10 @@ class PlayerPagesHttpTests(unittest.TestCase):
                         way, back = (UPSTAIRS, 'Return to Listing') if inn else ('pvp.php', 'Return to the fields')
                         self.assertEqual([back], [plain(link) for link in re.findall(r'<div class="rz-next">(.*?)</div>', body, re.S)])
                         # A form whose token was good is spent: sent twice, it gets this same page, and its address stays for that.
-                        self.assertEqual(sorted([way] + ([address] if when == 'before' else [])), self.allowed(client))
+                        # And the player's own page, by their portrait and name (maintenance task 94), back to the fields; the
+                        # bartender's list has words of its own after its address, so none there.
+                        own = [] if inn else [f'bio.php?char={client.acctid}&ret=pvp.php']
+                        self.assertEqual(sorted([way] + own + ([address] if when == 'before' else [])), self.allowed(client))
                         if when == 'before':
                             self.assertEqual(body[:body.index('</html>')], self.page(self.unchanged(client, who, lambda: client.request(*request)), 409).split('</html>')[0])
                         self.assertEqual(('', way), (self.row(client)['badguy'], self.row(client)['restorepage']))
@@ -930,6 +933,14 @@ class PlayerPagesHttpTests(unittest.TestCase):
         for name, was in before.items():
             found = now[name]
             with self.subTest(case=name):
+                # One link more since maintenance task 94: the player's own page, back to where the page's way out leads. None on
+                # one's own page, nor at the bartender's, whose way out has words of its own after it.
+                back = None if name in ('bio, oneself', 'inn') else 'pvp.php' if name == 'bio, from the fields' else 'list.php' if name.startswith('bio') \
+                    else 'shades.php' if name.endswith(', dead') else 'village.php'
+                if back is not None:
+                    own = f'bio.php?char={"STAFF" if name == "bio, staff" else "ME"}&ret={back}'
+                    self.assertIn(own, found['allowed'])
+                    found['allowed'].remove(own)
                 # The one hook more stands after bioinfo; every other runs as often, in its place, with the same.
                 self.assertEqual([hook for hook in was['hooks'] if hook[0] != 'pvpmodifytargets'], [hook for hook in found['hooks'] if hook[0] not in ('bioactions', 'pvpmodifytargets')])
                 order = [hook for hook, _ in found['hooks']]

@@ -754,14 +754,40 @@ class AccountsPagesHttpTests(unittest.TestCase):
         self.assertEqual({'note': 'none yet', 'marks': '0'}, {k: v for k, v in fields.items() if not k.endswith('token')})
         prefs = lambda: {row['setting']: row['value'] for row in self.query('SELECT setting,value FROM module_userprefs WHERE modulename=? AND userid=?', [MODULE, acctid])}
         self.does('refuses')
-        body = self.send(keeper, save, {**fields, 'note': 'Seen <b>'}, title='Fixture Notes')
+        # What the module's hook refuses keeps what was typed too (maintenance task 94; until then 200 with the stored values).
+        body = self.send(keeper, save, {**fields, 'note': 'Seen <b>'}, status=400, title='Fixture Notes')
         self.assertIn('Nothing was saved. The fixture says no.', words(re.search(r"<p class='rz-form-refused rz-srefused' role='alert'>.*?</p>", body, re.S)[0]))
         self.assertEqual({}, prefs())
+        self.assertEqual(('Seen <b>', '0'), tuple(self.form(body, save)[k] for k in ('note', 'marks')))
         self.does('')
         body = self.send(keeper, save, {**self.form(body, save), 'note': 'Seen <b>', 'marks': '3'}, title='Fixture Notes')
         self.assertEqual((['Saved: note Seen <b>, marks 3.'], {'note': 'Seen <b>', 'marks': '3'}), (done(body), prefs()))
         self.assertEqual(('Seen <b>', '3'), tuple(self.form(body, save)[k] for k in ('note', 'marks')))
-        self.assertSmall(keeper.request(save, {**self.form(body, save), 'marks': 'x'}), 400, 'Back to the Module', page.replace(f'&module={MODULE}', '') + f'&module={MODULE}')
+        # A value the page refuses (maintenance task 94; until then the small page, and what was typed was gone): 400, the same page with
+        # everything typed, a link to each refused box at the top and why beside it. Nothing is saved, and the form stays good.
+        typed = {**self.form(body, save), 'note': 'Typed "<i>" & ' + 'W' * 250, 'marks': '1,000'}
+        answered = keeper.request(save, typed)
+        self.assertEqual('no-store', answered[1]['Cache-Control'])
+        refused = self.page(answered, 400, 'Fixture Notes')
+        self.assertEqual((('Rowan', f'user.php?op=edit&userid={acctid}'), {'note': 'Seen <b>', 'marks': '3'}), (wayout(refused), prefs()))
+        top = re.search(r"<p class='rz-form-refused rz-srefused' role='alert'>(.*?)</p>", refused, re.S)[1]
+        self.assertEqual(('Nothing was saved. Look at:', ['A note', 'Marks']), (words(top.split('<a ')[0]), [words(name) for name in re.findall(r'<span>([^<]*)</span>', top)]))
+        self.assertEqual(['showformmodule-note', 'showformmodule-marks'], re.findall(r'<a href="#([^"]*)">', top))
+        self.assertEqual({'showformmodule-note': 'Too long. It holds 255 characters, and this has 264.', 'showformmodule-marks': 'Use a whole number, with no commas.'},
+                         {ident: words(why) for ident, why in re.findall(r"<p class='rz-set-refused' id='([^']*)-wrong'>([^<]*)</p>", refused)})
+        for ident in ('showformmodule-note', 'showformmodule-marks'):
+            self.assertRegex(refused, rf"<input[^>]* id='{ident}' aria-invalid='true' aria-describedby='{ident}-wrong'")
+        self.assertEqual((typed['note'], '1,000'), tuple(self.form(refused, save)[k] for k in ('note', 'marks')))
+        # One box refused and one not: both keep what was typed, and the same page saves once it is put right.
+        refused = self.send(keeper, save, {**self.form(refused, save), 'note': 'New', 'marks': 'x'}, status=400, title='Fixture Notes')
+        self.assertEqual(('New', 'x'), tuple(self.form(refused, save)[k] for k in ('note', 'marks')))
+        self.assertNotIn("id='showformmodule-note-wrong'", refused)
+        body = self.send(keeper, save, {**self.form(refused, save), 'marks': '4'}, title='Fixture Notes')
+        self.assertEqual({'note': 'New', 'marks': '4'}, prefs())
+        # A form that is too old is refused as before, a refused value in it or not.
+        old_form = self.form(body, save)
+        self.query("UPDATE module_userprefs SET value='9' WHERE modulename=? AND userid=? AND setting='marks'", [MODULE, acctid])
+        self.assertSmall(keeper.request(save, {**old_form, 'marks': 'x'}), 409, 'Back to the Module', page)
         for module in ('nothere', 'findgem'):
             self.query('UPDATE modules SET active=1 WHERE modulename=?', [module])
             body = self.show(keeper, f'user.php?op=edit&subop=module&userid={acctid}&module={module}')

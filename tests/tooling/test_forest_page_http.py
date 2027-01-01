@@ -340,7 +340,8 @@ class ForestPageHttpTests(unittest.TestCase):
         body = none(self.forest(client))
         self.assertIn(STORY, said(body))
         way = list(self.read(self.row(client)['allowednavs']))
-        self.assertEqual({'shades.php'}, {re.sub(r'[?&]c=[0-9-]+\Z', '', link) for link in way})
+        # And their own page, by their portrait and name (maintenance task 94).
+        self.assertEqual({'shades.php', f'bio.php?char={client.acctid}&ret=shades.php'}, {re.sub(r'[?&]c=[0-9-]+\Z', '', link) for link in way})
         self.page(client.request(way[-1]), 200, 'Land of the Shades')
         self.does()
         # A fight that is stored: the forest's own is shown in the page's place, another's leaves the page without them.

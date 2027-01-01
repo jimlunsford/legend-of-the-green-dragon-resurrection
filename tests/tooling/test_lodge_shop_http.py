@@ -183,7 +183,9 @@ class LodgeShopHttpTests(unittest.TestCase):
         self.assertEqual(sorted(words.index(part) for part in order), [words.index(part) for part in order])
         self.assertIn("<input type='hidden' name='section' value='hunterlodge'>", body)
         self.assertIn("<input type='hidden' name='schema' value='lodge'>", body)
-        self.assertEqual(sorted([BOOK + 'name&thing=weapon', BOOK + 'name&thing=armor', BOOK + 'name&thing=mount', NIGHTS, 'referral.php', 'lodge.php?op=points', 'village.php', 'lodge.php?comment=1', 'lodge.php?refresh=1']),
+        # The player's own page too, by their portrait and name (maintenance task 94).
+        self.assertEqual(sorted([BOOK + 'name&thing=weapon', BOOK + 'name&thing=armor', BOOK + 'name&thing=mount', NIGHTS, 'referral.php', 'lodge.php?op=points', 'village.php', 'lodge.php?comment=1', 'lodge.php?refresh=1',
+                                 f'bio.php?char={me.acctid}&ret=village.php']),
                          [address for address in self.allowed(me) if '#' not in address])
         # The Points page keeps its menu and its lists.
         points = self.get(me, 'lodge.php?op=points', LODGE)

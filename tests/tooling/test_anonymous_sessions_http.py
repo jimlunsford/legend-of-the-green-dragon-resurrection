@@ -393,15 +393,19 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         self.assertEqual(200, status)
         return self.follow(browser, 'login.php', {**self.form(home, 'login.php'), 'name': login, 'password': password})
 
-    def assertSignedIn(self, hops, acctid):
+    def assertSignedIn(self, hops, acctid, linked=True):
         """The last hop is a page of the signed-in game: 200, no error, the character panel names the player and no sign-in
-        form; the account is marked signed in."""
+        form; the account is marked signed in. Their name is the way to their own page (maintenance task 94), back to the
+        village from every page here; on a new day's page ($linked False) it is not."""
         path, status, headers, body = hops[-1]
         self.assertEqual(200, status, [hop[:2] for hop in hops])
         self.assertNotRegex(body, ERROR)
         row = self.query('SELECT loggedin,name FROM accounts WHERE acctid=?', [acctid])[0]
         self.assertEqual('1', str(row['loggedin']))
-        self.assertIn('<h2 class="rz-statname">' + re.sub('`.', '', row['name']) + '</h2>', body, 'the character panel names the player')
+        name = re.sub('`.', '', row['name'])
+        if linked:
+            name = f'<a class="rz-me" href="bio.php?char={acctid}&amp;ret=village.php">{name}</a>'
+        self.assertIn(f'<h2 class="rz-statname">{name}</h2>', body, 'the character panel names the player')
         forms = Forms()
         forms.feed(body)
         self.assertNotIn('login.php', [target for target, _ in forms.forms], 'a signed-in page holds no sign-in form')
@@ -672,7 +676,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         self.assertEqual('index.php', hops[-1][0])
         self.assertEqual([], self.files())
         hops = self.follow(visitor, 'login.php', {**self.form(hops[-1][3], 'login.php'), 'name': 'AnonSignUp', 'password': PASSWORD})
-        self.assertSignedIn(hops, acctid)
+        self.assertSignedIn(hops, acctid, linked=False)
         self.assertEqual([visitor.cookies[SESSION]], self.files())
         # A petition.
         for path in self.sessions.iterdir():
@@ -752,7 +756,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         self.assertEqual(200, status, text(confirmed)[:800])
         self.assertIn('belongs to <strong>AnonPending</strong> now.', confirmed)
         hops = self.sign_in(pending, 'AnonPending')
-        self.assertSignedIn(hops, acctid)
+        self.assertSignedIn(hops, acctid, linked=False)
 
     def test_every_visitor_form_refuses_each_bad_token_and_changes_nothing(self):
         # Jim's test 6: every form a visitor who is not signed in can get, and its POST: with no cookie, no field, a cookie
@@ -914,7 +918,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
                                                               'email': 'anontwotabs@example.org', 'sex': '0'})
         self.assertEqual((303, 'village.php'), (hops[0][1], hops[0][2]['Location']), text(hops[0][3])[:800])
         acctid = self.made_by_form('AnonTwoTabs')
-        self.assertSignedIn(hops, acctid)
+        self.assertSignedIn(hops, acctid, linked=False)
         self.assertNotEqual(refused, browser.cookies[SESSION])
         self.assertEqual([browser.cookies[SESSION]], self.files())
 

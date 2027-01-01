@@ -46,7 +46,14 @@ final class RescanTask2Test extends TestCase
             'no such ranking' => ['/hof.php?op=email&subop=most&page=1', 'hof.php'], 'a ranking and more' => ['/hof.php?op=charm&subop=least&page=1&x=/forest.php', 'hof.php'],
             'a ranking of page 0' => ['/hof.php?op=charm&subop=least&page=0', 'hof.php'], 'a ranking on two lines' => ["/hof.php?op=charm&subop=least&page=1\n", 'hof.php'],
             'nav bypass through a query' => ['/motd.php?x=/forest.php?op=fight', 'motd.php'],
-            'unlisted page' => ['/forest.php?op=search', 'list.php'], 'module' => ['/runmodule.php?module=darkhorse', 'list.php'],
+            'unlisted page' => ['/petition.php?op=faq', 'list.php'],
+            // Maintenance task 94: the other plain pages that are a page's way out, and the gallery as Dag's page.
+            'the forest' => ['/forest.php?op=search', 'forest.php'], 'the graveyard' => ['graveyard.php?c=12-34', 'graveyard.php'], 'the bank' => ['/logd/bank.php?op=borrow', 'bank.php'],
+            'the stables' => ['stables.php', 'stables.php'], 'the weapons' => ['weapons.php', 'weapons.php'], 'the armor' => ['armor.php', 'armor.php'], 'the camp' => ['mercenarycamp.php', 'mercenarycamp.php'],
+            'the training yard' => ['train.php?op=fight', 'train.php'], 'the healer' => ['healer.php?return=//evil.example', 'healer.php'],
+            'the news' => ['news.php?offset=1', 'news.php'], 'about' => ['about.php?op=license', 'about.php'],
+            'the gallery' => ['runmodule.php?module=gallery', 'runmodule.php?module=gallery'], 'a page of the gallery' => ['/runmodule.php?module=gallery&op=buy&id=3', 'runmodule.php?module=gallery'],
+            'module' => ['/runmodule.php?module=darkhorse', 'list.php'],
             // Maintenance task 41: any address of the Crier's Board is its front page, never the address it came from.
             'the board' => ['/runmodule.php?module=criersboard', 'runmodule.php?module=criersboard'],
             'the board, as its links give it' => ['runmodule.php?module=criersboard', 'runmodule.php?module=criersboard'],

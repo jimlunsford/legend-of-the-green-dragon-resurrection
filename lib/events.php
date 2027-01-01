@@ -47,6 +47,15 @@ function handle_event($location, $baseLink=false, $needHeader=false)
 
 	$_POST['i_am_a_hack'] = 'true';
 
+	// The Dark Horse Tavern still waiting on the village, the inn or the gardens (maintenance task 94): its pages are the
+	// forest's or the road's, so the living player is taken there. The place is allowed as an event's is (resurrection_event_go()),
+	// where the page blocks its link too: Multiple Cities blocks the capital's forest for a player with a village of their own.
+	if ($session['user']['specialinc'] === 'module:darkhorse' && in_array($location, array('village', 'inn', 'gardens'), true)
+			&& $session['user']['alive'] && !resurrection_event_trigger() && is_module_active('darkhorse')) {
+		require_once "lib/darkhorse_entry.php";
+		resurrection_event_go(resurrection_darkhorse_place(), '');
+	}
+
 	if ($session['user']['specialinc']!=""){
 		$specialinc = $session['user']['specialinc'];
         // A disabled secured encounter must not silently consume its persisted state.

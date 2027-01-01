@@ -142,7 +142,7 @@ final class MailContentTest extends TestCase
     {
         $counts = [];
         foreach (new \RecursiveIteratorIterator(new \RecursiveCallbackFilterIterator(new \RecursiveDirectoryIterator('.', \FilesystemIterator::SKIP_DOTS),
-            static fn (\SplFileInfo $file): bool => !in_array($file->getFilename(), ['vendor', 'tests', '.git', 'docs'], true))) as $file) {
+            static fn (\SplFileInfo $file): bool => !in_array($file->getFilename(), ['vendor', 'tests', '.git', 'docs', '.phpstan-cache'], true))) as $file) {
             if ($file->getExtension() === 'php' && preg_match('/\\\\X|1F1E5/', (string)file_get_contents($file->getPathname())) === 1) $counts[] = ltrim($file->getPathname(), './');
         }
         self::assertSame(['src/Security/MailContent.php'], $counts);

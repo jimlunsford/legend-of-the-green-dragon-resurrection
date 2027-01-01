@@ -974,32 +974,18 @@ function resurrection_nav_english($text){
 
 /**
  * The page's ways out among the navs still to be built (Maintenance task 47), by section and place in it: each one's
- * English text, whether it is the one that stands beside the title, and the label the page itself gave it, if any. A
- * blocked nav is none, nor is one that opens a popup. A way out the page named (resurrection_way_out()) that no nav of
- * the page links to is added here, so that the page allows it like any other nav.
+ * English text, whether it is the one that stands beside the title, the label the page itself gave it, if any, and its
+ * link. A blocked nav is none, nor is one that opens a popup. A way out the page named (resurrection_way_out()) that no
+ * nav of the page links to is added here, so that the page allows it like any other nav.
  *
- * @return array<string, array{english: string, chosen: bool, label: string|null}> keyed "section\nplace"
+ * @return array<string, array{english: string, chosen: bool, label: string|null, link: string}> keyed "section\nplace"
  */
 function resurrection_nav_ways(){
 	global $navbysection, $navschema, $notranslate, $session, $resurrection_way_out;
-	require_once __DIR__ . '/sanitize.php';
 	require_once __DIR__ . '/../src/Ui/WayOut.php';
-	$named = is_array($resurrection_way_out ?? null) && $resurrection_way_out['link'] !== '' && $resurrection_way_out['label'] !== ''
-		&& !is_blocked($resurrection_way_out['link']) ? $resurrection_way_out : null;
+	$named = resurrection_nav_named_way();
 	$resurrection_way_out = null;
-	$ways = array(); $chosen = null;
-	foreach ($navbysection as $section=>$navs) {
-		if (count_viable_navs($section) == 0) continue;
-		foreach ($navs as $place=>$nav) {
-			if (!is_array($nav) || !is_string($nav[1] ?? null) || in_array($nav[1], array("", "!!!addraw!!!"), true)) continue;
-			if (!empty($nav[3]) || is_blocked($nav[1])) continue;
-			$english = resurrection_nav_english($nav[0]);
-			$mine = $named !== null && $nav[1] === $named['link'];
-			if (!$mine && !\Resurrection\Ui\WayOut::leaves($english)) continue;
-			$ways["$section\n$place"] = array('link'=>$nav[1], 'english'=>$english);
-			if ($mine) $chosen = "$section\n$place";
-		}
-	}
+	list($ways, $chosen) = resurrection_nav_ways_found($named);
 	if ($named !== null && $chosen === null) {
 		$nav = array($named['label'], $named['link']);
 		$notranslate[] = $nav;
@@ -1012,9 +998,67 @@ function resurrection_nav_ways(){
 	$label = $chosen === null ? null : resurrection_nav_english($named['label']);
 	if ($chosen === null) $chosen = \Resurrection\Ui\WayOut::pick($ways, full_sanitize((string)($session['user']['location'] ?? '')));
 	foreach ($ways as $key=>$way) {
-		$ways[$key] = array('english'=>$way['english'], 'chosen'=>$key === $chosen, 'label'=>$key === $chosen ? $label : null);
+		$ways[$key] = array('english'=>$way['english'], 'chosen'=>$key === $chosen, 'label'=>$key === $chosen ? $label : null, 'link'=>$way['link']);
 	}
 	return $ways;
+}
+
+/**
+ * Where the page's way out leads (Maintenance task 94), before the navs are built and changing nothing: the link
+ * resurrection_nav_ways() would pick among the page's navs, and whether it is a press. A way out the page only named,
+ * with no nav of its own, counts only where the frame has a place for it ($placed), since only there is it added. Null
+ * with none.
+ *
+ * @return array{link: string, press: bool}|null
+ */
+function resurrection_way_out_leads(bool $placed): ?array {
+	global $session, $resurrection_nav_presses;
+	require_once __DIR__ . '/../src/Ui/WayOut.php';
+	$named = resurrection_nav_named_way();
+	list($ways, $chosen) = resurrection_nav_ways_found($named);
+	if ($named !== null && $chosen === null && $placed) $link = $named['link'];
+	else {
+		$chosen ??= \Resurrection\Ui\WayOut::pick($ways, full_sanitize((string)($session['user']['location'] ?? '')));
+		if ($chosen === null) return null;
+		$link = $ways[$chosen]['link'];
+	}
+	return array('link'=>$link, 'press'=>isset($resurrection_nav_presses[$link]));
+}
+
+/**
+ * The way out the page named (resurrection_way_out()), if it has a link and a label and is not blocked.
+ *
+ * @return array{link: string, label: string}|null
+ */
+function resurrection_nav_named_way(): ?array {
+	global $resurrection_way_out;
+	return is_array($resurrection_way_out ?? null) && $resurrection_way_out['link'] !== '' && $resurrection_way_out['label'] !== ''
+		&& !is_blocked($resurrection_way_out['link']) ? $resurrection_way_out : null;
+}
+
+/**
+ * The ways out among the page's navs, and the key of the one that leads where the named way out does, or null.
+ *
+ * @param array{link: string, label: string}|null $named
+ * @return array{0: array<string, array{link: string, english: string}>, 1: string|null}
+ */
+function resurrection_nav_ways_found(?array $named): array {
+	global $navbysection;
+	require_once __DIR__ . '/sanitize.php';
+	$ways = array(); $chosen = null;
+	foreach (is_array($navbysection) ? $navbysection : array() as $section=>$navs) {
+		if (count_viable_navs($section) == 0) continue;
+		foreach ($navs as $place=>$nav) {
+			if (!is_array($nav) || !is_string($nav[1] ?? null) || in_array($nav[1], array("", "!!!addraw!!!"), true)) continue;
+			if (!empty($nav[3]) || is_blocked($nav[1])) continue;
+			$english = resurrection_nav_english($nav[0]);
+			$mine = $named !== null && $nav[1] === $named['link'];
+			if (!$mine && !\Resurrection\Ui\WayOut::leaves($english)) continue;
+			$ways["$section\n$place"] = array('link'=>$nav[1], 'english'=>$english);
+			if ($mine) $chosen = "$section\n$place";
+		}
+	}
+	return array($ways, $chosen);
 }
 
 /**

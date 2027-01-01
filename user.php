@@ -57,7 +57,7 @@ else $m = "";
 
 // What a save, a press or a deletion on this request said, for the page that answers it.
 $done = "";
-$modulerefused = "";
+$modulerefused = null;
 $refused = null;
 
 superusernav();

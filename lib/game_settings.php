@@ -944,15 +944,21 @@ function resurrection_game_settings_effects(array $schema, array $before, array 
  * logged from the value stored now; every other row stays as it is, whoever changed it. $namespace is the module whose
  * settings they are (maintenance task 78b), which has to be installed still: play itself changes some of them.
  *
+ * $drawn is what the form showed: a setting saved here whose value was another by then, under the lock, is one somebody
+ * else had changed meanwhile, which the save replaces and says (maintenance task 94).
+ *
  * @param array<string, array<string, mixed>> $schema every setting's
  * @param array<string, string> $changes
- * @return array{saved: list<string>, wrong: array<string, string>} the settings whose stored value is another now, or, with nothing
- *   saved, why the save was refused (resurrection_game_settings_wrong())
+ * @param array<string, string> $drawn
+ * @return array{saved: list<string>, wrong: array<string, string>, replaced: array<string, string>} the settings whose stored value
+ *   is another now, or, with nothing saved, why the save was refused (resurrection_game_settings_wrong()); and of the saved, those
+ *   that somebody else had changed, each with the value the save replaced
  */
-function resurrection_game_settings_save(array $schema, array $changes, string $namespace = 'core'): array {
+function resurrection_game_settings_save(array $schema, array $changes, string $namespace = 'core', array $drawn = []): array {
     $wrong = [];
+    $replaced = [];
     try {
-        return ['saved' => resurrection_player_mutation(function () use ($schema, $changes, $namespace, &$wrong): array {
+        $saved = resurrection_player_mutation(function () use ($schema, $changes, $namespace, $drawn, &$wrong, &$replaced): array {
             check_su_access(SU_EDIT_CONFIG);
             if ($namespace !== 'core' && db_query('SELECT modulename FROM ' . db_prefix('modules') . ' WHERE modulename=? FOR UPDATE', true, [$namespace]) === []) throw new DomainException('Module removed.');
             $stored = resurrection_settings_values($namespace, true);
@@ -961,15 +967,18 @@ function resurrection_game_settings_save(array $schema, array $changes, string $
             if ($wrong !== []) throw new DomainException('Refused settings.');
             resurrection_settings_rules($namespace, $schema, array_replace($current, $changes), array_keys($changes));
             resurrection_settings_write($namespace, $stored, $changes);
-            return array_values(array_filter(array_keys($changes), static fn (string $key): bool => !array_key_exists($key, $stored) || (string)$stored[$key] !== $changes[$key]));
-        }), 'wrong' => []];
+            $saved = array_values(array_filter(array_keys($changes), static fn (string $key): bool => !array_key_exists($key, $stored) || (string)$stored[$key] !== $changes[$key]));
+            foreach ($saved as $key) if (isset($drawn[$key]) && (string)$current[$key] !== (string)$drawn[$key]) $replaced[$key] = (string)$current[$key];
+            return $saved;
+        });
+        return ['saved' => $saved, 'wrong' => [], 'replaced' => $replaced];
     } catch (Throwable $error) {
         $GLOBALS['settings'] = null;
         $GLOBALS['module_settings'] = [];
         invalidatedatacache('game-settings');
         if ($namespace !== 'core') invalidatedatacache('modulesettings-' . $namespace);
         // $wrong is filled inside the transaction.
-        if ($wrong !== [] && $error instanceof DomainException) return ['saved' => [], 'wrong' => $wrong];
+        if ($wrong !== [] && $error instanceof DomainException) return ['saved' => [], 'wrong' => $wrong, 'replaced' => []];
         throw $error;
     }
 }

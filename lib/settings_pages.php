@@ -358,18 +358,18 @@ function resurrection_settings_answer(string $op, ?string $group, array $schema)
     $note = '';
     if ($decision === 'cancel') $note = (string)translate_inline('Nothing was saved. What you typed is still here.');
     else {
-        $saved = [];
+        $saved = $replaced = [];
         if ($changes !== []) {
             try {
                 $wrong = resurrection_game_settings_wrong($schema, resurrection_game_settings_shown($schema, resurrection_settings_values('core')), $changes);
                 if ($wrong === [] && $op === 'save' && resurrection_game_settings_asks($changes) !== []) resurrection_settings_question($group, $own, $shown, $changes, $context);
-                if ($wrong === []) ['saved' => $saved, 'wrong' => $wrong] = resurrection_game_settings_save($schema, $changes);
+                if ($wrong === []) ['saved' => $saved, 'wrong' => $wrong, 'replaced' => $replaced] = resurrection_game_settings_save($schema, $changes, 'core', $shown);
             } catch (Throwable $error) { resurrection_admin_failure($error, 'Settings', $way); }
         }
         if ($wrong === []) {
             // Saved: the form it came from is used.
             if ($changes !== []) unset($_SESSION['actions']['settings-' . $group]);
-            resurrection_done_note_keep(resurrection_settings_saved($own, $saved));
+            resurrection_done_note_keep(resurrection_settings_saved($own, $saved, $replaced));
             resurrection_done_go($page);
         }
         http_response_code(400);
@@ -381,17 +381,30 @@ function resurrection_settings_answer(string $op, ?string $group, array $schema)
 }
 
 /**
- * What a save did, in one line: the first setting it changed, and how many more.
+ * What a save did, in one line: the first setting it changed, and how many more; and what it replaced that somebody else
+ * had changed since the page was opened (maintenance task 94), so that the later save wins and says so.
  * @param array<string, array<string, mixed>> $own
  * @param list<string> $saved
+ * @param array<string, string> $replaced of the saved, the value somebody else had set, by setting
  */
-function resurrection_settings_saved(array $own, array $saved): string {
+function resurrection_settings_saved(array $own, array $saved, array $replaced = []): string {
     $first = $saved === [] ? '' : $own[$saved[0]]['label'];
-    return (string)match (count($saved)) {
+    $said = (string)match (count($saved)) {
         0 => translate_inline('Nothing was changed.'),
         1 => sprintf_translate('Saved: %s.', $first),
         default => sprintf_translate('Saved: %s and %s more.', $first, (string)(count($saved) - 1)),
     };
+    if ($replaced === []) return $said;
+    $names = array_map(static fn (string $key): string => (string)$own[$key]['label'], array_keys($replaced));
+    if (count($names) > 1) {
+        $last = (string)array_pop($names);
+        return $said . ' ' . sprintf_translate('Somebody else had changed %s since you opened this page.', (string)sprintf_translate('%s and %s', implode(', ', $names), $last));
+    }
+    $key = (string)array_key_first($replaced);
+    $was = resurrection_staff_first_words(resurrection_game_settings_display($own[$key], $replaced[$key]), RESURRECTION_SETTINGS_WORDS, true);
+    // "It" is the one setting the line names; among several saved, the one is named.
+    return $said . ' ' . (count($saved) === 1 ? sprintf_translate('Somebody else had changed it to %s since you opened this page.', $was)
+        : sprintf_translate('Somebody else had changed %s to %s since you opened this page.', $names[0], $was));
 }
 
 /**

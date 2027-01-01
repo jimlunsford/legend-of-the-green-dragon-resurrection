@@ -237,10 +237,10 @@ final class TemplateRenderTest extends TestCase
             // it, "Not chosen yet" since Phase 5 task 7 (RACE_UNKNOWN, "Horrible Gelatinous Blob", before).
             $this->assertScene($village, 'village', $villagename, true);
             $name = $this->php($tree, 'echo preg_replace("/`./", "", db_query("SELECT name FROM accounts WHERE acctid=?", true, [' . $player . '])[0]["name"]);');
-            $this->assertPortrait($village, 'unknown', 'Not chosen yet', $name);
+            $this->assertPortrait($this->withoutOwnLink($village, $player, 'village.php'), 'unknown', 'Not chosen yet', $name);
             $this->assertNavs($village, 'village.php', true);
             // The phone: the village has its navs, the panel and commentary, so all four tabs; no Credits in More.
-            $this->assertPhone($village, ['rz-map' => 'Go', 'rz-talk' => 'Talk', 'rz-character' => 'Character', 'rz-more' => 'More'], 'unknown');
+            $this->assertPhone($this->withoutOwnLink($village, $player, 'village.php'), ['rz-map' => 'Go', 'rz-talk' => 'Talk', 'rz-character' => 'Character', 'rz-more' => 'More'], 'unknown');
             self::assertStringNotContainsString('rz-credits', $this->more($village));
 
             // Unread and read mail: the badge shows the unread count, the label the full counts, as the table holds them.
@@ -261,8 +261,8 @@ final class TemplateRenderTest extends TestCase
             self::assertStringContainsString("<a href='motd.php' class='rz-control rz-control-motd hotmotd' aria-label='MoTD (unread)'", $village);
             self::assertStringContainsString("<span class='rz-badge rz-badge-dot' aria-hidden='true'></span>", $village);
             self::assertStringNotContainsString("window.open('motd.php'", $village);
-            $this->assertPortrait($village, 'dwarf', 'Dwarf', $name);
-            $this->assertPhone($village, ['rz-map' => 'Go', 'rz-talk' => 'Talk', 'rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
+            $this->assertPortrait($this->withoutOwnLink($village, $player, 'village.php'), 'dwarf', 'Dwarf', $name);
+            $this->assertPhone($this->withoutOwnLink($village, $player, 'village.php'), ['rz-map' => 'Go', 'rz-talk' => 'Talk', 'rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
                 [$name, 'Level 7 Dwarf &middot; 14 turns &middot; 1,247 gold', [['health', 'hitpoints', 'HP', '63 / 70', '90'], ['experience', 'experience', 'XP', '5025 / 6641', '76']]]);
 
             // An old skin's cookie (jade.htm, as 1.1.2's skin chooser set it), and the skin settings an older install
@@ -276,7 +276,7 @@ final class TemplateRenderTest extends TestCase
             $this->assertCleanPage($old, 'village.php with a jade.htm cookie');
             self::assertStringContainsString('<body class="rz-page">', $old);
             self::assertStringNotContainsString('jade', $old);
-            $this->assertPhone($old, ['rz-map' => 'Go', 'rz-talk' => 'Talk', 'rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
+            $this->assertPhone($this->withoutOwnLink($old, $player, 'village.php'), ['rz-map' => 'Go', 'rz-talk' => 'Talk', 'rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
                 [$name, 'Level 7 Dwarf &middot; 14 turns &middot; 1,247 gold', [['health', 'hitpoints', 'HP', '63 / 70', '90'], ['experience', 'experience', 'XP', '5025 / 6641', '76']]]);
             $oldhome = $this->render($tree, $work, 'home.php', null, '', 'jade.htm');
             $this->assertCleanPage($oldhome, 'home.php with a jade.htm cookie');
@@ -453,7 +453,7 @@ final class TemplateRenderTest extends TestCase
             // The picture is a strip there (maintenance task 52).
             self::assertStringContainsString('<div class="rz-columns">' . "\n  \n" . '  <main class="rz-main rz-main-player rz-main-fight">', $fight);
             self::assertStringNotContainsString('rz-wayout', $fight);
-            $this->assertPortrait($fight, 'dwarf', 'Dwarf', $name);
+            $this->assertPortrait($this->withoutOwnLink($fight, $player, null), 'dwarf', 'Dwarf', $name);
             // The phone: no nav column and no commentary, so no Go and no Talk.
             $this->assertPhone($fight, ['rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
                 [$name, 'Level 7 Dwarf &middot; 10 turns &middot; 1,247 gold', [['health', 'hitpoints', 'HP', '500 / 1000', '50'], ['experience', 'experience', 'XP', '5025 / 6641', '76']]]);
@@ -468,7 +468,7 @@ final class TemplateRenderTest extends TestCase
             // to the Shades stands beside the title.
             self::assertStringNotContainsString('<nav class="rz-nav"', $graveyard);
             self::assertStringContainsString('<a class="rz-wayout" href="shades.php', $graveyard);
-            $this->assertPhone($graveyard, ['rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
+            $this->assertPhone($this->withoutOwnLink($graveyard, $player, 'shades.php'), ['rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
                 [$name, 'Level 7 Dwarf &middot; 6 torments &middot; 40 favor', [['soul', 'soulpoints', 'Soul', '62 / 85', '73'], ['experience', 'experience', 'XP', '5025 / 6641', '76']]]);
             $this->php($tree, 'db_query("UPDATE accounts SET alive=1, hitpoints=63 WHERE acctid=?", true, [' . $player . ']);');
 
@@ -480,7 +480,7 @@ final class TemplateRenderTest extends TestCase
             self::assertStringNotContainsString('rz-scene', $mail);
             self::assertStringNotContainsString('assets/scenes/', $mail);
             self::assertMatchesRegularExpression('#<h1 class="rz-title">Your Mail</h1><a class="rz-wayout" href="badnav\.php\?c=[0-9-]+"[^>]* aria-label="Back to the Game">#', $mail);
-            $this->assertPortrait($mail, 'dwarf', 'Dwarf', $name);
+            $this->assertPortrait($this->withoutOwnLink($mail, $player, null), 'dwarf', 'Dwarf', $name);
             $this->assertPhone($mail, ['rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
                 [$name, 'Level 7 Dwarf &middot; 10 turns &middot; 1,247 gold', [['health', 'hitpoints', 'HP', '63 / 1000', '6'], ['experience', 'experience', 'XP', '5025 / 6641', '76']]], false);
 
@@ -647,6 +647,23 @@ final class TemplateRenderTest extends TestCase
         // The phone's line is the level and the first two counts.
         self::assertSame($head[1], implode(' &middot; ', [$level, $found[0][2] . $found[0][3], $found[1][2] . $found[1][3]]));
         self::assertSame(array_map(static fn (string $word): string => trim($word), array_column(array_slice($found, 0, 2), 3)), array_column(array_slice($found, 0, 2), 1));
+    }
+
+    /**
+     * The page without the player's own link (maintenance task 94) round their portrait and name, once each in the panel,
+     * the strip and the phone's header, back to $back; with $back null the page has none.
+     */
+    private function withoutOwnLink(string $page, int|string $player, ?string $back): string
+    {
+        if ($back === null) {
+            self::assertStringNotContainsString('class="rz-me', $page);
+            return $page;
+        }
+        $link = '#<a class="rz-me(?: rz-me-portrait" aria-hidden="true" tabindex="-1)?" href="bio\.php\?char=' . (int)$player . '&amp;ret=' . preg_quote(rawurlencode($back), '#') . '">(.*?)</a>#s';
+        $without = (string)preg_replace($link, '$1', $page, -1, $count);
+        self::assertSame(6, $count, $back);
+        self::assertStringNotContainsString('class="rz-me', $without);
+        return $without;
     }
 
     /** The scene banner: signed out first in the content card, on a player's page before the menu and the story. */

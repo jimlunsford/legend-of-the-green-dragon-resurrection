@@ -294,8 +294,9 @@ class PreferencesHttpTests(unittest.TestCase):
         self.assertIn(f'<a class="rz-tap" href="bio.php?char={me.acctid}&amp;ret=prefs.php">See Your Page</a>', parts(body)['about'][3])
         self.assertEqual({'currentpassword': 'current-password', 'pass1': 'new-password', 'pass2': 'new-password', 'emailpassword': 'current-password', 'newemail': 'email'},
                          {name: boxes(body)[name]['autocomplete'] for name in ('currentpassword', 'pass1', 'pass2', 'emailpassword', 'newemail')})
-        # What the page allows: its forms, the player's own page and the village.
-        self.assertEqual(sorted(['village.php', SAVE, CHANGE, f'bio.php?char={me.acctid}&ret=prefs.php']), self.allowed(me))
+        # What the page allows: its forms, the player's own page and the village; and, since maintenance task 94, their own page by their
+        # portrait and name, back to the village as the page's way out leads.
+        self.assertEqual(sorted(['village.php', SAVE, CHANGE, f'bio.php?char={me.acctid}&ret=prefs.php', f'bio.php?char={me.acctid}&ret=village.php']), self.allowed(me))
         back = self.page(me.request(f'bio.php?char={me.acctid}&ret=prefs.php'))
         self.assertEqual('prefs.php', re.sub(r'\?c=.*', '', re.search(r'<a class="rz-wayout" href="([^"]+)"', back)[1]))
 

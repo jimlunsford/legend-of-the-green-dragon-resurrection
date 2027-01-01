@@ -592,8 +592,12 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **No nav, no column.** A page with no nav item, heading or help text, and nothing in `{navad}` (a forest fight,
     whose actions are forms), has no nav column at all; the content takes its space. No empty card.
 - **The way out** (approved by Jim on 2026-12-22, maintenance task 47; before: a row in its group like any other). The
-  link a signed-in player's page already has for leaving, beside the page's title: a 44px (`--touch-target`) outlined control
-  (1px `--input-border`, `--radius-control`, 15px `--text`), a 22px chevron, then its label.
+  link a signed-in player's page already has for leaving, beside the page's title: a 44px (`--touch-target`) control in the
+  main button's color (Jim's decision of 2026-12-31, maintenance task 94: `--accent` fill and border, `--ground` label, weight 700,
+  `--accent-hover` on hover, as "Primary" under Buttons; before: outlined, 1px `--input-border` and 15px `--text`, no fill),
+  `--radius-control`, 15px, a 22px chevron, then its label. Wherever it stands, on the staff's pages and the papers too, and a
+  way out that is a press is the same. Size, place, chevron and label are as they were; no page gained a button, and above
+  `--breakpoint-stack` a page with a menu keeps its row "Return to Degolburg" and no button beside the title.
   - **Which nav.** `src/Ui/WayOut.php` picks it from the page's own navs, before translation and after blocked navs are
     dropped: a nav whose English text, after its key, starts with "Return to" or "Back to", or is "Return whence you
     came". Of several, the nearest place wins: anything before the village (`village.php`, or the player's own location
@@ -611,6 +615,19 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **In the menu** every way out comes last, under the heading "Leave"; a heading left empty goes. The keys are the
     ones each link had: they are assigned in the page's own order, then the rows move. It is one nav: the same address
     and one entry in the allowed navs.
+- **Your own page** (maintenance task 94, Jim's test of `1.2.0-rc.1`; before: a player had no plain way there). The
+  player's portrait and their name in the character panel, the strip and the phone's header are the link to `bio.php`. No new
+  button and no new words.
+  - **Made in code** (`resurrection_own_page_link()`, `lib/pageparts.php`) round what the template's part is given, so a
+    host's own copy of the template and the safe frame have it. The name (`.rz-me`) is the link a keyboard and a screen reader
+    meet; the portrait's (`.rz-me-portrait`) is a second one to the same place, `aria-hidden` and out of the tab order. The
+    name keeps its colors, underlined on hover and on focus. On a phone the name's link is 44px high and takes no more room
+    than the name did.
+  - **The address** is `bio.php?char=<the player>&ret=<where the page's way out leads>`, allowed for the page as every link is.
+    In the village and the Shades `ret` is that page. The way back there leads to where the page's way out led.
+  - **Where** (`resurrection_own_page_way()`): a signed-in player's page whose way out is a link, whatever its place: the title,
+    a small page's wide button, or a menu row in an older template. Never in a fight, an event or a new day, on a page whose way
+    out is a press, on a paper, on their own page, or where `bio.php` would answer with another page than the way out's.
 - **The village's map** (approved by Jim on 2026-12-22, maintenance task 56; before: a menu column with the groups City Gates,
   Blades Boulevard, Market Street, Tavern Street, Info and Other). `lib/village_map.php`. The menu of `village.php` is a
   `<nav class="rz-map" id="rz-map">`, labelled as the menu is, the first thing in the card, under the picture. It is made of
@@ -821,7 +838,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
 - **Buttons** (Phase 5 task 9). Two kinds, both `--touch-target` (44px) tall, 16px padding each side,
   `--radius-control` (8px), Inter `--size-ui`, the focus ring:
   - **Primary**: `--accent` fill and border, `--ground` label, weight 700; hover `--accent-hover` (`rz-button-primary`,
-    from `resurrection_button_class(true)` in `lib/output.php`). **At most one per form.**
+    from `resurrection_button_class(true)` in `lib/output.php`). **At most one per form.** The way back beside a page's title
+    has the same color ("The way out", maintenance task 94).
   - **Secondary**, every other button: no fill, 1px `--input-border` outline, `--text` label, weight 500; hover
     `--accent` outline and `--accent-hover` label. A destructive action (preferences' Delete Character) is secondary
     with a `--damage` outline and label (`rz-button-danger`).
@@ -2543,7 +2561,10 @@ foot, and everything else under "This page".
 - **Then** "Their Page", "Debug Log", "Last Page They Saw" when one is kept, in a tab of its own, "Contributor Points" for its flag, and "Ban".
 
 **A module's preferences** (`subop=module`): the module's name is the title, the player's the way out, and one line says whose they are. The
-form is `showform()`'s, as it was. A module with nothing to set says so.
+form is `showform()`'s, as it was. A module with nothing to set says so. Refused (400, maintenance task 94; before: the small page,
+with what was typed gone), the page again with everything typed: one line at the top that links to each refused box, and why under
+each box, as a module's own settings page has it. What the module's own check refuses stands at the top, with everything typed
+kept. The tab that opens holds a refused box.
 
 ### An account's record (Maintenance task 75)
 
@@ -2809,7 +2830,7 @@ As approved by Jim on 2026-12-22.
 - **"How it fights"** is a line that opens, for staff whose flag sets it, with two cards: "The usual way" and "It steals gold" (before: "Creature's A.I.", a box for a script). A script the game doesn't know, which only a host's own hand can have
   stored, is a third card, "A script of its own", until another is chosen. Staff without the flag have one quiet line where a creature steals.
 - **"Copy"** is a new creature's page with everything filled in from the other; a way of fighting that isn't copied is said in a quiet line on top.
-- **"The Modules' Settings"**, under the form, has a row for each module with something to set for a creature (before: links under "This page").
+- **A module's settings** for the creature are a line each under the boxes, as "An editor's form in lines that open" has them (maintenance task 94; before: "The Modules' Settings" under the form, a row for each module that led to a page of its own, and until task 80 links under "This page"). Saved with the creature, in one press; the old address leads to the module's line. What is told under the boxes about a way of fighting stands over those lines.
 
 ### Masters (Maintenance task 80)
 
@@ -3124,7 +3145,9 @@ end, a line about the group, each setting's key under its help, "Asks first" bes
 - **"Save"** on the long form's bar, with how many changes are not saved. With no script it is the button alone. "Discard" is gone: the browser's own reload does it.
 - **Refused** (400), the form again with everything that was typed, everything that is wrong at once, each beside its box, and one line at the top that links to each (before: the first
   thing that was wrong, in one line, and nothing beside the others). **Saved**, the group again by a 303 with "Saved: New days in a real day." or "Saved: New days in a real day and 2 more.";
-  "Nothing was changed." when nothing was.
+  "Nothing was changed." when nothing was. Where somebody else had changed one of the saved settings since the page was opened, the
+  later save still wins, and after the line comes what it replaced (maintenance task 94): "Saved: Forest fights per day. Somebody
+  else had changed it to 12 since you opened this page."; among several saved, that one by name; for more than one, their names alone.
 - **Its first screen** at 390 x 844 has Game Day's two settings, their help and the save.
 
 ### The question before a save (Maintenance task 78)
@@ -3171,7 +3194,8 @@ thing that was wrong stood in one line over a form that had lost what was typed;
 - **Several sections** are headings, each without the module's name in front of its own ("Costs"). A note stands where the module wrote it, `--muted`.
 - **"Save"** stays in sight, with how many changes aren't saved.
 - **Refused** (400), the form again with everything typed, everything that is wrong at once, each beside its box, and one line at the top that links to each. **Saved**, the page again by a 303: "Saved: Cost to pet.",
-  "Saved: Cost to pet and 2 more.", "Nothing was changed."
+  "Saved: Cost to pet and 2 more.", "Nothing was changed." The later save still wins over another staff member's, and the line says
+  what it replaced (maintenance task 94), as on a group's page ("One group of settings").
 - **A module that is turned off** says so in a line at the top, to staff who manage modules. Other staff get the small page, 403 (before: one bare line).
 
 ### Web Maintenance (Maintenance task 78b)

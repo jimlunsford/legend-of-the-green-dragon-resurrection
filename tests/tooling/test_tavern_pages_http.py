@@ -547,6 +547,65 @@ class TavernPagesHttpTests(unittest.TestCase):
             self.assertRegex(body, r'<a href="forest\.php\?op=tavern[^"]*"[^>]*class="rz-navitem nav"')
             self.assertEqual(3, len(games(body)))
 
+    def moved(self, client, address, to):
+        """The village, the inn or the gardens with the tavern waiting: a 303 to the tavern's place."""
+        self.allow(client.acctid, address)
+        status, headers, _ = client.request(address)
+        self.assertEqual((303, to), (status, headers['Location']))
+        return self.page(client.request(to), 200, TAVERN)
+
+    def test_the_waiting_tavern_is_reached_where_the_capital_blocks_the_forest(self):
+        """Multiple Cities blocks the forest's link in the capital for a player with a village of their own: the tavern is still reached."""
+        me = self.hero('ReturnsFromRomar')
+        self.pref(me, 'cities', 'homecity', 'Romar')
+        self.put(me.acctid, specialinc='module:darkhorse')
+        outside = self.moved(me, 'village.php', 'forest.php')
+        self.assertEqual(['Enter the Tavern', 'Leave This Place'], [button[0] for button in bar(outside)])
+
+    def test_the_waiting_tavern_is_shown_in_the_forest_or_on_the_road(self):
+        """Maintenance task 94: signed in again or on a new day, the village, the inn and the gardens showed the tavern under their own titles, its
+        way out said "The Road" and its games answered 403. The player is taken to the tavern in its own place, with a bet still on the table."""
+        me = self.hero('Returns')
+        for address in ('village.php', 'inn.php', 'gardens.php'):
+            with self.subTest(address=address):
+                self.held(me, 4)
+                outside = self.moved(me, address, 'forest.php')
+                self.assertEqual(['Enter the Tavern', 'Leave This Place'], [button[0] for button in bar(outside)])
+                # The room's way out leads to the forest (a link while there is a bet to settle), its games play and the bet is there.
+                room = self.get(me, 'forest.php?op=tavern', TAVERN)
+                self.assertEqual(('The Forest', 'forest.php?op=leave', False), wayout(room))
+                self.get(me, 'forest.php?op=oldman', 'The Old Man')
+                self.assertEqual(200, self.wager(me)['wager'])
+        # Signed in again there is nothing in the session, and the forest it is: a page of a game plays.
+        self.held(me, 4)
+        client, status, _ = self.sign_in('Returns', fights.PASSWORD)
+        self.assertEqual(303, status)
+        client.acctid = me.acctid
+        self.moved(client, 'village.php', 'forest.php')
+        self.get(client, 'forest.php?op=tavern', TAVERN)
+        self.get(client, 'runmodule.php?module=game_dice', None)
+        # The dead are not taken anywhere.
+        self.put(me.acctid, specialinc='module:darkhorse', specialmisc='', alive=0, hitpoints=0)
+        self.allow(me.acctid, 'gardens.php')
+        status, headers, _ = client.request('gardens.php')
+        self.assertNotIn(headers.get('Location'), ('forest.php', ROAD))
+
+    def test_the_tavern_met_on_the_road_goes_back_to_the_road_while_it_answers(self):
+        me = self.hero('ReturnsByRoad')
+        self.trip(me)
+        for address in ('village.php', 'inn.php', 'gardens.php'):
+            with self.subTest(address=address):
+                self.put(me.acctid, specialinc='module:darkhorse')
+                outside = self.moved(me, address, ROAD)
+                self.assertIn('assets/scenes/road.svg', outside)
+                room = self.get(me, ROAD + '&op=tavern', TAVERN)
+                self.assertEqual(('The Road', ROAD + '&op=leave', True), wayout(room))
+                self.get(me, ROAD + '&op=oldman', 'The Old Man')
+        # With the road turned off the forest has the tavern.
+        self.put(me.acctid, specialinc='module:darkhorse')
+        self.query("UPDATE modules SET active=0 WHERE modulename='cities'")
+        self.moved(me, 'village.php', 'forest.php')
+
     # The room ---------------------------------------------------------------------------------------------------------
 
     def test_the_room_names_the_games_on_and_the_gold_on_the_table(self):

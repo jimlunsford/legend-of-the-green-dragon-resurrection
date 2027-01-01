@@ -209,7 +209,10 @@ pre { max-width: 100%; overflow-x: auto; }
 .rz-main-way > .rz-wayout { grid-column: 2; }
 .rz-main-way > .rz-wayout-press > .rz-wayout { grid-column: 2; }
 
-/* The way out beside the title: a 44px outlined control, as the header's are, with a chevron before its place. */
+/*
+  The way out beside the title: a 44px control in the main button's gold (.rz-button-primary; maintenance task 94, until then
+  outlined as the header's controls are), with a chevron before its place.
+*/
 .rz-wayout {
   display: inline-flex;
   align-items: center;
@@ -219,18 +222,31 @@ pre { max-width: 100%; overflow-x: auto; }
   max-width: 45vw;
   margin: -8px 0 8px 12px;
   padding: 0 14px 0 8px;
-  border: 1px solid var(--input-border);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-control);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--ground);
   font-size: 15px;
+  font-weight: var(--weight-ui-bold);
   line-height: 1.2;
   text-decoration: none;
 }
-.rz-wayout:hover { border-color: var(--accent); color: var(--accent-hover); }
+.rz-wayout:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--ground); }
 /* One that is a press (maintenance task 65) is the same control: a button keeps none of its own look. */
-button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: inherit; background: transparent; cursor: pointer; }
+button.rz-wayout { font-family: inherit; letter-spacing: inherit; cursor: pointer; }
 .rz-wayout-icon { flex: none; }
 .rz-wayout-label { min-width: 0; overflow-wrap: anywhere; }
+
+/*
+  The player's portrait and name as the way to their own page (maintenance task 94, resurrection_own_page_link()), in the
+  character panel, the strip and the phone's header: the name keeps its colors, underlined on hover and on focus. The strip's
+  and the phone header's names stay one line, cut with dots, their focus ring inside what clips them.
+*/
+.rz-me, .rz-me:hover { color: inherit; text-decoration: none; }
+.rz-me:hover, .rz-me:focus-visible { text-decoration: underline; }
+.rz-me-portrait { display: block; flex: none; }
+.rz-strip-name > .rz-me, .rz-phonehead-name > .rz-me { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rz-strip-name > .rz-me:focus-visible, .rz-phonehead-name > .rz-me:focus-visible { outline-offset: -2px; }
 
 /*
   The strip (Maintenance task 47), under the header where the character panel is not beside the page: from 601 to 900px
@@ -2573,7 +2589,9 @@ a.hotmotd { color: var(--accent); }
   .rz-main-answer > .rz-nav { margin: 12px 0 0; }
   .rz-wayout { padding: 0 12px 0 6px; }
   .rz-strip { display: none; }
-  .rz-character .rz-portrait, .rz-statportrait { display: none; }
+  .rz-character .rz-portrait, .rz-statportrait, .rz-statid > .rz-me-portrait { display: none; }
+  /* The panel's name is a full tap target's height (maintenance task 94), where it stands and takes no more room. */
+  .rz-statname > .rz-me { display: block; position: relative; margin: calc((1.25em - var(--touch-target)) / 2) 0; padding: calc((var(--touch-target) - 1.25em) / 2) 0; }
   .rz-statsection, .rz-statcard, .rz-character-inner:not(:has(.rz-stats)) { padding: var(--space-panel-phone); }
   .rz-footer-meta { text-align: left; }
   /* The footer's Credits and source links are tap targets of their own on a phone. */
@@ -2726,6 +2744,9 @@ a.hotmotd { color: var(--accent); }
     color: var(--text);
   }
   .rz-phonehead-sub { margin: 0; color: var(--muted); font-size: var(--size-small); line-height: 1.35; }
+  /* The name's link (maintenance task 94) is a full tap target's height and takes no more room than the name's line. */
+  .rz-phonehead-name:has(> .rz-me) { overflow: visible; }
+  .rz-phonehead-name > .rz-me { position: relative; line-height: var(--touch-target); margin: calc((1.3em - var(--touch-target)) / 2) 0; }
   .rz-phonehead-mail { flex: 0 0 auto; }
   .rz-phonehead-mail .rz-control { display: inline-flex; }
   .rz-phonehead-bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

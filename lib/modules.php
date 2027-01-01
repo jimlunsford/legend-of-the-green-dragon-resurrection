@@ -1255,7 +1255,7 @@ function module_editor_navs($like, $linkprefix)
 function module_objpref_edit($type, $module, $id)
 {
     require_once 'lib/typed_editor.php';
-    resurrection_object_editor($type,$module,(int)$id,false);
+    resurrection_object_editor($type,$module,(int)$id);
 }
 
 function module_compare_versions($a,$b){

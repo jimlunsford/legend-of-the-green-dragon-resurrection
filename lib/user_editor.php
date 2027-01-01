@@ -787,7 +787,11 @@ function resurrection_user_module_fields(string $module, int $userid): string {
  * Save a module's user preferences: installed modules and declared, typed preferences only. The
  * `validateprefs` hook still sees the posted preferences and can refuse them. What was done comes back in a line of words,
  * or why nothing was (maintenance task 75).
- * @return array{said: string, refused: string}
+ *
+ * Since maintenance task 94 a refused save answers 400 with what was typed ('typed'), for the page to show again, and, for
+ * a value its declaration doesn't take, why, by setting ('wrong'), beside each box. A form that is too old is still refused
+ * as before, and nothing is saved.
+ * @return array{said: string, refused: string, wrong: array<string, string>, typed: array<string, string>}
  */
 function resurrection_user_module_save(string $module, int $userid, string $returnpetition = ''): array {
     $way = ['Back to the Module', "user.php?op=edit&subop=module&userid=$userid$returnpetition&module=$module"];
@@ -796,16 +800,29 @@ function resurrection_user_module_save(string $module, int $userid, string $retu
         if (resurrection_admin_account($userid, 'acctid') === null) throw new OutOfBoundsException('Account not found.');
         $state = resurrection_user_module_state($module, $userid);
         $post = $_POST;
-        unset($post['showFormTabIndex']);
-        $patch = \Resurrection\Http\SettingDescriptor::patch($state['schema'], $post);
+        unset($post['showFormTabIndex'], $post['csrf_token'], $post['action_token']);
+        [$typed, $wrong] = resurrection_user_module_typed($state['schema'], $post);
+        $patch = $wrong === [] ? \Resurrection\Http\SettingDescriptor::patch($state['schema'], $post) : [];
     } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor', $error instanceof OutOfBoundsException ? RESURRECTION_ACCOUNTS_WAY : $way); }
-    resurrection_user_editor_spend('user-module-' . $userid . '-' . $module, resurrection_user_module_context($userid, $state), $way);
+    $scope = 'user-module-' . $userid . '-' . $module;
+    $kept = $_SESSION['actions'][$scope] ?? null;
+    resurrection_user_editor_spend($scope, resurrection_user_module_context($userid, $state), $way);
+    $refused = static function (string $said) use ($typed, &$wrong): array {
+        http_response_code(400);
+        header('Cache-Control: no-store');
+        return ['said' => '', 'refused' => $said, 'wrong' => $wrong, 'typed' => $typed];
+    };
+    if ($wrong !== []) {
+        // Nothing was saved, so the form stays good.
+        if ($kept !== null) $_SESSION['actions'][$scope] = $kept;
+        return $refused(translate_inline('Nothing was saved. Look at:'));
+    }
     $post = modulehook("validateprefs", $patch, true, $module);
     if (isset($post['validation_error']) && $post['validation_error']) {
         tlschema("module-$module");
         $post['validation_error'] = translate_inline($post['validation_error']);
         tlschema();
-        return ['said' => '', 'refused' => sprintf_translate('Nothing was saved. %s', full_sanitize((string)$post['validation_error']))];
+        return $refused(sprintf_translate('Nothing was saved. %s', full_sanitize((string)$post['validation_error'])));
     }
     try {
         // The hook may adjust declared values; it cannot add an undeclared or untyped one.
@@ -820,5 +837,28 @@ function resurrection_user_module_save(string $module, int $userid, string $retu
     } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor', $way); }
     unset($GLOBALS['module_prefs'][$userid][$module]);
     $set = array_map(static fn (string $key, mixed $val): string => $key . ' ' . ((string)$val === '' ? translate_inline('empty') : (string)$val), array_map('strval', array_keys($post)), array_values($post));
-    return ['said' => $set === [] ? translate_inline('Saved.') : sprintf_translate('Saved: %s.', implode(', ', $set)), 'refused' => ''];
+    return ['said' => $set === [] ? translate_inline('Saved.') : sprintf_translate('Saved: %s.', implode(', ', $set)), 'refused' => '', 'wrong' => [], 'typed' => []];
+}
+
+/**
+ * What was typed in a module's preferences form, and why each value its declaration doesn't take is refused (maintenance
+ * task 94), in the words a module's own settings page uses (resurrection_game_settings_why()).
+ * @param array<string, array<string, mixed>> $schema
+ * @param array<array-key, mixed> $post the form's fields, without its tokens
+ * @return array{0: array<string, string>, 1: array<string, string>} [what was typed, why by setting]
+ * @throws InvalidArgumentException a field the module doesn't declare, one that isn't text, or none at all
+ */
+function resurrection_user_module_typed(array $schema, array $post): array {
+    require_once __DIR__ . '/game_settings.php';
+    if ($post === []) throw new InvalidArgumentException('Empty mutation.');
+    $typed = $wrong = [];
+    foreach ($post as $key => $value) {
+        if (!isset($schema[$key]) || !is_string($value)) throw new InvalidArgumentException('Invalid preference.');
+        $typed[(string)$key] = $value;
+        try { \Resurrection\Http\SettingDescriptor::value($schema[$key], $value); }
+        catch (InvalidArgumentException) {
+            $wrong[(string)$key] = resurrection_game_settings_why('', $schema[$key], $value) ?? (string)translate_inline('Choose from what stands here.');
+        }
+    }
+    return [$typed, $wrong];
 }

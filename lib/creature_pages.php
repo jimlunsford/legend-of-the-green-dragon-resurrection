@@ -6,9 +6,13 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * Creatures (creatures.php), maintenance task 80 (docs/UI-DESIGN-SPEC.md, "Creatures" and "One creature"): the list, a level at a time or every
  * one, with its find; one creature's page, a new one's and a copy's; and what a save writes. Until then the list was a table under a row of
  * chips, and every save wrote every number of the creature's level over its own.
+ *
+ * Since maintenance task 94 the modules' settings for a creature (prefs-creatures) stand on its page, a line for each module, saved with it in
+ * one press, as a mount's do (lib/editor_pages.php).
  */
 
 require_once __DIR__ . '/editor_pages.php';
+require_once __DIR__ . '/typed_editor.php';
 require_once __DIR__ . '/creatures.php';
 require_once __DIR__ . '/../src/Game/CreatureAi.php';
 
@@ -229,9 +233,10 @@ final class ResurrectionCreatureEditor extends ResurrectionEditor {
     /**
      * @param array{level: int, q: string, page: int}|null $list the list the page was opened from; null for an address that names none
      * @param int $copy the creature a new one is a copy of, 0 for none
+     * @param string $opens the module whose line the address asks to have open
      */
-    public function __construct(private readonly ?array $list, private readonly int $copy = 0) {
-        parent::__construct('creatures', 'creatureid', 'creature', 'the creature editor', resurrection_creature_way($list), 'creatureid');
+    public function __construct(private readonly ?array $list, private readonly int $copy = 0, private readonly string $opens = '') {
+        parent::__construct('creatures', 'creatureid', 'creature', 'the creature editor', resurrection_creature_way($list), 'creatureid', 'creatures');
     }
 
     /** A new creature's page, at the list's level, or with everything filled in from another. Nothing is stored until it is saved. */
@@ -306,7 +311,9 @@ final class ResurrectionCreatureEditor extends ResurrectionEditor {
         }
         if (in_array('fights', $changed, true) && ($row !== null || $typed['fights'] !== 'usual')) $values['creatureaiscript'] = $typed['fights'] === 'steals' ? RESURRECTION_CREATURE_STEALS : '';
         if ($row === null) $values['createdby'] = $session['user']['login'];
-        resurrection_creature_write($row, $values);
+        // Nothing of the creature's own, where a module's setting is all that was changed.
+        if ($values !== []) resurrection_creature_write($row, $values);
+        if ($row === null) $this->added = (int)db_insert_id();
         return (string)sprintf_translate($row === null ? 'Added: %s.' : 'Saved: %s.', resurrection_editor_name($typed['creaturename']));
     }
 
@@ -319,7 +326,7 @@ final class ResurrectionCreatureEditor extends ResurrectionEditor {
         $list = $this->list ?? ['level' => $row === null ? 1 : (int)$row['creaturelevel'], 'q' => '', 'page' => 1];
         $copy = $this->copy === 0 ? [] : ['from' => $this->copy];
         $page = ['out' => [(string)translate_inline('Creatures'), resurrection_creature_address($list)],
-            'address' => resurrection_creature_address($list, $row === null ? ['op' => 'add'] + $copy : ['op' => 'edit', 'creatureid' => $id]), 'save' => resurrection_creature_address($list, ['op' => 'save'] + $copy)];
+            'address' => resurrection_creature_address($list, $row === null ? ['op' => 'add'] + $copy : ['op' => 'edit', 'creatureid' => $id]), 'save' => resurrection_creature_address($list, ['op' => 'save'] + $copy), 'open' => $this->opens];
         if ($row === null) {
             $this->form($page + ['title' => 'A New Creature', 'note' => $this->uncopied()], null, $values, $answer);
         }
@@ -328,7 +335,7 @@ final class ResurrectionCreatureEditor extends ResurrectionEditor {
         $under = resurrection_creature_fights_allowed() || $fights === 'usual' ? '' : resurrection_staff_note((string)($fights === 'steals'
             ? translate_inline("It steals gold: once in a fight it may take a fifth of the player's gold, when that's more than 200. In the forest only.") : translate_inline("It has a fight script of its own, which this game doesn't know. No fight with it can begin.")));
         $this->form($page + ['name' => resurrection_editor_name($row['creaturename']), 'who' => resurrection_staff_who(resurrection_editor_portrait($row, resurrection_creature_fight($row), true), (string)sprintf_translate('Level %s', (int)$row['creaturelevel']), resurrection_creature_numbers($row)),
-            'under' => $under, 'foot' => resurrection_creature_modules($id)], $row, $values, $answer);
+            'under' => $under], $row, $values, $answer);
     }
 
     /** What a copy doesn't have of the other: a way of fighting this staff member can't set, or one nobody can. */
@@ -364,21 +371,4 @@ function resurrection_creature_numbers(array $row): string {
         in_array('creatureexp', $other, true) => sprintf_translate('Its own numbers. Level %s has %s experience.', $level, $n['creatureexp']),
         default => sprintf_translate('Its own numbers. Level %s has %s gold.', $level, $n['creaturegold']),
     };
-}
-
-/** The modules with something to set for a creature (prefs-creatures), by name, each a row that leads to its page; one that is off says so. */
-function resurrection_creature_modules(int $id): string {
-    $rows = [];
-    foreach (db_query('SELECT formalname,modulename,active FROM ' . db_prefix('modules') . ' WHERE infokeys LIKE ? ORDER BY formalname,modulename', true, ['%|prefs-creatures|%']) as $module) {
-        $name = trim((string)full_sanitize((string)$module['formalname']));
-        $rows[] = resurrection_staff_row(['name' => $name === '' ? (string)$module['modulename'] : $name, 'in' => true, 'href' => 'creatures.php?op=edit&subop=module&creatureid=' . $id . '&module=' . rawurlencode((string)$module['modulename'])]
-            + ((int)$module['active'] === 1 ? [] : ['line' => (string)translate_inline('Turned off')]));
-    }
-    return $rows === [] ? '' : resurrection_staff_heading((string)translate_inline("The Modules' Settings")) . resurrection_staff_rows($rows);
-}
-
-/** The way out of a module's page for a creature: the creature. */
-function resurrection_creature_module_way(int $id): void {
-    $row = resurrection_content_row('creatures', 'creatureid', $id);
-    if ($row !== null) resurrection_staff_way_out('creatures.php?op=edit&creatureid=' . $id, resurrection_editor_name($row['creaturename']));
 }

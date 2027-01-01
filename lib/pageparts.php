@@ -352,15 +352,22 @@ function page_footer($saveuser=true){
 	$wayout = "";
 	$bigway = "";
 	$placed = $GLOBALS['resurrection_placed_way'] ?? null;
-	if (resurrection_small_page_active() || is_array($placed)) {
-		// The small page (Maintenance task 48): its way out is the wide button under its message, on every frame. Anything
-		// else a module gave this page is still its menu. A day's page (Maintenance task 51) puts its own among its words.
-		resurrection_small_page_way();
+	$small = resurrection_small_page_active() || is_array($placed);
+	// The small page (Maintenance task 48): its way out is the wide button under its message, on every frame. A day's page
+	// (Maintenance task 51) puts its own among its words.
+	if ($small) resurrection_small_page_way();
+	$framed = $player && strpos($header, "{wayout}") !== false && isset($template['wayout']);
+	// The way to the player's own page (Maintenance task 94), looked at before the navs are built, for the character panel,
+	// the strip and the phone's header below. A page that is not saved allows no new link.
+	$GLOBALS['resurrection_own_page'] = null;
+	if ($player && !$paper && $saveuser === true) resurrection_own_page_way($script, $small || $framed);
+	if ($small) {
+		// Anything else a module gave this page is still its menu.
 		$leave = array();
 		$builtnavs = buildnavs($leave);
 		list($builtnavs, $bigway) = resurrection_small_page_out($builtnavs, $leave,
 			resurrection_small_page_active() ? 'resurrection_big_link' : $placed['html']);
-	} elseif ($player && strpos($header, "{wayout}") !== false && isset($template['wayout'])) {
+	} elseif ($framed) {
 		$leave = array();
 		$builtnavs = buildnavs($leave);
 		list($builtnavs, $wayout) = resurrection_wayout_menu($builtnavs, $leave, trim($navad) != "");
@@ -878,7 +885,7 @@ function resurrection_nav_words(array $nav): string {
  * The small page's menu, without its way out, and the way out as the wide button.
  *
  * @param string $navs what buildnavs() built
- * @param array<int, array{row: string, nav: array{link: string, accesskey: string, text: string}, english: string, chosen: bool, label: string|null}> $leave its ways out
+ * @param array<int, array{row: string, nav: array{link: string, accesskey: string, text: string}, english: string, chosen: bool, label: string|null, link: string}> $leave its ways out
  * @param callable(string, string, string): string $html the button (resurrection_big_link())
  * @return array{0: string, 1: string}
  */
@@ -1913,6 +1920,48 @@ function resurrection_nav_column($builtnavs, $navad = ""){
 	return array($template['navstart'], $template['navend']);
 }
 /**
+ * Allows the signed-in player's own page from this one, for their portrait and name to be the way there (Maintenance task
+ * 94): bio.php with the way back set to where this page's way out leads, and in the village and the Shades to the page
+ * itself. Only where the page already lets the player leave: not in a fight, an event or a new day, not where the way out
+ * is a press or a page bio.php does not return to (lib/return_links.php), and not on their own page.
+ *
+ * @param string $script the page's file, without ".php"
+ * @param bool $placed whether the page's frame has a place for its way out
+ */
+function resurrection_own_page_way(string $script, bool $placed): void {
+	global $session, $block_new_navs;
+	$user = $session['user'];
+	if ($block_new_navs || (string)($user['badguy'] ?? '') !== '' || (string)($user['specialinc'] ?? '') !== '' || $script === 'newday'
+		|| !empty($GLOBALS['resurrection_on_own_page']) || defined('RESURRECTION_NO_KEPT_PAGE') || defined('RESURRECTION_QUIET_FOOTER')) return;
+	if ($script === 'village' || $script === 'shades') $back = $script.'.php';
+	else {
+		$way = resurrection_way_out_leads($placed);
+		if ($way === null || $way['press']) return;
+		require_once __DIR__.'/return_links.php';
+		require_once __DIR__.'/sanitize.php';
+		$back = cmd_sanitize($way['link']);
+		if (resurrection_bio_return($back) !== $back) return;
+	}
+	$address = 'bio.php?char='.(int)$user['acctid'].'&ret='.rawurlencode($back);
+	if (is_blocked($address)) return;
+	addnav("", $address);
+	$GLOBALS['resurrection_own_page'] = $address;
+}
+
+/**
+ * A portrait or a name of the character panel, the strip or the phone's header, as the way to the player's own page where
+ * this page has one (resurrection_own_page_way()), else as it is. Made here, round what the template's part is given, so
+ * every template has it. The name is the link a keyboard and a screen reader meet; the portrait's is a second one to the
+ * same place, hidden from them.
+ */
+function resurrection_own_page_link(string $inner, bool $portrait = false): string {
+	$address = $GLOBALS['resurrection_own_page'] ?? null;
+	if (!is_string($address) || $inner === "") return $inner;
+	$attributes = $portrait ? "rz-me rz-me-portrait\" aria-hidden=\"true\" tabindex=\"-1" : "rz-me";
+	return "<a class=\"".$attributes."\" href=\"".htmlspecialchars($address, ENT_QUOTES, "UTF-8")."\">".$inner."</a>";
+}
+
+/**
  * A player's race as the character panel names it: [race, name]. No race chosen yet ('', the column's default '0',
  * or RACE_UNKNOWN, as lib/race_onboarding.php reads it) is RACE_UNKNOWN, named "Not chosen yet" (Phase 5 task 7; 1.1.2
  * named it RACE_UNKNOWN, "Horrible Gelatinous Blob"); any other race is its translated name.
@@ -2034,7 +2083,8 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 		));
 	}
 	$str = templatereplace("statstart");
-	$str .= templatereplace("statheader", array("portrait"=>$portrait, "name"=>$name."`0", "subtitle"=>$subtitle."`0"));
+	$str .= templatereplace("statheader", array("portrait"=>resurrection_own_page_link($portrait, true), "name"=>resurrection_own_page_link($name)."`0",
+		"subtitle"=>$subtitle."`0"));
 
 	// The bars: hitpoints (soulpoints when dead), then experience.
 	if ($alive) {
@@ -2338,8 +2388,8 @@ function resurrection_phonehead_html(){
 	$parts = array($summary["level"]);
 	foreach (array_slice($summary["counts"], 0, 2) as $count) $parts[] = sprintf($count["format"], $count["number"]);
 	return templatereplace("phonehead", array(
-		"portrait"=>$summary["art"] === null ? "" : templatereplace("phoneportrait", $summary["art"]),
-		"name"=>trim(resurrection_plain_text($summary["name"])),
+		"portrait"=>resurrection_own_page_link($summary["art"] === null ? "" : templatereplace("phoneportrait", $summary["art"]), true),
+		"name"=>resurrection_own_page_link(trim(resurrection_plain_text($summary["name"]))),
 		"subtitle"=>implode(" &middot; ", array_map(function ($text) { return trim(resurrection_plain_text($text)); }, $parts)),
 		"mail"=>maillink(),
 		"bars"=>resurrection_summary_bars($summary).resurrection_levelready_html(),
@@ -2372,8 +2422,8 @@ function resurrection_strip_html($menu){
 	}
 	return templatereplace("strip", array(
 		"menu"=>$menu ? " rz-strip-menu" : "",
-		"portrait"=>$summary["art"] === null ? "" : templatereplace("stripportrait", $summary["art"]),
-		"name"=>trim(resurrection_plain_text($summary["name"])),
+		"portrait"=>resurrection_own_page_link($summary["art"] === null ? "" : templatereplace("stripportrait", $summary["art"]), true),
+		"name"=>resurrection_own_page_link(trim(resurrection_plain_text($summary["name"]))),
 		"level"=>trim(resurrection_plain_text($summary["level"])),
 		"bars"=>resurrection_summary_bars($summary),
 		"counts"=>$counts,
@@ -2388,7 +2438,7 @@ function resurrection_strip_html($menu){
  * its way out has no menu at all: the title's is the only one, at every width, and has the link's key.
  *
  * @param string $navs the page's other navs, as buildnavs() returned them
- * @param list<array{row: string, nav: array{link: string, accesskey: string, text: string}, english: string, chosen: bool, label: string|null}> $leave
+ * @param list<array{row: string, nav: array{link: string, accesskey: string, text: string}, english: string, chosen: bool, label: string|null, link: string}> $leave
  * @param bool $ad whether a module put something in the menu's {navad}
  * @return array{0: string, 1: string} the menu's navs, and the way out beside the title
  */

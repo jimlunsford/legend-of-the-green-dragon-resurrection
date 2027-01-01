@@ -501,9 +501,7 @@ are not listed.
 | `lib/training_outcomes.php` | `$session['user']['referer']` | 1 | server | Integer `referer` column of the signed-in account row. |
 | `lib/training_outcomes.php` | `getsetting("refereraward",25)` | 1 | server | A typed integer setting (`refereraward`, int in the settings descriptors; the typed editor stores only an integer). |
 | `lib/translator.php` | `$where` | 1 | server | One of two fixed predicates with placeholders. |
-| `lib/typed_editor.php` | `$lock?' FOR UPDATE':''` | 4 | server | Fixed lock clause chosen by a boolean argument. |
-| `lib/typed_editor.php` | `$object['id']` | 1 | server | Fixed key column from `resurrection_object_types()`. |
-| `lib/typed_editor.php` | `db_prefix($type)` | 1 | server | A table name that is a key of `resurrection_object_types()` (refused otherwise). |
+| `lib/typed_editor.php` | `$lock?' FOR UPDATE':''` | 3 | server | Fixed lock clause chosen by a boolean argument. |
 | `lib/user/user_debuglog.php` | `$accounts` | 4 | server | `db_prefix('accounts')`. |
 | `lib/user/user_debuglog.php` | `$debuglog` | 12 | server | `db_prefix('debuglog')`. |
 | `lib/user/user_removeban.php` | `$since` | 1 | server | Fixed predicates with placeholders; the dates are bound. |
