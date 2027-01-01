@@ -303,11 +303,11 @@ class StaffHomeHttpTests(unittest.TestCase):
             self.assertLess(len(hops), 10, [hop[:2] for hop in hops])
             path, data = self.local(path, headers['Location']), None
 
-    def form(self, body, match):
-        """The fields of the one form whose action `match` accepts: (action, {name: value})."""
+    def form(self, body, match, field=None):
+        """The fields of the one form whose action `match` accepts, and which has `field` where one is named: (action, {name: value})."""
         forms = Forms()
         forms.feed(body)
-        found = [(target, fields) for target, fields in forms.forms if match(target)]
+        found = [(target, fields) for target, fields in forms.forms if match(target) and (field is None or field in dict(fields))]
         self.assertEqual(1, len(found), [target for target, _ in forms.forms])
         return found[0][0], dict(found[0][1])
 
@@ -682,7 +682,7 @@ class StaffHomeHttpTests(unittest.TestCase):
         self.assertLess(chat.index("class='rz-talkplace'"), chat.index(CHAT))
         self.assertLess(chat.index(CHAT), chat.index(FLAVOUR))
         self.assertNotIn('Waiting for You', chat)
-        action, fields = self.form(chat, lambda target: 'comment=1' in target)
+        action, fields = self.form(chat, lambda target: 'comment=1' in target, 'insertcommentary')
         self.assertEqual('superuser', fields['section'])
         line = f'Synthetic staff chat line {MARKER}'
         hops = self.follow(browser, action.lstrip('/'), {**fields, 'insertcommentary': line})

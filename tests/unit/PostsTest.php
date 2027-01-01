@@ -197,7 +197,8 @@ final class PostsTest extends TestCase
     /**
      * Every pair of reader and author, on a post and on a reply to one, in the chat's three queries, the chat feed's and one line's. The
      * readers: a player with a block each way, one nobody knows, and a visitor. The authors: one like any other, one who is locked, one the
-     * reader blocks, one who blocks the reader, one whose account is gone, the game itself and the reader.
+     * reader blocks, one who blocks the reader, one whose account is gone, the game itself and the reader. Since maintenance task 96 a page
+     * and the feed have the newest first, each with the replies the reader sees: of more than two the oldest, and how many there are.
      */
     public function testTheRuleForEveryPairOfReaderAndAuthorInEveryQueryOfTheTalk(): void
     {
@@ -226,16 +227,26 @@ final class PostsTest extends TestCase
                     [$post, $author] = explode('-', $pair);
                     self::assertSame(in_array($post, $sees, true) && in_array($author, $sees, true), resurrection_post_seen($number) !== null, "$reader, $author's reply to $post in $section");
                 }
-                // The page's newest, posts alone, in the order they were said.
+                // The page's newest, the newest first, each post with the oldest reply the reader sees and the count of them by the same rule.
+                $with = static fn (array $shown): array => array_merge([], ...array_map(static fn (string $author): array => [$author, $author . '-' . $sees[0]], $shown));
+                $newest = static fn (array $shown): array => $with(array_reverse($shown));
                 $_GET = [];
-                self::assertSame($sees, self::named(self::talk($section)), "$reader in $section");
+                $page = self::talk($section);
+                self::assertSame($newest($sees), self::named($page), "$reader in $section");
+                self::assertSame(count($sees), substr_count($page, '>See All ' . count($sees) . ' Replies</a>'), "$reader in $section: how many replies");
+                self::assertSame(count($sees), substr_count($page, "<span class='rz-sr'>Reply, </span><span>" . count($sees) . '</span>'), "$reader in $section: the bubbles' counts");
+                // All of them under one post, in the order they were said.
+                $_GET = ['replies' => (string)$posts[$sees[1]]];
+                $whole = [];
+                foreach (array_reverse($sees) as $author) array_push($whole, $author, ...array_map(static fn (string $other): string => "$author-$other", $author === $sees[1] ? $sees : [$sees[0]]));
+                self::assertSame($whole, self::named(self::talk($section)), "$reader in $section, the replies to one");
                 // The page after one that was scrolled from: what came after a line, and how many of them there are.
                 foreach ([count($sees) => false, count($sees) - 1 => true] as $limit => $newer) {
                     $_GET = ['comscroll' => '0'];
                     $GLOBALS['session']['lastcom'] = 1;
                     $GLOBALS['session']['lastcommentid'] = $mark;
                     $page = self::talk($section, $limit);
-                    self::assertSame(array_slice($sees, 0, $limit), self::named($page), "$reader in $section, $limit a page");
+                    self::assertSame($newest(array_slice($sees, 0, $limit)), self::named($page), "$reader in $section, $limit a page");
                     self::assertSame($newer, str_contains($page, 'comscroll=-1'), "$reader in $section: newer than $limit");
                 }
                 $_GET = [];
@@ -243,8 +254,17 @@ final class PostsTest extends TestCase
                 if ($id === 0) continue;
                 self::talk($section);
                 $answer = resurrection_commentary_feed('GET', ['section' => $section, 'after' => (string)$mark]);
-                self::assertSame([200, $sees], [$answer['status'], self::named(implode('', array_column($answer['body']['rows'], 'html')))], "the feed of $section for $reader");
+                self::assertSame([200, $with($sees)], [$answer['status'], self::named(implode('', array_column($answer['body']['rows'], 'html')))], "the feed of $section for $reader");
                 unset($_SESSION['commentary_feed_answered']);
+                // How the posts a page shows are now, each with its replies, and which of them this reader doesn't see; another place's post is one of those.
+                $elsewhere = self::line($other, '[elsewhere]', 0, 'grassyfield');
+                $answer = resurrection_commentary_feed('GET', ['section' => $section, 'after' => (string)max($posts), 'posts' => implode(',', [...$posts, $elsewhere, 4294967000]), 'open' => (string)$posts[$sees[1]]])['body'];
+                self::assertSame([], $answer['rows']);
+                self::assertSame(array_map(static fn (string $author): int => $posts[$author], $sees), array_column($answer['posts'], 'id'), "$reader in $section");
+                foreach ($answer['posts'] as $n => $standing) self::assertSame(array_map(static fn (string $author): string => $sees[$n] . '-' . $author, $n === 1 ? $sees : [$sees[0]]), self::named($standing['html']));
+                self::assertSame([...array_values(array_diff_key($posts, array_flip($sees))), $elsewhere, 4294967000], $answer['gone'], "$reader in $section");
+                unset($_SESSION['commentary_feed_answered']);
+                db_query('DELETE FROM commentary WHERE commentid=?', true, [$elsewhere]);
             }
         }
         // The staff's list shows every line, the replies and what a block hides, as it did; a locked account's it never showed.
@@ -406,11 +426,18 @@ final class PostsTest extends TestCase
         self::talk('hunterlodge', 1);
         self::assertSame([true, true, false], [resurrection_may_act('hunterlodge'), resurrection_may_speak('hunterlodge'), isset($_SESSION['commentary_feed'])]);
         $_GET = [];
-        // A talk without its box, for who has no posts left in it today.
+        // A talk without its box, for whom a module mutes; until maintenance task 96 for who had no posts left in it that day too.
         self::signIn($me);
         self::line($me, 'Mine.', 0, 'hunterlodge');
         self::talk('hunterlodge', 2);
+        self::assertSame([true, true], [resurrection_may_act('hunterlodge'), resurrection_may_speak('hunterlodge')]);
+        $GLOBALS['rzplaces'] = static fn (array $args): array => ['mute' => true, 'mutemsg' => 'Hush.'] + $args;
+        $this->placesModule('insertcomment');
+        self::signIn($me);
+        self::assertStringContainsString('Hush.', self::talk('hunterlodge', 2));
         self::assertSame([true, false], [resurrection_may_act('hunterlodge'), resurrection_may_speak('hunterlodge')]);
+        db_query("DELETE FROM module_hooks WHERE modulename='rzplaces'");
+        $GLOBALS['modulehook_queries'] = [];
         // A list with no box of its own (the message "X").
         self::signIn($me);
         viewcommentary('veterans', 'X', 10);
@@ -480,7 +507,10 @@ final class PostsTest extends TestCase
         $this->refused(403, 'signed-out', static fn (): array => resurrection_post_reply($post, 'Hello.'));
     }
 
-    /** What a line of talk gets, a reply gets: the word filter, the colors, a module's hook, a long run broken, the cut; but no place's verb. */
+    /**
+     * What a line of talk gets, a reply gets: the word filter, the colors, a module's hook, a long run broken, the cut; and the place's verb as the box
+     * this session was shown there has it (maintenance task 96), or none where it was shown no box.
+     */
     public function testAReplysTextGetsWhatALineOfTalkGets(): void
     {
         $me = $this->account('PostsMe');
@@ -493,10 +523,21 @@ final class PostsTest extends TestCase
         foreach (['Good `2day`0.', '`1a`2b`3c`4d`5e', 'damn it', str_repeat('x', 46), str_repeat('龍', 46) . ' end', ':waves.', '/me waves.', str_repeat('word ', 60), "one`ntwo", 'a <b>tag</b> & "quotes"', '/game no game master'] as $text) {
             $plain = $said($text, 'says');
             self::assertSame($plain, $kept($text), $text);
-            self::assertLessThanOrEqual(200, mb_strlen($plain));
+            self::assertLessThanOrEqual(280, mb_strlen($plain));
+        }
+        // 280 letters of the words are kept, and the verb stands round them whole.
+        foreach ([279 => 279, 280 => 280, 281 => 280, 400 => 280] as $typed => $stored) {
+            $line = substr(str_repeat('word ', 80), 0, $typed - 1) . 'x';
+            self::assertSame($stored, mb_strlen($said($line, 'says')));
+            self::assertSame(':`3whispers, "`#' . mb_substr($line, 0, $stored) . '`3"', $said($line, 'whispers'));
         }
         self::assertSame(':`3whispers, "`#Hello.`3"', $said('Hello.', 'whispers'));
         self::assertSame('Hello.', $kept('Hello.'));
+        $_SESSION['commentary_sections']['gardens'] = ['talkline' => 'whispers', 'schema' => 'gardens'];
+        self::assertSame(':`3whispers, "`#Hello.`3"', $kept('Hello.'));
+        foreach ([':waves.', '::bows.', '/me nods.'] as $emote) self::assertSame($emote, $kept($emote));
+        self::assertSame(':`3whispers, "`#' . str_repeat('龍', 45) . ' ' . str_repeat('龍', 46) . '`3"', $kept(str_repeat('龍', 91)));
+        unset($_SESSION['commentary_sections']);
         self::assertNotSame('damn it', $kept('damn it'));
         self::assertSame(str_repeat('x', 45) . ' x', $kept(str_repeat('x', 46)));
         // A game master's answer is their own too.
@@ -626,14 +667,89 @@ final class PostsTest extends TestCase
         self::assertSame(['result' => 'taken', 'status' => 200, 'what' => 'reply'], resurrection_post_take_down($under));
         $this->refused(404, 'gone', static fn (): array => resurrection_post_take_down($under));
         self::assertSame([$beside], $this->lines());
-        // Their own at a place that isn't shown to them now, and under a post they no longer see: as if it weren't there.
+        // Their own goes always (maintenance task 96; until then not at a place that wasn't shown, nor under a post they no longer saw): wherever it
+        // was said, whoever blocked whom and whoever is locked, and when the post it answers was deleted by staff.
         $closed = self::line($me, 'x', 0, 'shade');
-        $this->refused(404, 'gone', static fn (): array => resurrection_post_take_down($closed));
-        resurrection_talk_grant('talk', 'shade');
+        self::assertSame('may', resurrection_post_takable($closed)['result']);
         self::assertSame('taken', resurrection_post_take_down($closed)['result']);
-        $mine = self::line($me, 'x', $beside);
+        $mine = [self::line($me, 'x', $beside), self::line($me, 'x', $beside), self::line($me, 'x', 4294967000)];
         self::blocks($other, $me);
-        $this->refused(404, 'gone', static fn (): array => resurrection_post_take_down($mine));
+        self::assertSame(['taken', 'reply'], array_slice(array_values(array_diff_key(resurrection_post_take_down($mine[0]), ['status' => 0])), 0, 2));
+        self::set($other, 'locked', 1);
+        self::assertSame('taken', resurrection_post_take_down($mine[1])['result']);
+        self::assertSame('taken', resurrection_post_take_down($mine[2])['result']);
+        // Another's they don't see stays as if it weren't there.
+        $this->refused(404, 'gone', static fn (): array => resurrection_post_take_down($beside));
+        $this->refused(404, 'gone', static fn (): array => resurrection_post_takable($beside));
+    }
+
+    /** A line said twice in a row is said once: the place's posts are read for it, and a reply between the two is none (maintenance task 96). */
+    public function testALineSaidTwiceInARowReadsThePostsAlone(): void
+    {
+        [$me, $other] = [$this->account('PostsMe'), $this->account('PostsOther')];
+        self::signIn($me);
+        $say = function (string $words): int { injectcommentary('village', 'says', $words, 'village'); return count($this->lines()); };
+        self::assertSame(1, $say('Hello.'));
+        self::assertSame(1, $say('Hello.'));
+        $post = $this->lines()[0];
+        self::line($other, 'Hello yourself.', $post);
+        self::assertSame(2, $say('Hello.'), 'a reply after it is no line of the place\'s own');
+        self::line($me, 'Hello.', $post);
+        self::assertSame(4, $say('And you?'));
+        self::line($other, 'Well.');
+        self::assertSame(6, $say('And you?'), 'another\'s post is');
+    }
+
+    /** The talk that stays, and what daily maintenance takes of the rest (maintenance task 96). */
+    public function testWhatIsSaidAtAPublicPlaceStaysAndAtAClosedOneGoesWithAge(): void
+    {
+        self::signIn($this->account('PostsMe'));
+        $places = ['village', 'inn', 'gardens', 'motd', 'waiting', 'darkhorse', ...self::VILLAGES];
+        $takes = function (): array {
+            $GLOBALS['comsecs'] = $GLOBALS['modulehook_queries'] = [];
+            [$where, $values] = resurrection_old_talk(date('Y-m-d H:i:s', time() - 180 * 86400));
+            return array_column(db_query('SELECT DISTINCT section FROM commentary WHERE commentid>? AND ' . $where . ' ORDER BY section', true, [$this->firstLine, ...$values]), 'section');
+        };
+        foreach ([...$places, ...self::CLOSED, 'rzpub', 'grassyfield'] as $section) {
+            self::line(0, '/gameOld.', 0, $section, 181 * 86400);
+            self::line(0, '/gameYoung.', 0, $section, 179 * 86400);
+        }
+        $closed = [...self::CLOSED, 'grassyfield', 'rzpub'];
+        sort($closed);
+        // Multiple Cities on and off: its villages' talk, and the tavern's, stays either way.
+        foreach ([1, 0] as $on) {
+            self::cities($on);
+            db_query('UPDATE modules SET active=? WHERE modulename=?', true, [$on, 'darkhorse']);
+            $found = $takes();
+            sort($found);
+            self::assertSame($closed, $found, $on ? 'on' : 'off');
+        }
+        // Another module's stays while it says that it is public.
+        $GLOBALS['rzplaces'] = static fn (array $args): array => $args + ['rzpub' => 'The Cellar', 'shade' => 'Not theirs to open'];
+        $this->placesModule('publicplaces');
+        self::assertSame([false, true], [in_array('rzpub', $takes(), true), in_array('shade', $takes(), true)]);
+    }
+
+    /** What hangs on a page's posts is asked for in as many queries however many they are (maintenance task 96). */
+    public function testThePagesQueriesDoNotGrowWithItsPosts(): void
+    {
+        [$me, $other] = [$this->account('PostsMe'), $this->account('PostsOther')];
+        self::signIn($me);
+        $asked = [];
+        foreach ([2, 20] as $posts) {
+            db_query('DELETE FROM commentary WHERE section=?', true, ['village']);
+            for ($n = 0; $n < $posts; $n++) {
+                $post = self::line($other, "[p$n]");
+                for ($r = 0; $r < $n % 5; $r++) self::like(self::line($me, "[r$r]", $post), $other);
+            }
+            // Asked twice, so that what the first one alone asks (a setting, a hook) is out of it.
+            self::talk('village');
+            $was = (int)$GLOBALS['dbinfo']['queriesthishit'];
+            self::talk('village');
+            $asked[$posts] = (int)$GLOBALS['dbinfo']['queriesthishit'] - $was;
+        }
+        self::assertSame($asked[2], $asked[20]);
+        self::assertLessThan(20, $asked[20]);
     }
 
     public function testAReportHasItsRefusalsAndHidesNothing(): void
@@ -769,7 +885,7 @@ final class PostsTest extends TestCase
             $takes[$about->getName()] = array_map(static fn (\ReflectionParameter $parameter): string => $parameter->getName(), $about->getParameters());
         }
         ksort($takes);
-        self::assertSame(['resurrection_block' => ['id', 'block'], 'resurrection_follow' => ['id', 'follow'], 'resurrection_follow_counts' => ['acctid'], 'resurrection_post_report' => ['id', 'reason'], 'resurrection_post_take_down' => ['id'],
+        self::assertSame(['resurrection_block' => ['id', 'block'], 'resurrection_blocks' => ['id'], 'resurrection_follow' => ['id', 'follow'], 'resurrection_follow_counts' => ['acctid'], 'resurrection_post_report' => ['id', 'reason'], 'resurrection_post_take_down' => ['id'], 'resurrection_post_unreportable' => ['line', 'uid'],
             'resurrection_posts_of_deleted' => ['acctid'], 'resurrection_posts_remove' => ['ids'], 'resurrection_posts_shown' => []], $takes);
     }
 

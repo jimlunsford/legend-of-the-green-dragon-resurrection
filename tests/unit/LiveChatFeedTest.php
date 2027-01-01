@@ -203,13 +203,17 @@ final class LiveChatFeedTest extends TestCase
                             self::assertSame(403, $this->request($s, 'chatfeed.php?section=__all__&after=0')[0], '__all__');
                             foreach (['section=village', 'after=0', 'section=&after=0', 'section=a+b&after=0', 'section=' . str_repeat('a', 21) . '&after=0',
                                          'section[]=village&after=0', 'section=village&after=-1', 'section=village&after=1.5', 'section=village&after=+1',
-                                         'section=village&after=01', 'section=village&after=99999999999999999999', 'section=village&after[]=0'] as $query) {
+                                         'section=village&after=01', 'section=village&after=99999999999999999999', 'section=village&after[]=0',
+                                         'section=village&after=0&posts=a', 'section=village&after=0&posts=1,', 'section=village&after=0&posts=0', 'section=village&after=0&posts[]=1', 'section=village&after=0&open=-1',
+                                         'section=village&after=0&posts=' . implode(',', range(1, 101)), 'section=village&all=x', 'section=village&all=-1'] as $query) {
                                 self::assertSame(400, $this->request($s, 'chatfeed.php?' . $query)[0], $query);
                             }
                             $state = $this->session($s);
-                            foreach (['POST', 'PUT', 'HEAD'] as $method) {
-                                self::assertSame(405, $this->request($s, 'chatfeed.php?section=village&after=0', $method, $method === 'POST' ? [] : null)[0], $method);
+                            foreach (['PUT', 'HEAD'] as $method) {
+                                self::assertSame(405, $this->request($s, 'chatfeed.php?section=village&after=0', $method)[0], $method);
                             }
+                            // A POST is a heart since maintenance task 96: without the form token it is refused.
+                            self::assertSame(403, $this->request($s, 'chatfeed.php?section=village&after=0', 'POST', [])[0]);
                             self::assertSame($state['commentary_feed'] ?? null, $this->session($s)['commentary_feed'] ?? null, 'a refusal records nothing');
                             self::assertArrayNotHasKey('commentary_feed_answered', $this->session($s));
                         });
@@ -270,11 +274,11 @@ final class LiveChatFeedTest extends TestCase
     }
 
     /**
-     * The answer: {"rows": [{"id", "class", "html"}], "more", "now"}, oldest first, at most 25, "more" when there are
-     * others, the server's time in "now", no comment of a locked account; each row the page's own row for the same comment,
-     * byte for byte, with the name the unlinked span and, for a moderator, no Del form; the own class as on the page. The
-     * page's line "New since you were here" is no row, and no row has a mark (maintenance task 55; until then each new one
-     * said "New", on the page and here).
+     * The answer: {"rows": [{"id", "class", "html"}], "posts", "gone", "more", "now"}, oldest first, at most 25, "more" when there are
+     * others, the server's time in "now", no comment of a locked account; each row the page's own post for the same comment,
+     * byte for byte, its buttons, its box for a reply and a moderator's Delete too (maintenance task 96; no controls until then), with the
+     * name the unlinked span; the own class as on the page. The page's line "Before your last visit" is no row, and no row has a mark
+     * (maintenance task 55). With no post named, the answer names none.
      */
     public function testTheAnswerIsThePagesRowsOldestFirst(): void
     {
@@ -294,7 +298,8 @@ final class LiveChatFeedTest extends TestCase
                             [$status, $body] = $this->request($s, 'chatfeed.php?section=village&after=0');
                             self::assertSame(200, $status, $body);
                             $answer = $this->json($body);
-                            self::assertSame(['rows', 'more', 'now'], array_keys($answer));
+                            self::assertSame(['rows', 'posts', 'gone', 'more', 'now'], array_keys($answer));
+                            self::assertSame([[], []], [$answer['posts'], $answer['gone']]);
                             self::assertFalse($answer['more']);
                             self::assertIsInt($answer['now']);
                             self::assertGreaterThanOrEqual($before, $answer['now']);
@@ -302,29 +307,29 @@ final class LiveChatFeedTest extends TestCase
                             $shown = array_values(array_filter($ids, static fn (int $n): bool => $n !== 2, ARRAY_FILTER_USE_KEY));
                             self::assertSame($shown, array_column($answer['rows'], 'id'), 'oldest first, the locked account\'s comment left out');
                             $items = $this->pageItems($page);
-                            self::assertSame($shown, array_keys($items));
+                            self::assertSame(array_reverse($shown), array_keys($items), 'the page has the newest first');
                             foreach ($answer['rows'] as $row) {
                                 self::assertSame(['id', 'class', 'html'], array_keys($row));
                                 [$class, $html] = $items[$row['id']];
                                 self::assertSame($class, $row['class'], 'the class of ' . $row['id']);
-                                // The page links the name and gives a moderator the Del form; the feed does neither.
-                                $html = (string)preg_replace("#<form action=\"[^\"]*\" method=\"POST\"[^>]*>.*</form>\\z#s", '', $html, 1, $controls);
-                                self::assertSame(1, $controls, 'the page\'s Del form');
+                                // The page links the name; the feed doesn't.
                                 $html = (string)preg_replace("#<a href='bio\\.php\\?[^']*' class='rz-plain-link rz-comment-name'>(.*?)</a>#s", "<span class='rz-comment-name'>$1</span>", $html, 1);
                                 self::assertSame($html, $row['html'], 'the row of ' . $row['id']);
                                 self::assertStringNotContainsString('bio.php', $row['html']);
-                                self::assertStringNotContainsString('<form', $row['html']);
+                                self::assertStringContainsString("name='removecomment' value='" . $row['id'] . "'>Delete</button>", $row['html'], 'a moderator\'s');
+                                self::assertStringContainsString("name='press' value='like:" . $row['id'] . "'", $row['html']);
+                                self::assertStringContainsString("<input type='hidden' name='press' value='reply:" . $row['id'] . "'>", $row['html']);
                             }
-                            self::assertSame(['rz-comment', 'rz-comment', 'rz-comment', 'rz-comment', 'rz-comment', 'rz-comment rz-comment-game', 'rz-comment rz-comment-own', 'rz-comment'],
+                            self::assertSame(['rz-comment rz-post', 'rz-comment rz-post', 'rz-comment rz-post', 'rz-comment rz-post', 'rz-comment rz-post', 'rz-comment rz-comment-game rz-post', 'rz-comment rz-comment-own rz-post', 'rz-comment rz-post'],
                                 array_column($answer['rows'], 'class'));
-                            // The page's line stands under the player's own words, over the one comment after them; the feed has none.
-                            self::assertMatchesRegularExpression("#words\\.</div>.*?</li>\n<li class='rz-comment-since'><span>New since you were here</span></li>\n<li class='rz-comment'>#s", $page);
+                            // The page's line stands over the player's own words, under the one comment after them; the feed has none.
+                            self::assertMatchesRegularExpression("#>ick</span></div>(?:(?!rz-comment-text).)*</li><li class='rz-comment-since'><span>Before your last visit</span></li><li class='rz-comment rz-comment-own rz-post'(?:(?!rz-post-acts).)*My own#s", $page);
                             self::assertSame(1, substr_count($page, 'rz-comment-since'));
                             self::assertDoesNotMatchRegularExpression('/rz-comment-(?:new|since)|\\bNew\\b/', $body);
                             // After the newest, nothing but the time.
                             $this->editSession($s, 'unset($_SESSION["commentary_feed_answered"]);');
                             $answer = $this->json($this->request($s, 'chatfeed.php?section=village&after=' . end($ids))[1]);
-                            self::assertSame(['rows' => [], 'more' => false], array_diff_key($answer, ['now' => 0]));
+                            self::assertSame(['rows' => [], 'posts' => [], 'gone' => [], 'more' => false], array_diff_key($answer, ['now' => 0]));
                             self::assertGreaterThanOrEqual($before, $answer['now']);
                         });
                     });
@@ -363,7 +368,7 @@ final class LiveChatFeedTest extends TestCase
                         foreach ($answer['rows'] as $row) { $raw .= "<li class='" . $row['class'] . "'>" . $row['html'] . '</li>'; }
                         $list = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><ul>' . $raw . '</ul>', LIBXML_NOERROR)->querySelector('ul');
                         self::assertNotNull($list);
-                        $items = $list->querySelectorAll('li');
+                        $items = $list->querySelectorAll('li.rz-post');
                         self::assertSame(2, $items->length);
                         self::assertSame(0, $list->querySelectorAll('script, i')->length);
                         self::assertDoesNotMatchRegularExpression('/<(?:script|i)\b/i', $raw);
@@ -407,13 +412,14 @@ final class LiveChatFeedTest extends TestCase
                 $granted = $this->session($s)['commentary_feed']['village'] ?? null;
                 self::assertIsInt($granted);
                 self::assertGreaterThanOrEqual($before, $granted);
-                self::assertSame(["<ul class='rz-comments' data-rz-feed='chatfeed.php?section=village' data-rz-feed-after='" . end($ids) . "' data-rz-feed-limit='25'>"],
+                self::assertSame(["<ul class='rz-comments rz-posts' data-rz-talk='chatfeed.php?section=village' data-rz-feed='chatfeed.php?section=village' data-rz-feed-after='" . end($ids) . "' data-rz-feed-limit='25' data-rz-feed-refresh-word='Refresh'>"],
                     $this->lists($page));
                 foreach (['village.php?comscroll=1&refresh=1' => 'an older page', 'village.php?comscroll=0&refresh=1' => 'the Newer page back'] as $url => $label) {
                     $this->editSession($s, 'unset($_SESSION["commentary_feed"]);');
                     [, $page] = $this->request($s, $url, 'GET', null, true);
                     self::assertArrayNotHasKey('commentary_feed', $this->session($s), $label);
-                    self::assertSame(["<ul class='rz-comments'>"], $this->lists($page), $label);
+                    // The hearts and "See All" work in place there too.
+                    self::assertSame(["<ul class='rz-comments rz-posts' data-rz-talk='chatfeed.php?section=village' data-rz-feed-refresh-word='Refresh'>"], $this->lists($page), $label);
                 }
                 $this->editSession($s, 'unset($_SESSION["commentary_feed"]);');
                 [, $page] = $this->request($s, 'village.php?comscroll=0', 'GET', null, true);
@@ -433,7 +439,7 @@ final class LiveChatFeedTest extends TestCase
             try {
                 [$status, $page] = $this->request($visitor, 'motd.php');
                 self::assertSame(200, $status);
-                self::assertSame(["<ul class='rz-comments'>"], $this->lists($page));
+                self::assertSame(["<ul class='rz-comments rz-posts'>"], $this->lists($page));
                 self::assertArrayNotHasKey('commentary_feed', $this->session($visitor));
                 [$status, $body] = $this->request($visitor, 'chatfeed.php?section=motd&after=0');
                 self::assertSame(302, $status, 'the redirect every page gives a signed-out visitor');
@@ -453,21 +459,22 @@ final class LiveChatFeedTest extends TestCase
     {
         $this->withPlayer('RzFeedAges', [], function (array $s): void {
             $this->withSection('village', [[$s['acctid'], 'How long ago?']], function (array $ids) use ($s): void {
-                $list = "<ul class='rz-comments' data-rz-feed='chatfeed.php?section=village' data-rz-feed-after='" . $ids[0] . "' data-rz-feed-limit='25'";
+                $list = "<ul class='rz-comments rz-posts' data-rz-talk='chatfeed.php?section=village' data-rz-feed='chatfeed.php?section=village' data-rz-feed-after='" . $ids[0] . "' data-rz-feed-limit='25'";
+                $end = " data-rz-feed-refresh-word='Refresh'>";
                 $prefs = fn (string $code) => self::php('$p = unserialize(db_query("SELECT prefs FROM accounts WHERE acctid=?", true, [' . $s['acctid'] . '])[0]["prefs"], ["allowed_classes" => false]); ' . $code
                     . ' db_query("UPDATE accounts SET prefs=? WHERE acctid=?", true, [serialize($p), ' . $s['acctid'] . ']);');
                 $ages = " data-rz-ago-now='just now' data-rz-ago-m='m' data-rz-ago-h='h' data-rz-ago-d='d'";
                 foreach (['$p["timestamp"] = 0;' => '', '$p["timestamp"] = 1;' => '', '$p["timestamp"] = 2;' => $ages, 'unset($p["timestamp"]);' => $ages] as $code => $words) {
                     $prefs($code);
                     [, $page] = $this->request($s, 'village.php', 'GET', null, true);
-                    self::assertSame([$list . $words . '>'], $this->lists($page), $code);
+                    self::assertSame([$list . $words . $end], $this->lists($page), $code);
                 }
                 self::assertSame(1, preg_match("#<time class='rz-comment-time' datetime='[^']+'>[1-9][0-9]*d</time>#", $page, $time));
                 self::assertStringContainsString($time[0], $this->json($this->request($s, 'chatfeed.php?section=village&after=0')[1])['rows'][0]['html']);
                 self::php('foreach ([["just now", "g\'rade `4e\"ben"], ["d", " Tage"]] as [$in, $out]) db_query("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES (\'en\',\'datetime\',?,?,\'RzFeedAges\',\'1\')", true, [$in, $out]);');
                 try {
                     [, $page] = $this->request($s, 'village.php', 'GET', null, true);
-                    self::assertSame([$list . " data-rz-ago-now='g&#039;rade &#96;4e&quot;ben' data-rz-ago-m='m' data-rz-ago-h='h' data-rz-ago-d=' Tage'>"], $this->lists($page));
+                    self::assertSame([$list . " data-rz-ago-now='g&#039;rade &#96;4e&quot;ben' data-rz-ago-m='m' data-rz-ago-h='h' data-rz-ago-d=' Tage'" . $end], $this->lists($page));
                     self::assertMatchesRegularExpression("#<time [^>]*>[1-9][0-9]* Tage</time>#", $page);
                 } finally {
                     self::php('db_query("DELETE FROM translations WHERE author=\'RzFeedAges\'");');
@@ -478,25 +485,22 @@ final class LiveChatFeedTest extends TestCase
 
     // The pages.
 
-    /** @return list<string> the opening tag of each comment list on the page */
+    /** @return list<string> the opening tag of each comment list on the page, but for the address its own Refresh leads to */
     private function lists(string $page): array
     {
-        preg_match_all("/<ul class='rz-comments'[^>]*>/", $page, $found);
-        return $found[0];
+        preg_match_all("/<ul class='rz-comments rz-posts'[^>]*>/", $page, $found);
+        return preg_replace("/ data-rz-feed-refresh='[^']*'/", '', $found[0]);
     }
 
     /**
-     * The page's comment items by comment id: [class, inner markup as printed, its line breaks around it taken off].
+     * The page's posts by comment id: [class, inner markup as printed]. None of them has a reply.
      * @return array<int, array{0: string, 1: string}>
      */
     private function pageItems(string $page): array
     {
-        preg_match_all("#<li class='([^']*)'>\n(.*?)\n</li>#s", $page, $found, PREG_SET_ORDER);
+        preg_match_all("#<li class='([^']* rz-post)' id='rz-line-([0-9]+)'>(.*?)</li>(?=<li class='rz-comment|</ul>\s*<div class='rz-talkfoot'>)#s", $page, $found, PREG_SET_ORDER);
         $items = [];
-        foreach ($found as [, $class, $html]) {
-            if (!preg_match('/name="removecomment" value="([0-9]+)"/', $html, $id)) { self::fail('No Del form for the item: ' . $html); }
-            $items[(int)$id[1]] = [$class, $html];
-        }
+        foreach ($found as [, $class, $id, $html]) $items[(int)$id] = [$class, $html];
         return $items;
     }
 

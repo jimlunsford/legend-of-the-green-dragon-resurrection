@@ -490,10 +490,8 @@ that follows, which shows each change, from what to what, and what it will do; "
 
   Over a limit, the player is told what was not done, how long to wait and "Nothing was changed.", and a comment or
   message they typed is shown again so it is not lost. As with the sign-in limits, the waits end by themselves. 1.1.2's
-  own controls stay as they were: in each comment section except clan halls, a player who wrote half of the comments
-  the section shows from today waits until others post
-  (**Limit a player to half of a section's comments today** (`postinglimit`); staff are not limited), the same comment
-  twice in a row is dropped, a comment holds at most 200 characters, an inbox holds at most
+  own controls stay, but for its limit of half of what a place shows in a day, which is gone with its setting since `1.2.0`: the same comment
+  twice in a row is dropped, a comment holds at most 280 characters, an inbox holds at most
   **Most messages in an inbox** (`inboxlimit`, 50 by default, 1 to 10,000) messages, a message holds at most
   **Longest player mail in bytes** (`mailsizelimit`, 1,024 by default, 1 to 65,535), and a network address or a player
   may file at most 5 petitions a day. Anything beyond these, such as a CAPTCHA or limits at the web server, is yours:
@@ -516,6 +514,8 @@ Among the cleanups: referers not seen for a month (or for `expirecontent` days, 
 `expirecontent` days (180 by default) and petitions closed for 7 days, each with a line in the game log (Records, Game
 Log) when it deleted something. Until 1.1.0 these three went only when someone opened their pages. Open petitions and
 permanent bans are kept.
+What players say at the closed places (the clan halls, the Rock, the Hunter's Lodge, the Shades, Staff Chat and the notes
+on petitions) goes after `expirecontent` days too; what they say anywhere else stays until its author or staff take it down.
 
 Daily maintenance also runs the update check, at most once a day, while **Check for updates** is on (section 9, "The
 update check"). It is the only thing that runs it: no page a player or a staff member opens ever does.
@@ -1132,7 +1132,7 @@ days), shows no privacy notice and has no export of a player's data.
 | Sign-in name, character name, password (bcrypt hash only), email address and whether it is verified, sign-up date, last time on, the bio, the character's sex (a game choice), who referred the player, contributor points, preferences | `accounts` | until the character is deleted or expires: after 45 days without signing in, 10 for a character still at level 1, 1 for an account never signed in to (Settings, Sign-ups and accounts: `expireoldacct`, `expirenewacct`, `expiretrashacct`); an account with the flag "The account never expires" stays | deleting the character; character expiration |
 | The last network address the account came from (`lastip`, each request) and its browser ID (`uniqueid`, the `lgi` cookie's value) | `accounts` | as the account | as the account |
 | The last page the player saw, as the game drew it | `accounts_output` | as the account | as the account |
-| Comments, with author and time, and which comment one answers | `commentary` | 180 days (`expirecontent`) | daily maintenance; deleting the character deletes its comments and every answer to them |
+| What players say, with author and time, and which comment one answers | `commentary` | at the closed places (the clan halls, the Rock, the Hunter's Lodge, the Shades, Staff Chat, the notes on petitions and a module's own place that isn't public) 180 days (`expirecontent`); everywhere else for good | at the closed places daily maintenance; its author's own Take Down; staff; deleting the character deletes its comments and every answer to them |
 | Who likes which comment, and since when | `commentary_likes` | as long as the comment, or the staff's record of it | the player taking the like back; daily maintenance, once the comment is gone; deleting the character |
 | Which comment a player reported, the reason typed, the date, and the staff member who closed the report | `commentary_reports` | as long as the comment, or the staff's record of it | daily maintenance, once the comment is gone; its author taking the comment down; deleting the character |
 | When a player posted a comment they took down since, for the limit on comments | `commentary_taken` | an hour, until the next daily maintenance | daily maintenance; deleting the character |
@@ -1156,10 +1156,9 @@ days), shows no privacy notice and has no export of a player's data.
 | The browser ID cookie (`lgi`), set for every visitor, signed in or not | the visitor's browser, and `accounts` and `bans` | 365 days in the browser | the visitor |
 | The session cookie and the form cookie (`rzform`, 2 hours, for a visitor's forms before signing in); `setup.php`'s own session (`rzsetup`) while you install | the visitor's browser; a session file on your server for a signed-in player (section 1) | the session: until sign-out or time-out, and the file until the session folder's cleanup | sign-out; the session folder's cleanup |
 
-The cleanups of comments, deleted comments, the debug log and the game log run only while `expirecontent` is above 0;
+The cleanups of closed places' comments, deleted comments, the debug log and the game log run only while `expirecontent` is above 0;
 at 0 those are kept until someone deletes them. What hangs on a comment that is gone goes at either setting.
-The likes, reports, follows and blocks are empty until the pages that use them come (maintenance task 95 made only the
-tables). Daily maintenance must run for any of these cleanups (section 7).
+A like, a report, a follow and a block are a player's own doing at any place to talk. Daily maintenance must run for any of these cleanups (section 7).
 
 **Deleting a player's data.** The game removes a player's data by deleting the character: the player does it in
 Preferences while **Players may delete their own character** (`selfdelete`) is on (off after the install), or staff

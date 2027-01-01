@@ -747,6 +747,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT95-20270101.md](history/maintenance/MAINT95-20270101.md): maintenance task 95, the ground of the one feed: the eight parts, the
   upgrade step, the one rule for who sees what and how fast it is, who may act and who may speak, each action with its refusals, what was chosen,
   how the pages were compared, and the tests (2027-01-01).
+- [MAINT96-20270101.md](history/maintenance/MAINT96-20270101.md): maintenance task 96, the same post in every chat: the ten parts with their files and
+  tests, how a press works and what tells of it, every test that changed with why, the numbers, what was chosen and what was found and left alone
+  (2027-01-01).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

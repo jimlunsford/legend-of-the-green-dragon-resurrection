@@ -6793,7 +6793,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(f':`3{say}, "`#Hello <q>there`3"',q('SELECT comment FROM commentary WHERE section=? ORDER BY commentid DESC LIMIT 1',[f'clan-{a}'])[0]['comment'])
             # Since maintenance task 36 the say line is the verb beside the name, and the text sits under it, each escaped.
             status,body=request('clan.php');self.assertNotIn('<q>',body)
-            row=re.search(r"<li class='rz-comment[^']*'>(?:(?!</li>).)*Hello &lt;q&gt;there(?:(?!</li>).)*</li>",body,re.S);self.assertIsNotNone(row)
+            row=re.search(r"<li class='rz-comment[^']*' id='rz-line-\d+'>(?:(?!<div class='rz-post-acts'>).)*Hello &lt;q&gt;there(?:(?!<div class='rz-post-acts'>).)*<div class='rz-post-acts'>",body,re.S);self.assertIsNotNone(row)
             verb=re.search(r"<span class='rz-comment-verb'>(.*?)</span>",row.group(0),re.S);self.assertIsNotNone(verb)
             self.assertEqual(say,html.unescape(re.sub(r'<[^>]+>','',verb.group(1))))
             said=re.search(r"<div class='rz-comment-text'>(.*?)</div>",row.group(0),re.S);self.assertIsNotNone(said)
@@ -13100,8 +13100,8 @@ function MODULE_run() {
         return f'{minutes} minutes' if minutes<120 else f'{(minutes+59)//60} hours'
 
     def test_commentary_is_limited_over_time_http(self):
-        """Maintenance task 4 (Jim's decision J3): 1.1.2 had no limit over time on commentary (its posting share only hides
-        the form from a player who wrote half the comments shown). A player may post comment_post_limit comments (6) in
+        """Maintenance task 4 (Jim's decision J3): 1.1.2 had no limit over time on commentary (only its posting share, which
+        hid the form from a player who wrote half the comments shown, and which went with maintenance task 96). A player may post comment_post_limit comments (6) in
         comment_post_window seconds (60), every section together; the next is refused with 429 and Retry-After, in the
         game's frame with the way back to the page and the comment kept, escaped and read-only, and nothing is stored.
         The Message of the day's talk is counted with the rest and refused in its own frame. A game master's /game post
@@ -13114,7 +13114,7 @@ function MODULE_run() {
             player=f['player']
             def talk(body,page):
                 """The page's talk form, as a browser sends it."""
-                found=re.search(r'<form[^>]*action=[\'"]'+re.escape(page)+r'\?comment=1(?:#[^\'"]*)?[\'"][^>]*>(.*?)</form>',body,re.S)
+                found=re.search(r'<form[^>]*action=[\'"]'+re.escape(page)+r'\?comment=1(?:#[^\'"]*)?[\'"][^>]* class=[\'"]rz-talkform[\'"]>(.*?)</form>',body,re.S)
                 self.assertIsNotNone(found,page+' '+body[-3000:])
                 return {name:html.unescape(value) for name,value in re.findall(r'name=[\'"]([a-z_]+)[\'"][^>]*value=[\'"]([^\'"]*)',found.group(1))}
             def stored(): return [row['comment'] for row in self.query('SELECT comment FROM commentary WHERE author=? ORDER BY commentid',[player])]
@@ -13221,7 +13221,7 @@ function MODULE_run() {
             self.assertEqual(stored,f['account']('prefs'))
             # The village's talk: a comment form whose section was edited to one the page did not offer.
             square=village(body)
-            talk=re.search(r'<form[^>]*action=[\'"]village\.php\?comment=1[\'"][^>]*>(.*?)</form>',square,re.S).group(1)
+            talk=re.search(r'<form[^>]*action=[\'"]village\.php\?comment=1[\'"][^>]* class=[\'"]rz-talkform[\'"]>(.*?)</form>',square,re.S).group(1)
             fields={name:html.unescape(value) for name,value in re.findall(r'name=[\'"]([a-z_]+)[\'"][^>]*value=[\'"]([^\'"]*)',talk)}
             status,body=f['post']('village.php?comment=1',fields|{'insertcommentary':'Hello','section':'not-offered'})
             body=self._one_way_out(f,status,body,400,'Commentary','Invalid comment.','village.php','Degolburg Square')
@@ -13844,11 +13844,11 @@ function MODULE_run() {
                 self.assertIsNotNone(panel,village[-3000:]); as_text('the character panel',panel.group(0))
                 as_text('the header',re.search(r'<header class="rz-header">.*?</header>',village,re.S).group(0),colored=False)
                 # The village's talk, posted by its own form.
-                talk=re.search(r'<form[^>]*action=[\'"]village\.php\?comment=1[\'"][^>]*>(.*?)</form>',village,re.S).group(1)
+                talk=re.search(r'<form[^>]*action=[\'"]village\.php\?comment=1[\'"][^>]* class=[\'"]rz-talkform[\'"]>(.*?)</form>',village,re.S).group(1)
                 fields={name:html.unescape(value) for name,value in re.findall(r'name=[\'"]([a-z_]+)[\'"][^>]*value=[\'"]([^\'"]*)',talk)}
                 status,village=f['post']('village.php?comment=1',fields|{'insertcommentary':'Hello there'})
                 self.assertEqual(200,status,village[:1500])
-                said=re.search(r'<li class=["\']rz-comment[^>]*>(?:(?!</li>).)*Hello there',village,re.S)
+                said=re.search(r'<li class=["\']rz-comment[^>]*>(?:(?!<div class=["\']rz-post-acts).)*Hello there',village,re.S)
                 as_text('the talk',said.group(0))
                 # The Hall of Fame's gold ranking, where the player leads.
                 # Picked from the ranking's list and shown, as the browser asks for it (maintenance task 57; a menu's link until then).

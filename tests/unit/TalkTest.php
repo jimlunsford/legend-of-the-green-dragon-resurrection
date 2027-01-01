@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The talk's small rules (maintenance task 55; docs/UI-DESIGN-SPEC.md, "Commentary"): how old a comment is, in one number
- * (resurrection_ago(), lib/datetime.php); in which place of a list "New since you were here" stands
+ * (resurrection_ago(), lib/datetime.php); in which place of a list the line between new and old stands
  * (resurrection_comment_since(), lib/commentary.php); the words over the box (resurrection_talk_label()); and, since maintenance
  * task 89, that a long run in the talk is broken between letters and that a drunk's *hic* stands between them. The pages that
  * show them are played in tests/tooling/test_talk_http.py.
@@ -227,11 +227,11 @@ final class TalkTest extends TestCase
         }
     }
 
-    /** A line of talk the game adds to is cut to the 200 letters that are kept. */
-    public function testALineOfTalkTheGameAddsToIsCutToThe200LettersThatAreKept(): void
+    /** A line of talk the game adds to is cut to the 280 letters that are kept (maintenance task 96; 200 until then), or to as many as are asked for. */
+    public function testALineOfTalkTheGameAddsToIsCutToThe280LettersThatAreKept(): void
     {
         foreach ([...self::LETTERS, 'x', '`4', '``', '`é'] as $letter) {
-            $fit = intdiv(200, mb_strlen($letter, 'UTF-8'));
+            $fit = intdiv(280, mb_strlen($letter, 'UTF-8'));
             foreach ([$fit - 1, $fit] as $many) self::assertSame(str_repeat($letter, $many), resurrection_comment_kept(str_repeat($letter, $many)), "$many of $letter");
             foreach ([1, 2, 60] as $more) self::assertSame(str_repeat($letter, $fit), resurrection_comment_kept(str_repeat($letter, $fit + $more)), "$more over of $letter");
         }
@@ -239,15 +239,16 @@ final class TalkTest extends TestCase
         $kinds = [...self::LETTERS, ...str_split('abcdefgh ,.!:/'), '`4', '`0', '``', '`é'];
         for ($n = 0; $n < 400; $n++) {
             $line = '';
-            for ($many = mt_rand(90, 260); $many > 0; $many--) $line .= $kinds[mt_rand(0, count($kinds) - 1)];
+            for ($many = mt_rand(130, 360); $many > 0; $many--) $line .= $kinds[mt_rand(0, count($kinds) - 1)];
             $kept = resurrection_comment_kept($line);
             [$all, $those] = [self::letters($line), self::letters($kept)];
             self::assertSame(array_slice($all, 0, count($those)), $those, $line);
-            self::assertLessThanOrEqual(200, mb_strlen($kept, 'UTF-8'), $line);
+            self::assertLessThanOrEqual(280, mb_strlen($kept, 'UTF-8'), $line);
             // As much as fits.
-            if ($kept !== $line) self::assertGreaterThan(200, mb_strlen($kept . $all[count($those)], 'UTF-8'), $line);
+            if ($kept !== $line) self::assertGreaterThan(280, mb_strlen($kept . $all[count($those)], 'UTF-8'), $line);
         }
         self::assertSame('', resurrection_comment_kept(''));
+        self::assertSame('abc', resurrection_comment_kept('abcd', 3));
     }
 
     /**

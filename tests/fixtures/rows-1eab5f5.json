@@ -1,0 +1,30 @@
+{
+ "commit": "1eab5f5b613a98cab65de423b007c234fb7688ea",
+ "how": "test_moderation_pages_http.py, rows(), run on the code before maintenance task 96",
+ "pages": {
+  "moderate.php": {
+   "length": 23567,
+   "sha256": "d06307e17be14ced630c61b9b7ccabed90cc6d25d9decaab48c82943de945427"
+  },
+  "moderate.php?area=gardens&comscroll=0": {
+   "length": 7392,
+   "sha256": "003b463130da9d7bd08d0c12360590cce33103728a80f73af305550878777a7d"
+  },
+  "moderate.php?op=audit": {
+   "length": 1722,
+   "sha256": "e0a1dc063b1fbfb60c7c522031849eecee4d43f42d4ec19e658fc1cb44783fa6"
+  },
+  "runmodule.php?module=criersboard": {
+   "length": 9094,
+   "sha256": "4ff3b4e0c330d6c5cb59578fba695af61951031378ea18f88cdcb0c238e6e77c"
+  },
+  "runmodule.php?module=criersboard&op=yours": {
+   "length": 2890,
+   "sha256": "31f251a60645df08ec618219296adb5a9fc918a2ea7228c35e02a641c02d2da8"
+  },
+  "runmodule.php?module=criersboard&op=notices&id=N": {
+   "length": 3616,
+   "sha256": "cc01f083f2dc4f454e2adc2fa2e4c63130fb19082df4e5016cb2a07abd20d52f"
+  }
+ }
+}

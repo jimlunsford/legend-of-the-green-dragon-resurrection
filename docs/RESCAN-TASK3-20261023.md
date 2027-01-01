@@ -366,9 +366,20 @@ are not listed.
 | `lib/account_verify.php` | `db_identifier(db_prefix('accounts'))` | 7 | server | `db_identifier()` of a fixed table name (the verify mail's and the change request's account read, the change's read before its lock, since maintenance task 84, its lock and update, the duplicate address check). |
 | `lib/account_verify.php` | `implode(',', array_fill(0, count($purposes), '?'))` | 1 | server | One `?` placeholder per purpose of a fixed list given in the code; the purposes themselves are bound. |
 | `lib/char_expiration.php` | `$verified` | 1 | server | A fixed condition literal in the function, added while account mail is on (task 13c, F3): only verified addresses get the expiration warning. |
+| `lib/commentary.php` | `resurrection_posts_marks($posts)` | 1 | server | Placeholders, one per post a request of the chat feed names, at most 100 (`lib/post_view.php`, maintenance task 96); the numbers are bound. |
+| `lib/game_settings.php` | `$old` | 1 | server | The fixed condition of `resurrection_old_talk()` (`lib/posts.php`, maintenance task 96), one placeholder per place whose talk stays; the date and the places are bound. |
 | `lib/gamelog_view.php` | `$where` | 1 | server | Maintenance task 17: the fixed `WHERE` of `resurrection_game_log_where()` without the category, for the category counts; its values are bound. |
 | `lib/gamelog_view.php` | `implode(' AND ', $terms)` | 1 | server | Maintenance task 17: fixed terms (`g.category = ?`, `g.date >= ?`, `g.date < ?`, `g.message LIKE ? ESCAPE '!'`), placeholders only; every value is checked by `resurrection_game_log_filters()` and bound. |
 | `lib/module_manager.php` | `db_identifier(db_prefix($table))` | 1 | server | Maintenance task 17: `db_identifier()` of a table named in the fixed `RESURRECTION_MODULE_UNINSTALL_STEPS` list (`bounty`, `drinks`), counted for Uninstall's question after `information_schema` (bound) says it exists. |
+| `lib/newday/newday_runonce.php` | `$old` | 1 | server | The fixed condition of `resurrection_old_talk()` (`lib/posts.php`, maintenance task 96), one placeholder per place whose talk stays; the date and the places are bound. |
+| `lib/post_view.php` | `$where` | 1 | server | The rest of a query of `resurrection_posts_read()`, fixed text and placeholders from its callers in the same file and in `lib/commentary.php`; the values are bound. Maintenance task 96. |
+| `lib/post_view.php` | `resurrection_posts_from()` | 3 | server | The tables of the rule (`lib/posts.php`), as in `lib/commentary.php`. Maintenance task 96. |
+| `lib/post_view.php` | `resurrection_posts_marks($ids)` | 1 | server | Placeholders, one per number (`lib/post_view.php`, maintenance task 96); the numbers are bound. |
+| `lib/post_view.php` | `resurrection_posts_marks($lines)` | 1 | server | Placeholders, one per number (`lib/post_view.php`, maintenance task 96); the numbers are bound. |
+| `lib/post_view.php` | `resurrection_posts_marks($posts)` | 1 | server | Placeholders, one per number (`lib/post_view.php`, maintenance task 96); the numbers are bound. |
+| `lib/post_view.php` | `resurrection_posts_marks($whole)` | 1 | server | Placeholders, one per number (`lib/post_view.php`, maintenance task 96); the numbers are bound. |
+| `lib/post_view.php` | `resurrection_posts_shown()` | 3 | server | The rule's condition (`lib/posts.php`), as in `lib/commentary.php`. Maintenance task 96. |
+| `lib/posts.php` | `implode(',', array_fill(0, count($kept), '?'))` | 1 | server | Placeholders, one per place whose talk stays (`resurrection_kept_places()`); the places are bound. Maintenance task 96. |
 | `lib/prefs_email.php` | `db_identifier(db_prefix('account_tokens'))` | 1 | server | `db_identifier()` of a fixed table name (whether an address change is waiting for its link); the account ID and the time are bound. |
 | `lib/prefs_email.php` | `db_identifier(db_prefix('accounts'))` | 1 | server | `db_identifier()` of a fixed table name (the same count's account join). |
 | `lib/accounts.php` | `implode(',', array_fill(0, count($values), '?'))` | 1 | server | Placeholders; the values are bound. |
@@ -387,11 +398,8 @@ are not listed.
 | `lib/charcleanup.php` | `implode(',', array_fill(0, count($chunk), '?'))` | 1 | server | Placeholders, one per primary key of a chunk of at most 500 that a read found; the keys are bound. |
 | `lib/charcleanup.php` | `implode(',', array_fill(0, count($purposes), '?'))` | 1 | server | Placeholders, one per purpose of the constant `RESURRECTION_ACCOUNT_MAIL_PURPOSE_LIMITS`; the purposes are bound. |
 | `lib/clan_authority.php` | `$lock ? ' FOR UPDATE' : ''` | 2 | server | Fixed lock clause chosen by a boolean argument. |
-| `lib/commentary.php` | `$cid` | 2 | server | `(int)` of the session's last comment ID. |
-| `lib/commentary.php` | `$limit` | 1 | server | `max(1, min(100, (int)$limit))` of the caller's fixed page size. |
-| `lib/commentary.php` | `max(1, min(100, (int)$limit))` | 1 | server | Integer 1 to 100 from the caller's fixed page size. |
-| `lib/commentary.php` | `resurrection_posts_from()` | 4 | server | The tables of the rule for what a player sees (`lib/posts.php`, maintenance task 95): fixed text, each table through `db_prefix()` of a literal name. |
-| `lib/commentary.php` | `resurrection_posts_shown()` | 4 | server | The rule's condition (`lib/posts.php`, maintenance task 95): fixed text, its table through `db_prefix()` of a literal name, and the reader bound. |
+| `lib/commentary.php` | `resurrection_posts_from()` | 3 | server | The tables of the rule for what a player sees (`lib/posts.php`, maintenance task 95): fixed text, each table through `db_prefix()` of a literal name. |
+| `lib/commentary.php` | `resurrection_posts_shown()` | 3 | server | The rule's condition (`lib/posts.php`, maintenance task 95): fixed text, its table through `db_prefix()` of a literal name, and the reader bound. |
 | `lib/commentary_security.php` | `implode(',', array_fill(0, count($ids), '?'))` | 2 | server | Placeholders, one per comment a press names (`resurrection_comments_theirs()`, maintenance task 89: at most 100 of a page, or the one of "Del"); the numbers are bound. Since maintenance task 95 also in the read of whom a ban may meet (`resurrection_moderate_comments()`), of the same numbers, bound. |
 | `lib/configuration_descriptors.php` | `$bounded('oldmail')` | 1 | not SQL | Game Settings' declaration of `oldmail` (Maintenance task 12): its label, "Delete player mail older than this many days", then its bounds from `resurrection_bounded_settings()` (`int,1,3650`), not a query: the scan reads the label's first word as an SQL statement. The file holds no SQL text. |
 | `lib/content_editor.php` | `$lock ? ' FOR UPDATE' : ''` | 1 | server | Fixed lock clause chosen by a boolean argument. |
@@ -459,7 +467,7 @@ are not listed.
 | `lib/mount_companion_editor.php` | `implode(',', array_keys($values))` | 1 | server | The form's declared columns (`RESURRECTION_MOUNT_*`, `RESURRECTION_COMPANION_*` and fixed names), never request keys. |
 | `lib/mount_companion_editor.php` | `implode(',', array_map(static fn (string $key) => "$key=?", array_keys($values)))` | 1 | server | The form's declared columns with placeholders; the values are bound. |
 | `lib/newday/newday_runonce.php` | `$timestamp` | 2 | server | `date()` output. |
-| `lib/newday/newday_runonce.php` | `date("Y-m-d H:i:s",strtotime("-".getsetting("expirecontent",180)." days"))` | 2 | server | `date()` output. |
+| `lib/newday/newday_runonce.php` | `date("Y-m-d H:i:s",strtotime("-".getsetting("expirecontent",180)." days"))` | 1 | server | `date()` output. |
 | `lib/newday/newday_runonce.php` | `date("Y-m-d H:i:s",strtotime("-".getsetting("oldmail",14)."days"))` | 1 | server | `date()` output. |
 | `lib/newday/newday_runonce.php` | `date("Y-m-d")` | 1 | server | `date()` output. |
 | `lib/newday_daily.php` | `$suffix` | 6 | server | Empty or the fixed ` FOR UPDATE`. |
@@ -554,6 +562,7 @@ are not listed.
 | `referers.php` | `$order` | 1 | server | From the fixed seven-entry sort table, chosen by the checked `sort`. |
 | `referers.php` | `$siteorder` | 1 | server | From the fixed seven-entry sort table, chosen by the checked `sort`. |
 | `src/Mail/SmtpClient.php` | `$from` | 1 | not SQL | The SMTP envelope command `MAIL FROM:<...>` written to the mail server (maintenance task 6), not a query: the scan reads its upper-case `FROM` as a clause. The address has passed `resurrection_mail_address_valid()` and the client's own check (no space, control character, `<` or `>`). |
+| `upgrades/0019-half-of-a-place.php` | `$settings` | 2 | server | `db_identifier(db_prefix('settings'))`, a fixed table name through the validating quoter. Maintenance task 96. |
 | `viewpetition.php` | `$sort` | 1 | server | Repeated fixed ` WHEN ? THEN ?`; the status values are bound. |
 | `village.php` | `$newestplayer` | 1 | server | The `newestplayer` setting, written only by `create.php` as the new account's integer ID (not in the settings editor); the page also requires a non-zero integer. |
 | `upgrades/0001-account-mail.php` | `$tail` | 2 | server | The fixed table options (`ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`) of the step's two literal CREATE TABLE statements. |

@@ -6,9 +6,10 @@ docs/history/maintenance/MAINT76-20261228.md).
 - What a press does and says: deleting, with a ban and without, putting back, blocking and unblocking, taking down and keeping, each back
   on the page it was made on by a 303, whatever is gone, changed or refused meanwhile.
 - The ways back from a bio, to the place and the page of it, or to an account with its petition.
-- The hooks of the list, and the talk of every other page byte for byte as it was at 662c94e (tests/fixtures/talk-662c94e.json).
+- The hooks of the list; the lists of Moderation and of The Crier's Board byte for byte as they were at 1eab5f5 (tests/fixtures/rows-1eab5f5.json), and the talk
+  of every other page as maintenance task 96 drew it (tests/fixtures/talk-maintenance-96.json).
 - The pages in an older template and in the safe frame.
-- Deleting a line asks for the place it was said in, from Moderation and by "Del" on any page; the record opens for its own flag alone; and a
+- Deleting a line asks for the place it was said in, from Moderation and by a post's "Delete" on any page; the record opens for its own flag alone; and a
   ban by a staff member with a long name (maintenance task 89).
 
 The fixtures are test_fight_page_http.py's: its players, its pinned clock and its tree. A module of this file's adds a place, writes down the
@@ -30,7 +31,8 @@ from test_account_recovery_http import PASSWORD
 from test_anonymous_sessions_http import Browser, Forms
 
 ROOT = Path(__file__).resolve().parents[2]
-RECORD = ROOT / 'tests' / 'fixtures' / 'talk-662c94e.json'
+RECORD = ROOT / 'tests' / 'fixtures' / 'talk-maintenance-96.json'
+ROWS = ROOT / 'tests' / 'fixtures' / 'rows-1eab5f5.json'
 MODULE = 'resurrectionmoderationfixture'
 HOOKS = ('moderate', 'blockcommentarea', 'collapse{', 'viewcommentary', '}collapse', 'insertcomment')
 CODE = r"""<?php
@@ -660,7 +662,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
 
     def test_deleting_a_line_asks_for_the_place_it_was_said_in(self):
         """Whose a clan hall's line and a petition's are, for "Delete" and "Delete and Ban" on Moderation, which keeps to the places it offers, and for
-        "Del" on any page. A press with one line that isn't theirs changes nothing and bans nobody."""
+        the "Delete" in a post's dots on any page ("Del" until maintenance task 96). A press with one line that isn't theirs changes nothing and bans nobody."""
         author, rude = self.someone('ModeHallSays'), self.someone('ModeRude')
         one, two = self.clan(), self.clan('The Other Order', 'OTHR')
         halls, petitions = COMMENTS | ACCOUNTS | CLANS, COMMENTS | ACCOUNTS | PETITIONS
@@ -682,7 +684,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
                         if press == 'Del':
                             # The same press for each of them.
                             body = self.show(keeper, 'gardens.php', 'The Gardens')
-                            action, sent = next((at, dict(found)) for at, found in self.forms(body) if dict(found).get('removecomment') == str(shown))
+                            action, sent = self.dots(body, shown)
                             sent['removecomment'] = str(line)
                             wanted, ids = may, {line}
                         else:
@@ -693,7 +695,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
                         status, headers, body = keeper.request(html.unescape(action), sent)
                         left = {int(row['commentid']) for row in self.query('SELECT commentid FROM commentary')}
                         if wanted:
-                            self.assertIn(status, (200, 303), words(body)[:900])
+                            self.assertEqual(303, status, words(body)[:900])
                             self.assertEqual({shown, line} - ids, left)
                             self.assertEqual(2 if press == 'Delete and Ban' else 0, len(self.query('SELECT uniqueid FROM bans')))
                         else:
@@ -701,10 +703,12 @@ class ModerationPagesHttpTests(unittest.TestCase):
                             self.assertEqual(before, self.world())
                             self.assertNotIn('Said there.', body)
 
-    def forms(self, body):
-        found = Forms()
-        found.feed(body)
-        return found.forms
+    def dots(self, body, line):
+        """The "Delete" in a post's dots: where the page's one form of a talk's buttons goes, and what it sends with that one pressed."""
+        button = re.search(rf"<button type='submit' form='(rz-press-[A-Za-z0-9_-]+)' name='removecomment' value='{line}'>Delete</button>", body)
+        self.assertIsNotNone(button, 'the line has no Delete')
+        action, inside = re.search(rf"(?s)<form id='{button[1]}' class='rz-press' method='POST' action='([^']*)' hidden>(.*?)</form>", body).groups()
+        return action, {**dict(re.findall(r"""<input type=['"]hidden['"] name=['"]([^'"]+)['"] value=['"]([^'"]*)['"]""", inside)), 'removecomment': str(line)}
 
     def test_a_line_is_deleted_where_it_stands(self):
         """From the hall by one of its own and from a petition by who handles them, each on the page that shows the line."""
@@ -717,8 +721,10 @@ class ModerationPagesHttpTests(unittest.TestCase):
             with self.subTest(place=place):
                 line, other = self.says(place, author, 'Not here.'), self.says(place, author, 'This stays.')
                 body = self.show(keeper, address)
-                action, fields = next((at, dict(found)) for at, found in self.forms(body) if dict(found).get('removecomment') == str(line))
-                self.page(keeper.request(html.unescape(action), fields))
+                action, fields = self.dots(body, line)
+                status, headers, _ = keeper.request(html.unescape(action), fields)
+                self.assertEqual(303, status)
+                self.assertNotIn('Not here.', self.page(keeper.request(headers['Location'].split('#')[0])))
                 self.assertEqual([other], [int(row['commentid']) for row in self.query('SELECT commentid FROM commentary WHERE section=?', [place])])
                 self.assertEqual([(keeper.acctid, line, place)], [(who, int(row['commentid']), row['section']) for who, row in self.deleted() if int(row['commentid']) == line])
 
@@ -1195,18 +1201,55 @@ class ModerationPagesHttpTests(unittest.TestCase):
             for address in ('village.php', 'gardens.php', 'gardens.php?comscroll=1', 'rock.php', 'inn.php?op=converse', 'motd.php', *(('superuser.php?op=chat', 'viewpetition.php?op=view&id=4') if flags else ())):
                 body = self.show(client, address)
                 start = body.index("<a name='")
-                talk = body[start:body.index('</nav>', body.index("<nav class='rz-pager'", start))]
-                for pattern, name in ((r'name="csrf_token" value="[^"]*"', 'TOKEN'), (r'(?<=[?&])c=[0-9-]+', 'c=N'), (r"(?<=name='counter' value=')\d+", 'N'), (r'char=\d+', 'char=N'), (r'(?<=name="removecomment" value=")\d+', 'N'),
+                talk = body[start:body.index('</p></div>', body.index("<div class='rz-talkfoot'>", start))]
+                for pattern, name in ((r'name="(?:csrf|action)_token" value="[^"]*"', 'TOKEN'), (r"value='([a-z]+):\d+'", r"value='\1:N'"), (r'(?<=rz-line-)\d+|(?<=rz-reply-)\d+', 'N'), (r'(?<=[?&;])c=[0-9-]+', 'c=N'), (r"(?<=name='counter' value=')\d+", 'N'), (r'char=\d+', 'char=N'), (r'(?<=name="removecomment" value=")\d+', 'N'),
                                       (r"(?<=data-rz-feed-after=')\d+", 'N'), (r"datetime='[^']*'", 'WHEN'), (r'\?v=[0-9a-f]{12}', ''), (r'(?<=value="|value=\')\d+(?=["\'])', 'N')):
                     talk = re.sub(pattern, name, talk)
                 found[f'{who} {address}'] = talk
         return found
 
     def test_the_talk_of_every_other_page_is_byte_for_byte_as_it_was(self):
-        """tests/fixtures/talk-662c94e.json has a hash of each, and its first and last words, made by this test on the code before this task."""
+        """tests/fixtures/talk-maintenance-96.json has a hash of each, made by this test on the code of maintenance task 96, which drew the talk anew. Until
+        then it was talk-662c94e.json, from the code before task 76, which changed Moderation alone."""
         found = {page: {'length': len(talk), 'sha256': hashlib.sha256(talk.encode()).hexdigest()} for page, talk in self.talks().items()}
         self.assertEqual(json.loads(RECORD.read_text())['pages'], found)
         self.assertEqual(14, len(found))
+
+    def rows(self):
+        """Each list of Moderation's and of The Crier's Board's with a line of every kind in it, as its markup, less tokens and the numbers the database gave."""
+        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        author = self.someone('ModeTalker', name='`2Page `&Talker`0', clanid=self.clan(), clanrank=20)
+        long = 60 * 24 * 3
+        keeper = self.staff('ModeRows', COMMENTS | ACCOUNTS | AUDIT, laston=self.at(long + 95))
+        for section in ('village', 'gardens', 'inn', 'motd'):
+            for n, words_ in enumerate((':waves.', '/gameA bell.', 'Plain `4red`0 & <b>.', '::nods', ':`3shouts, "`#Oi`3"', 'Mine.', 'After.')):
+                line = self.says(section, 0 if n == 1 else keeper.acctid if n == 5 else author, words_, long + 100 - n)
+            self.query('INSERT INTO commentary (section,author,comment,postdate,parent) VALUES (?,?,?,?,?)', [section, author, 'An answer.', self.at(long + 90), line])
+        for who, words_ in ((author, 'Out of `4one`0.'), (0, '/gameHush.'), (author, ':bows.')):
+            self.record(keeper.acctid, who, words_, minutes=long)
+        for n in range(3):
+            notice = self.pin((author, keeper.acctid, author)[n], f'Notice {n}, `%pink`0 & <i>.', minutes=long + 10 - n)
+            for reply in range(n + 1):
+                self.pin((keeper.acctid, author)[reply % 2], f'Reply {reply}.', notice, long + 5 - reply)
+        self.does('adds')
+        found = {}
+        for address in ('moderate.php', 'moderate.php?area=gardens&comscroll=0', 'moderate.php?op=audit', BOARD.split('&')[0], BOARD.split('&')[0] + '&op=yours', f'{BOARD.split("&")[0]}&op=notices&id={author}'):
+            # The board's tabs are a page of the game's, and the record's lines are its own rows; each list ends where the page prints on.
+            lists = re.findall(r"(?s)<ul class='rz-comments rz-mrows'>.*?</ul>|<ul class='rz-comments rz-notices'>.*?</ul>\n", self.show(keeper, address))
+            self.assertEqual(1, len(lists), address)
+            markup = lists[0]
+            for pattern, name in ((r"""name=(['"])(?:csrf|action)_token\1 value=(['"])[^'"]*\2""", 'TOKEN'), (r'(?<=[?&;])c=[0-9-]+', 'c=N'), (r'(char|userid|id)=\d+', r'\1=N'), (r'comment([-\[])\d+', r'comment\1N'),
+                                  (r'mod([-\[])\d+', r'mod\1N'), (r"(?:datetime|title)='[0-9][^']*'", 'WHEN'), (r'\?v=[0-9a-f]{12}', ''), (r'(?<=value="|value=\')\d+(?=["\'])', 'N'), (r'(criersboard-reply-[a-z]+-)\d+', r'\1N')):
+                markup = re.sub(pattern, name, markup)
+            found[re.sub(r'id=\d+', 'id=N', address)] = markup
+        return found
+
+    def test_the_moderators_lists_and_the_boards_are_byte_for_byte_as_they_were(self):
+        """A post is drawn by lib/post_view.php since maintenance task 96; these lists keep the chat's old row. tests/fixtures/rows-1eab5f5.json has a hash of each, made by this test on
+        the code before that task."""
+        found = {page: {'length': len(rows), 'sha256': hashlib.sha256(rows.encode()).hexdigest()} for page, rows in self.rows().items()}
+        self.assertEqual(json.loads(ROWS.read_text())['pages'], found)
+        self.assertEqual(6, len(found))
 
     # The frames -----------------------------------------------------------------------------------------------------
 

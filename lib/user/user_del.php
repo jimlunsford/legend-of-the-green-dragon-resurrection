@@ -19,7 +19,7 @@ if ($row !== null) {
 	page_header("Accounts");
 	require_once("lib/admin_table.php");
 	$lines = [
-		translate_inline("Deleted: the account and what exists only about the player: its saved page, comments, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, its petitions with the staff's discussion of them, and its account mail log rows older than a day."),
+		translate_inline("Deleted: the account and what exists only about the player: its saved page, comments and the replies to them, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, its petitions with the staff's discussion of them, and its account mail log rows older than a day."),
 		translate_inline("Kept without the player: what other players and staff rely on. A deleted comment kept for the moderation history shows \"Deleted character\" as its author, and so do the creatures, taunts, translations and modules a deleted staff member wrote or installed. Debug log lines about another account, petitions the player closed, clan and Message of the day texts the player wrote and game log lines stay, with the account taken out."),
 		translate_inline("Kept as they are: bans, so a ban outlives the account it was made for; and the lines that record the deletion and name the player: the Daily News line and your debug log line."),
 		translate_inline("This cannot be undone."),

@@ -1,0 +1,62 @@
+{
+ "commit": "maintenance task 96",
+ "how": "test_moderation_pages_http.py, talks(), run on the code of maintenance task 96",
+ "pages": {
+  "player village.php": {
+   "length": 34930,
+   "sha256": "c3b71645db30d4e57b66600101461ce9c907d487f6c2dc1e9f18aa10a4ec6ab4"
+  },
+  "player gardens.php": {
+   "length": 35002,
+   "sha256": "7e1587f6700a0abef2dec13cb8555e4902ec3560d5be569e8f8fb41310538244"
+  },
+  "player gardens.php?comscroll=1": {
+   "length": 1928,
+   "sha256": "7570d0ac7542928fd9ab75ab591b5dccaf2047ef2e688a0c541005e1da4e6a1f"
+  },
+  "player rock.php": {
+   "length": 34969,
+   "sha256": "1ad698ce6a9764990479823710f06917f0fa444e8570506853e72ec9d3a995bc"
+  },
+  "player inn.php?op=converse": {
+   "length": 34990,
+   "sha256": "bc7d8c8245bd6acda08377adec876cd7208e02440ac408ed7c12ed8e5023c139"
+  },
+  "player motd.php": {
+   "length": 28732,
+   "sha256": "fdcf3da24b6976e57f0420ecebb181c8fadde4194ce9f6df55e8fd2f5cd123bd"
+  },
+  "moderator village.php": {
+   "length": 36598,
+   "sha256": "8b82c41844c01cfe6d245d79327d418587dfbd2b9aa7c0df304603bf3509c346"
+  },
+  "moderator gardens.php": {
+   "length": 36670,
+   "sha256": "c01d5b89158911df749f16d28a6d0763f1d9d64498b4db3b4a1757da0aca2326"
+  },
+  "moderator gardens.php?comscroll=1": {
+   "length": 1929,
+   "sha256": "a6963c2f3087ec7e937de540350bdb68ca9adb0ff842c1c5caadd4a2ec201991"
+  },
+  "moderator rock.php": {
+   "length": 36649,
+   "sha256": "52e7cbec038a3a561127d202c4540883ee15ff0d8d929870dac883a18aff5573"
+  },
+  "moderator inn.php?op=converse": {
+   "length": 36610,
+   "sha256": "b754fb5285e3833f0cae686874dbc8a58be0b9eb7dee3773789e9227c52e477b"
+  },
+  "moderator motd.php": {
+   "length": 30166,
+   "sha256": "567b6f659bd62a8b119716c95c747c15b4aea30952b966baa34eb01aefd64b5a"
+  },
+  "moderator superuser.php?op=chat": {
+   "length": 37110,
+   "sha256": "a4b7e946f3003e3e662baa86bb53cf4c6bae3a27e484490068023bf4d3f85f6b"
+  },
+  "moderator viewpetition.php?op=view&id=4": {
+   "length": 37080,
+   "sha256": "2cc5d60f951d883c541b503e9758cfddbb853e7255cab223accfde1ffc56fceb"
+  }
+ }
+}

@@ -727,17 +727,21 @@ class VillagePageHttpTests(unittest.TestCase):
         self.assertIn('Well met.', body)
         self.assertEqual(('In the Square', 'forest.php'), (sight(body)[0], gate(body)[0]))
         self.assertEqual(['Well met.'], [row['comment'] for row in self.query("SELECT comment FROM commentary WHERE section='village'")])
-        action, inside = re.search(r'<form action="([^"]*)" method="POST" class="rz-inline">(.*?)</form>', body, re.S).groups()
-        fields = {name: html.unescape(value) for name, value in re.findall(r'name="([a-z_]+)" value="([^"]*)"', inside)}
-        body = self.page(me.request(html.unescape(action), fields), 200, 'Degolburg Square')
+        # Delete stands among the line's dots since maintenance task 96, a button of the talk's one form, and answers with the page again.
+        action, inside = re.search(r"<form id='rz-press-village' class='rz-press' method='POST' action='([^']*)' hidden>(.*?)</form>", body, re.S).groups()
+        fields = {name: html.unescape(value) for name, value in re.findall(r'''name=['"]([a-z_]+)['"] value=['"]([^'"]*)['"]''', inside)}
+        [number] = re.findall(r"<button type='submit' form='rz-press-village' name='removecomment' value='(\d+)'>Delete</button>", body)
+        status, headers, _ = me.request(html.unescape(action), {**fields, 'removecomment': number})
+        self.assertEqual((303, 'village.php?refresh=1'), (status, headers['Location'].split('&c=')[0].split('#')[0]))
+        body = self.page(me.request(headers['Location'].split('#')[0]), 200, 'Degolburg Square')
         self.assertNotIn('Well met.', body)
         self.assertEqual([], self.query("SELECT comment FROM commentary WHERE section='village'"))
         for n in range(30):
             self.query("INSERT INTO commentary (section,author,comment,postdate) VALUES ('village',?,?,NOW())", [me.acctid, f'c{n:02}'])
         body = self.village(me, 'village.php?refresh=1')
-        older = dict((words, html.unescape(link)) for link, words in re.findall(r"<a class='button' href=\"([^\"]*)\"(?: data-rz-refresh)?>([^<]*)</a>", body))['Older']
+        older = dict((words, html.unescape(link)) for link, words in re.findall(r"<a class='button' href='([^']*)'>([^<]*)</a>", body))['Older']
         body = self.page(me.request(older.split('#')[0]), 200, 'Degolburg Square')
-        self.assertEqual([f'c{n:02}' for n in range(5)], re.findall(r'\bc\d\d\b', ''.join(re.findall(r"<ul class='rz-comments'.*?</ul>", body, re.S))))
+        self.assertEqual([f'c{n:02}' for n in reversed(range(5))], re.findall(r'\bc\d\d\b', ''.join(re.findall(r"<ul class='rz-comments rz-posts'.*?<div class='rz-talkfoot'>", body, re.S))))
         self.assertEqual('In the Square', sight(body)[0])
         self.assertNotIn('Something Special!', body)
 

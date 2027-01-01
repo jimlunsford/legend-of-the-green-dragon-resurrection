@@ -53,6 +53,9 @@ const RESURRECTION_MAIL_FROM_NAME_LENGTH = 64;
  */
 const RESURRECTION_SETTING_LENGTH = \Resurrection\Http\SettingDescriptor::LETTERS;
 
+/** The names of settings that hold a comma, by their key: a declaration ends its name at the first one. */
+const RESURRECTION_GAME_SETTINGS_NAMES = ['expirecontent' => "Delete closed rooms' talk, and news, older than this many days"];
+
 /** The seconds between two choices of "Start each day later by" (lib/configuration_descriptors.php declares the same step). */
 const RESURRECTION_GAME_SETTINGS_LATER_STEP = 300;
 
@@ -83,7 +86,7 @@ function resurrection_game_settings_items(array $layout): array {
         $declaration = (string)(is_array($declaration) ? $declaration[0] ?? '' : $declaration);
         $parts = array_map('trim', explode(',', explode('|', $declaration, 2)[0]));
         if (is_string($key)) {
-            $groups[$group][] = ['kind' => ($parts[1] ?? '') === 'viewonly' ? 'read' : 'set', 'key' => $key, 'text' => $parts[0]];
+            $groups[$group][] = ['kind' => ($parts[1] ?? '') === 'viewonly' ? 'read' : 'set', 'key' => $key, 'text' => RESURRECTION_GAME_SETTINGS_NAMES[$key] ?? $parts[0]];
         } elseif (($parts[1] ?? '') === 'title') {
             $group = $names[$parts[0]] ?? throw new DomainException('A group Settings does not have.');
             $groups[$group] = [];
@@ -142,7 +145,6 @@ function resurrection_game_settings_help(): array {
         // Talk and Player Mail
         'soap' => 'Yes: words on the Rude Words list (World, Rude Words) are masked in comments, bios and player mail, and a sign-up name that holds one is refused. A player may choose in Preferences to read their mail unfiltered. Words of 45 or more letters are broken up in comments whatever this says. Default: Yes.',
         'maxcolors' => 'When a comment reaches this many color codes, that code and the rest of the comment lose their colors; the text stays. From 5 to 40 (the default is 10).',
-        'postinglimit' => 'Yes: in each comment section except clan halls, a player who wrote half of the comments the section shows from today waits until others post. Staff are not limited. Default: Yes.',
         'comment_post_limit' => 'Past this many, a comment is refused until the time below has passed.',
         'comment_post_window' => '',
         'officermoderate' => 'Yes: a staff member who may moderate comments, and is an officer of a clan, may moderate that clan\'s hall even without the right to moderate every clan hall. Default: No.',
@@ -239,7 +241,7 @@ function resurrection_game_settings_help(): array {
         'refereraward' => 'The points, spent at the Hunter\'s Lodge, a player earns when someone they referred reaches the level below (or makes a dragon kill). Default: 25.',
         'referminlevel' => 'Default: 4.',
         // Housekeeping
-        'expirecontent' => 'Daily maintenance deletes comments, moderated comments and news older than this. While it is above 0 it also deletes debug log lines older than a tenth of it, game log lines older than a month, and stored module settings and preferences that their modules no longer declare. 0 keeps all of these. Referrer records go when not seen for this long or for a month, whichever is shorter, whatever this says. Default: 180.',
+        'expirecontent' => 'Daily maintenance deletes news, deleted comments and what was said at closed places (the clan halls, the Rock, the Hunter\'s Lodge, the Shades, Staff Chat and the notes on petitions) when they are older than this. What is said at the other places stays until its author or staff take it down. While it is above 0 it also deletes debug log lines older than a tenth of it, game log lines older than a month, and stored module settings and preferences that their modules no longer declare. 0 keeps all of these. Referrer records go when not seen for this long or for a month, whichever is shorter, whatever this says. Default: 180.',
         'oldmail' => 'Daily maintenance deletes player mail, read or unread, older than this. Players see this number in their inbox.',
         'expiretrashacct' => 'Account expiry deletes an account made this many days ago that has never signed in. The sign-up page tells new players this number. 0 keeps them. Default: 1.',
         'expirenewacct' => 'Account expiry deletes an account still at level 1 with no dragon kills that has not signed in for this many days. 0 keeps them. Default: 10.',
@@ -578,6 +580,9 @@ function resurrection_game_settings_schema(array $layout): array {
     foreach (resurrection_core_defaults() as $key => $default) {
         if (isset($schema[$key])) $schema[$key]['default'] = $default;
     }
+    foreach (RESURRECTION_GAME_SETTINGS_NAMES as $key => $name) {
+        if (isset($schema[$key])) $schema[$key]['label'] = $name;
+    }
     foreach (['villagename', 'innname'] as $key) {
         if (isset($schema[$key])) $schema[$key]['chars'] = RESURRECTION_LOCATION_LENGTH;
     }
@@ -876,17 +881,19 @@ function resurrection_game_settings_effects(array $schema, array $before, array 
                 $older = static function (int $days) use ($now): array {
                     if ($days <= 0) return [0, 0];
                     $cutoff = date('Y-m-d H:i:s', (int)strtotime('-' . $days . ' days', $now));
-                    return [resurrection_game_settings_count('SELECT COUNT(*) AS n FROM ' . db_prefix('commentary') . ' WHERE postdate<?', [$cutoff]),
+                    require_once __DIR__ . '/posts.php';
+                    [$old, $values] = resurrection_old_talk($cutoff);
+                    return [resurrection_game_settings_count('SELECT COUNT(*) AS n FROM ' . db_prefix('commentary') . ' WHERE ' . $old, $values),
                         resurrection_game_settings_count('SELECT COUNT(*) AS n FROM ' . db_prefix('news') . ' WHERE newsdate<?', [$cutoff])];
                 };
                 if ($days <= 0) {
-                    $lines[] = 'Daily maintenance will stop deleting comments, news and logs by age: they are kept for good. Referrer records still go when not seen for a month.';
+                    $lines[] = 'Daily maintenance will stop deleting news, deleted comments, what was said at closed places and logs by age: they are kept for good. What is said at the other places stays either way, until its author or staff take it down. Referrer records still go when not seen for a month.';
                 } else {
                     [$comments, $news] = $older($days);
                     [$commentsNow, $newsNow] = $older((int)$old);
-                    $lines[] = 'Daily maintenance will delete comments, moderated comments and news older than ' . $days . ' days, debug log lines older than '
-                        . (int)round($days / 10) . ' days, game log lines older than a month, and referrer records not seen for ' . $days . ' days or a month, whichever is shorter.';
-                    $lines[] = 'At its next run that is ' . $plural($comments, 'comment', 'comments') . ' and ' . $plural($news, 'news line', 'news lines')
+                    $lines[] = 'Daily maintenance will delete news, deleted comments and what was said at closed places (the clan halls, the Rock, the Hunter\'s Lodge, the Shades, Staff Chat and the notes on petitions) older than ' . $days . ' days, debug log lines older than '
+                        . (int)round($days / 10) . ' days, game log lines older than a month, and referrer records not seen for ' . $days . ' days or a month, whichever is shorter. What is said at the other places stays until its author or staff take it down.';
+                    $lines[] = 'At its next run that is ' . $plural($comments, 'comment', 'comments') . ' said at closed places' . ' and ' . $plural($news, 'news line', 'news lines')
                         . ((int)$old > 0 ? ' (' . number_format($commentsNow) . ' and ' . number_format($newsNow) . ' at the current setting).' : ' (the current setting keeps them all).');
                 }
                 break;

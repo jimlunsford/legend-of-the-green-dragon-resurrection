@@ -650,8 +650,9 @@ class TavernPagesHttpTests(unittest.TestCase):
         self.inside(me)
         body = self.get(me, 'forest.php?op=tables', 'The Tables')
         said = shown(body)
-        self.assertIn('You examine the etchings in the table:', said)
-        self.assertIn('Add your own etching:', said)
+        # As every place to talk has it since maintenance task 96: the heading, the box, the talk and then the room's line.
+        self.assertEqual(1, body.count("<h2 class='rz-talkplace-head'>Etchings in the Table</h2>"))
+        self.assertRegex(said, r'Etchings in the Table .*Add your own etching .*Powered by Bonumark Stream .*You examine the etchings in the table\.')
         self.assertEqual(('The Tavern', 'forest.php?op=tavern', False), wayout(body))
 
     # The old man -------------------------------------------------------------------------------------------------------

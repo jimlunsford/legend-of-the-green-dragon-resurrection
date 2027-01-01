@@ -159,6 +159,8 @@ final class FormsRenderTest extends TestCase
     {
         $named = 0;
         foreach ($document->querySelectorAll('form') as $form) {
+            // The one form of a talk's buttons (maintenance task 96) posts where the box does and has none of its own in it.
+            if ($form->getAttribute('class') === 'rz-press') continue;
             $count = $form->querySelectorAll('.rz-button-primary')->length;
             self::assertLessThanOrEqual(1, $count, $url . ': ' . $form->getAttribute('action'));
             foreach (self::PRIMARY[$url] ?? [] as $action) {

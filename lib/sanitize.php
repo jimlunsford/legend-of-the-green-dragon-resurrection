@@ -43,6 +43,8 @@ function comscroll_sanitize($in) {
 	$out = preg_replace("'\\?c(omscroll)?=([[:digit:]]|-)*'", "?", $out);
 	$out = preg_replace("'&(refresh|comment)=1'", "", $out);
 	$out = preg_replace("'\\?(refresh|comment)=1'", "?", $out);
+	// A page that shows all the replies to one post (maintenance task 96, lib/post_view.php).
+	$out = preg_replace(array("'&replies=[[:digit:]]*'", "'\\?replies=[[:digit:]]*'"), array("", "?"), $out);
 	return $out;
 }
 

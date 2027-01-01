@@ -57,7 +57,7 @@ function NAME_dohook($hook,$args){
 }
 function NAME_run(){ page_header('The Arena'); output('Sand.'); villagenav(); page_footer(); }
 """
-DELETED = ["Deleted: your account and what exists only about you: your saved page, comments, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, "
+DELETED = ["Deleted: your account and what exists only about you: your saved page, comments and the replies to them, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, "
            "your petitions with the staff's discussion of them, and your account mail log rows older than a day.",
            'Kept without you: what other players and staff rely on. A comment kept for the moderation history shows "Deleted character" as its author. Debug log lines about another account, petitions you '
            'closed, clan and Message of the day texts you wrote and game log lines stay, with your account taken out.',
@@ -987,7 +987,7 @@ class PreferencesHttpTests(unittest.TestCase):
                 body = self.page(me.request(*self.form(body, address)), 200, 'Preferences')
                 card = re.search(r"<section class='rz-ask rz-staff-question'.*?</section>", body, re.S)[0]
                 self.assertEqual(f'Delete Yeoman Goes{number}?', plain(re.search(r'<h2[^>]*>(.*?)</h2>', card)[1]))
-                self.assertEqual([words, 'Goes: your character, what you said, your mail and your news.', 'Stays: the news line that says you left, and what the staff must keep, with your name taken out.'],
+                self.assertEqual([words, 'Goes: your character, what you said and the replies to it, your mail and your news.', 'Stays: the news line that says you left, and what the staff must keep, with your name taken out.'],
                                  [plain(found) for found in re.findall(r'<p>(.*?)</p>', card, re.S)])
                 self.assertRegex(card, r"<button type='submit' class='button rz-button-danger'>Delete My Character</button> <a class='button' href=\"prefs\.php\">Keep Playing</a>")
                 fold = re.search(r'</section>\s*<div class="rz-folds rz-prefs-exactly"><details class="rz-fold"><summary><b>(.*?)</b></summary>(.*?)</details>', body, re.S)

@@ -4,8 +4,10 @@ Read as source: the feed asks only the address a chat's list names in data-rz-fe
 origin, credentials included, redirects not followed), writes innerHTML only from a 200 JSON answer's rows, waits a
 429's Retry-After, stops on any other answer, a network error or 15 minutes without a key press, click or touch, asks
 every 15 seconds only while the tab is visible, announces the rows politely, and has no inline handler, eval or
-Function. Since maintenance task 55 it counts comments, not the line "New since you were here", keeps every age in the list
-right by the server's time, and finds Refresh by its mark. The page's half (the attributes, the grant) is LiveChatFeedTest's;
+Function. Since maintenance task 55 it counts posts, not the list's line between new and old, and keeps every age in the list
+right by the server's time. Since maintenance task 96 the new ones go on top; it names the posts it shows, makes of each what
+the answer has, and leaves alone the one the player is busy with; a heart and "See All" ask the list's own address, and the form is
+sent or the link followed when that fails. The page's half (the attributes, the grant) is LiveChatFeedTest's;
 CI has no browser, so the script's run in one is a local check (tests/browser/talk.py).
 """
 from pathlib import Path
@@ -38,33 +40,75 @@ def function(code, name):
 class LiveChatScriptTests(unittest.TestCase):
     def test_the_header_documents_the_feed(self):
         header = SCRIPT.read_text().split('*/', 1)[0]
-        for words in ('data-rz-feed="chatfeed.php?section=..."', 'data-rz-feed-after', 'data-rz-feed-limit', 'every 15', 'New messages are waiting.',
-                      'Retry-After', '15 minutes without a key press, click or touch', 'innerHTML', 'data-rz-refresh', 'data-rz-ago-now, -m, -h and -d', "the server's time",
+        for words in ('data-rz-feed="chatfeed.php?section=..."', 'data-rz-talk="chatfeed.php?section=..."', 'data-rz-feed-after', 'data-rz-feed-limit', 'every 15', 'New messages are waiting.',
+                      'Retry-After', '15 minutes without a key press, click or touch', 'innerHTML', 'data-rz-feed-refresh', 'is left alone until the player is done', 'data-rz-ago-now, -m, -h and -d', "the server's time",
                       "never from this browser's clock"):
             self.assertIn(words, re.sub(r'\s+', ' ', header))
-        self.assertIn("each('ul.rz-comments[data-rz-feed]', startFeed);", SCRIPT.read_text())
+        self.assertIn("each('ul.rz-posts[data-rz-feed]', startFeed);", SCRIPT.read_text())
 
     def test_it_asks_only_the_lists_own_feed_address(self):
         text, code = SCRIPT.read_text(), feed_code()
-        self.assertEqual(1, text.count('fetch('), 'one request in the whole file, the feed\'s')
+        self.assertEqual((3, 3), (text.count('fetch('), code.count('fetch(')), 'three requests in the whole file: the feed\'s, a heart\'s and "See All"\'s')
         self.assertEqual(1, code.count('window.fetch(url.href, '))
+        self.assertEqual(2, code.count('window.fetch(address.href, '))
         address = function(code, 'feedAddress')
-        self.assertIn("list.getAttribute('data-rz-feed')", address)
+        self.assertIn("list.getAttribute(name)", address)
+        self.assertEqual(["(list, 'data-rz-feed')", "(list, 'data-rz-talk')"], re.findall(r"= (?:list && window\.fetch \? )?feedAddress(\([^)]*\))", code))
         self.assertIn('url.origin !== window.location.origin', address)
         self.assertIn(r"!/\/chatfeed\.php$/.test(url.pathname)", address)
         self.assertIn('return null;', address)
         start = function(code, 'startFeed')
-        self.assertIn('var address = feedAddress(list);', start)
+        self.assertIn("var address = feedAddress(list, 'data-rz-feed');", start)
         self.assertIn('if (!address ||', start)
         ask = function(code, 'ask')
         self.assertIn('var url = new URL(address.href);', ask)
         self.assertIn("url.searchParams.set('after', String(after));", ask)
-        for option in ("method: 'GET'", "credentials: 'include'", "redirect: 'manual'", "cache: 'no-store'"):
-            self.assertIn(option, ask)
+        # The posts it shows, and those whose replies are all shown.
+        self.assertIn("url.searchParams.set('posts', shown.map(postNumber).join(','));", ask)
+        self.assertIn("url.searchParams.set('open', open.map(postNumber).join(','));", ask)
+        heart, every = function(code, 'pressHeart'), function(code, 'seeAll')
+        for asks, method in ((ask, 'GET'), (heart, 'POST'), (every, 'GET')):
+            for option in (f"method: '{method}'", "credentials: 'include'", "redirect: 'manual'", "cache: 'no-store'"):
+                self.assertIn(option, asks)
+
+    def test_a_heart_and_see_all_fall_back_to_the_page(self):
+        """Maintenance task 96: a heart is sent with the form token of the page's own form, and as the button has it; whatever is no answer
+        sends the form, and follows the link."""
+        code = feed_code()
+        heart, every = function(code, 'pressHeart'), function(code, 'seeAll')
+        self.assertIn('button.form.querySelector(\'input[name="csrf_token"]\')', heart)
+        self.assertIn('new URLSearchParams({ csrf_token: token.value, press: button.value })', heart)
+        self.assertIn("button.setAttribute('data-rz-plain', '');", heart)
+        self.assertIn('button.click();', heart)
+        self.assertIn('window.location.href = link.href;', every)
+        for asks, checks in ((heart, "if (!answer || typeof answer.liked !== 'boolean' || typeof answer.likes !== 'number') { failed(); return; }"), (every, "if (!answer || typeof answer.html !== 'string') { failed(); return; }")):
+            self.assertIn('.then(feedAnswer)', asks)
+            self.assertIn(checks, asks)
+            self.assertIn('}, failed);', asks)
+        self.assertIn("if (heart && !heart.hasAttribute('data-rz-plain') && pressHeart(heart, address)) { e.preventDefault(); return; }", code)
+
+    def test_a_post_the_player_is_busy_with_is_left_alone(self):
+        code = feed_code()
+        self.assertIn("details.rz-post-reply[open], details.rz-post-more[open], [data-rz-sending]", function(code, 'busyPost'))
+        renew = function(code, 'renewAll')
+        self.assertLess(renew.index('if (busyPost(item)) { return; }'), renew.index('list.removeChild(item)'))
+        self.assertLess(renew.index('if (busyPost(item)) { return; }'), renew.index('renewPost(item, post.html)'))
+        self.assertIn('if (!busyPost(shown[last])) { list.removeChild(shown[last]); }', function(code, 'add'))
+
+    def test_an_open_menu_closes_beside_it_and_at_escape(self):
+        code = feed_code()
+        self.assertIn("closeMenus(closest(e.target, 'details.rz-post-more'));", code)
+        keys = code[code.index("document.addEventListener('keydown', function (e) {"):]
+        self.assertIn("if (e.key !== 'Escape') { return; }", keys)
+        self.assertIn('closeMenus(null);', keys)
+        self.assertIn("open.querySelector('summary').focus();", keys)
 
     def test_innerhtml_is_written_only_from_a_200_json_answer(self):
         code = feed_code()
-        self.assertEqual(['item.innerHTML = row.html;'], re.findall(r'[\w.]+\.innerHTML\s*=[^;]*;', code))
+        # A new post's markup, and what parsed() is given: what stands under a post now, and "See All"'s answer.
+        self.assertEqual(['holder.innerHTML = html;', 'item.innerHTML = row.html;'], re.findall(r'[\w.]+\.innerHTML\s*=[^;]*;', code))
+        self.assertEqual(['html', 'html'], re.findall(r'parsed\((\w+)\)', code))
+        self.assertEqual(['item, html', 'item, post.html', 'item, answer.html'], re.findall(r'renewPost\(([^)]*)\)', code))
         self.assertNotRegex(code, r'insertAdjacentHTML|outerHTML|document\.write')
         add = function(code, 'add')
         self.assertIn('var row = rows[i];', add)
@@ -74,20 +118,24 @@ class LiveChatScriptTests(unittest.TestCase):
         answered = function(code, 'answered')
         # The only call of add() is with a 200 JSON answer's rows, after the status and type checks.
         self.assertEqual(1, code.count('add(answer.rows)'))
-        checks = answered.index("response.type === 'opaqueredirect' || response.status !== 200 || !/^application\\/json\\b/.test(type)")
-        self.assertLess(checks, answered.index('response.json().then'))
-        self.assertLess(answered.index('response.json().then'), answered.index('add(answer.rows)'))
-        self.assertIn('!Array.isArray(answer.rows)', answered)
-        self.assertIn("var FEED_CLASS = /^rz-comment(?: rz-comment-(?:game|own))?$/;", code)
+        checks = function(code, 'feedAnswer')
+        self.assertIn("if (response.type === 'opaqueredirect' || response.status !== 200 || !/^application\\/json\\b/.test(type)) { return null; }", checks)
+        self.assertLess(checks.index('return null;'), checks.index('return response.json();'))
+        self.assertEqual(1, code.count('.json()'))
+        self.assertLess(answered.index('if (!body) { stop(); return; }'), answered.index('body.then('))
+        self.assertLess(answered.index('body.then('), answered.index('add(answer.rows)'))
+        for part in ('rows', 'posts', 'gone'):
+            self.assertIn(f'!Array.isArray(answer.{part})', answered)
+        self.assertIn("var FEED_CLASS = /^rz-comment(?: rz-comment-(?:game|own))? rz-post$/;", code)
 
     def test_it_waits_retry_after_and_stops_on_anything_else(self):
         code = feed_code()
         answered = function(code, 'answered')
-        limited = answered[answered.index('if (response.status === 429) {'):answered.index('var type =')]
+        limited = answered[answered.index('if (response.status === 429) {'):answered.index('var body =')]
         self.assertIn("response.headers.get('Retry-After')", limited)
         self.assertIn('later(Math.max(wait, 1) * 1000);', limited)
         self.assertIn('} else { stop(); }', limited)
-        self.assertIn("{ stop(); return; }", answered[answered.index('var type ='):answered.index('response.json().then')])
+        self.assertIn("{ stop(); return; }", answered[answered.index('var body ='):answered.index('body.then(')])
         self.assertIn('}, stop);', answered, 'an answer that is not JSON stops it')
         ask = function(code, 'ask')
         self.assertIn('function () { busy = false; stop(); }', ask, 'a network error stops it')
@@ -95,22 +143,23 @@ class LiveChatScriptTests(unittest.TestCase):
         self.assertIn('var FEED_IDLE = 15 * 60 * 1000;', code)
         self.assertIn('var FEED_EVERY = 15000;', code)
         self.assertIn("['keydown', 'click', 'touchstart'].forEach(", code)
-        self.assertIn('if (answer.more) { times(answer.now); waiting(); return; }', answered)
+        self.assertIn('if (answer.more) { line(); times(answer.now); waiting(); return; }', answered)
         waiting = function(code, 'waiting')
         self.assertIn('stop();', waiting)
         self.assertIn("document.createTextNode('New messages are waiting. ')", waiting)
-        self.assertIn("link.href = refresh.getAttribute('href');", waiting)
-        # Refresh is found by its mark, wherever it stands in the pager after the list, and nothing else is (maintenance
-        # task 55: with no older page it is the first).
-        refresh = function(code, 'refreshLink')
-        self.assertIn("document.querySelectorAll('nav.rz-pager > a[data-rz-refresh]')", refresh)
-        self.assertNotIn('children', refresh)
-        self.assertIn('Node.DOCUMENT_POSITION_FOLLOWING', refresh)
+        # The list has its own Refresh, address and word: the page's is for a browser without scripts (maintenance task 96).
+        self.assertIn("var refresh = list.getAttribute('data-rz-feed-refresh');", waiting)
+        self.assertIn('link.href = refresh;', waiting)
+        self.assertIn("link.textContent = list.getAttribute('data-rz-feed-refresh-word');", waiting)
 
-    def test_the_list_keeps_its_size_in_comments(self):
+    def test_the_list_keeps_its_size_in_posts(self):
+        """A new one on top, the oldest off the other end; the line between new and old is no post, and goes once it parts nothing."""
         add = function(feed_code(), 'add')
-        self.assertIn("filter.call(list.children, function (item) { return item.classList.contains('rz-comment'); });", add)
-        self.assertIn('while (comments.length > limit) { list.removeChild(comments.shift()); }', add)
+        self.assertIn("return item.classList.contains('rz-post');", function(feed_code(), 'isPost'))
+        self.assertIn('filter.call(list.children, isPost)', function(feed_code(), 'posts'))
+        self.assertIn('list.insertBefore(item, list.firstChild);', add)
+        self.assertIn('for (var last = shown.length - 1; last >= limit; last--)', add)
+        self.assertIn('if (since && (!since.nextElementSibling || !since.previousElementSibling)) { list.removeChild(since); }', function(feed_code(), 'line'))
         self.assertNotIn('list.children.length', add)
         self.assertNotIn('firstElementChild', add)
 

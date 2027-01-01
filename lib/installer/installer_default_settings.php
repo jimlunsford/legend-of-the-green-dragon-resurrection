@@ -64,7 +64,6 @@ $default_settings = array(
 	"soap"=>1,
 	"clanregistrar"=>"`%Karissa",
 	"maxcolors"=>10,
-	"postinglimit"=>1,
 	"game_epoch"=>gmdate("Y-m-d 00:00:00 O",strtotime("-30 days")),
 	"usedatacache"=>0,
 	"last_char_expire"=>"0000-00-00 00:00:00",

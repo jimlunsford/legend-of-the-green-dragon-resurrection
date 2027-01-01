@@ -37,17 +37,24 @@
   - data-rz-once on a form's button, and every form of a fight's screen (.rz-battle; maintenance task 52): a page sends one
     such form, once. A second press, tap or key on any of them while the next page loads does nothing. The browser's Back
     gives a page whose buttons work. Without this file a form sent twice gets the same answer from the server.
-  - data-rz-feed="chatfeed.php?section=..." on a chat's list (ul.rz-comments; maintenance task 37), with
-    data-rz-feed-after (its newest comment's id) and data-rz-feed-limit (the page's size), printed only on the newest
+  - data-rz-talk="chatfeed.php?section=..." on a talk's list (ul.rz-posts; maintenance task 96), for a signed-in player: a
+    heart (data-rz-word, its word with no count) changes in place, by a POST to that address with the form token of the page's
+    own form, and "See All" (a.rz-post-all, data-rz-post the post's number) opens in place, by a GET of it with the post's number.
+    If either fails, the form is sent or the link followed, as without this file. An open menu (.rz-post-more) closes at a
+    click beside it and at Escape.
+  - data-rz-feed="chatfeed.php?section=..." on the same list (maintenance task 37), with
+    data-rz-feed-after (its newest post's id) and data-rz-feed-limit (the page's size), printed only on the newest
     page of a section's list, which records the feed's grant (lib/commentary.php): while the tab is visible, every 15
-    seconds, it asks that address, on this origin, for the comments after the newest, and adds each at the list's
-    newest end (the bottom, as the page orders them), taking the oldest off the other end to keep the page's size, which
-    counts comments, not the list's line "New since you were here". The list is announced politely (aria-live). An
-    answer with "more" shows "New messages are waiting." with the pager's Refresh link instead (data-rz-refresh on that
-    link), and polling stops. A 429 waits its Retry-After; any other answer (a redirect, a refusal, a network error)
+    seconds, it asks that address, on this origin, for the posts after the newest and, since maintenance task 96, for how
+    the ones it shows are now. Each new one goes on top, taking the oldest off the other end to keep the page's size, which
+    counts posts, not the list's line "Before your last visit". Of each one shown the buttons, the counts and the replies are
+    made as the answer has them, and one this player doesn't see any more goes; but a post whose reply is being written, or
+    whose dots are open, is left alone until the player is done. The list is announced politely (aria-live). An
+    answer with "more" shows "New messages are waiting." with a Refresh link of its own instead (data-rz-feed-refresh and
+    -refresh-word), and polling stops. A 429 waits its Retry-After; any other answer (a redirect, a refusal, a network error)
     stops it, as do 15 minutes without a key press, click or touch. A hidden tab does not ask; shown again, it asks
-    once. The row's markup from a 200 JSON answer is the one innerHTML this feed writes. Without this file the Refresh
-    button shows new comments, as before.
+    once. The markup from a 200 JSON answer is the one innerHTML this feed writes. Without this file the Refresh
+    button, which the page has only then (noscript), shows what is new.
   - data-rz-ago-now, -m, -h and -d on the same list (maintenance task 55): the words of a comment's age, for a player who
     reads Relative Time. After each answer the script writes every age in the list anew from the server's time in it
     ("now"), never from this browser's clock, into the text that is there: the list announces additions, so a screen
@@ -205,7 +212,7 @@
     var name = field.getAttribute('data-rz-preview');
     var data = function (key) { return field.getAttribute('data-rz-preview-' + key) || ''; };
     var t = field.value;
-    var l = parseInt(data('limit'), 10) || 200;
+    var l = parseInt(data('limit'), 10) || 280;
     var out = "<span class='colLtWhite'>" + data('start') + ' ';
     var end = '</span>';
     var x = 0;
@@ -229,12 +236,7 @@
       }
     }
     if (data('chars') === '1') {
-      if (x !== 0) {
-        if (field.maxLength !== 200) { field.maxLength = 200; }
-        l = 200;
-      } else {
-        field.maxLength = l;
-      }
+      field.maxLength = l;
       var charsleft = '';
       if (l - t.length < 0) { charsleft += "<span class='colLtRed'>"; }
       charsleft += data('youhave') + (l - t.length) + data('charsleft') + '<br>';
@@ -274,30 +276,72 @@
   });
 
 
-  // The chat feed (maintenance task 37): data-rz-feed on a chat's list, read in ready().
+  // The chat feed (maintenance task 37): data-rz-feed on a talk's list, read in ready().
   var FEED_EVERY = 15000;
   var FEED_IDLE = 15 * 60 * 1000;
-  var FEED_CLASS = /^rz-comment(?: rz-comment-(?:game|own))?$/;
+  var FEED_CLASS = /^rz-comment(?: rz-comment-(?:game|own))? rz-post$/;
   var lastActivity = Date.now();
   ['keydown', 'click', 'touchstart'].forEach(function (name) {
     document.addEventListener(name, function () { lastActivity = Date.now(); }, { capture: true, passive: true });
   });
 
   // The feed's address, only when it is chatfeed.php on this page's own origin.
-  function feedAddress(list) {
+  function feedAddress(list, name) {
     var url;
-    try { url = new URL(list.getAttribute('data-rz-feed') || '', window.location.href); } catch (err) { return null; }
+    try { url = new URL(list.getAttribute(name) || '', window.location.href); } catch (err) { return null; }
     if (url.origin !== window.location.origin || !/\/chatfeed\.php$/.test(url.pathname)) { return null; }
     return url;
   }
 
-  // The pager's Refresh link after the list: the page's own address, as the pager prints it.
-  function refreshLink(list) {
-    var links = document.querySelectorAll('nav.rz-pager > a[data-rz-refresh]');
-    for (var i = 0; i < links.length; i++) {
-      if (list.compareDocumentPosition(links[i]) & Node.DOCUMENT_POSITION_FOLLOWING) { return links[i]; }
-    }
-    return null;
+  // An answer of chatfeed.php: the JSON of a 200, or null for any other.
+  function feedAnswer(response) {
+    var type = response.headers.get('Content-Type') || '';
+    if (response.type === 'opaqueredirect' || response.status !== 200 || !/^application\/json\b/.test(type)) { return null; }
+    return response.json();
+  }
+
+  function isPost(item) { return item.classList.contains('rz-post'); }
+
+  function postNumber(item) { return Number(String(item.id).replace('rz-line-', '')); }
+
+  // A post the player is busy with: a reply is being written, the dots are open, or a heart is on its way.
+  function busyPost(item) { return !!item.querySelector('details.rz-post-reply[open], details.rz-post-more[open], [data-rz-sending]'); }
+
+  // Markup of a 200 JSON answer, in an element that stands on no page yet.
+  function parsed(html) {
+    var holder = document.createElement('div');
+    holder.innerHTML = html;
+    return holder;
+  }
+
+  // Makes one part of a post as another is, changing only what differs, so that the focus stays where it is. A reply that stands there already
+  // stays as the page wrote it, its name still a link, but for its buttons.
+  function renew(now, then) {
+    Array.prototype.slice.call(now.attributes).forEach(function (old) { if (!then.hasAttribute(old.name)) { now.removeAttribute(old.name); } });
+    Array.prototype.forEach.call(then.attributes, function (fresh) { if (now.getAttribute(fresh.name) !== fresh.value) { now.setAttribute(fresh.name, fresh.value); } });
+    var here = now.firstChild;
+    Array.prototype.slice.call(then.childNodes).forEach(function (fresh) {
+      if (fresh.id) {
+        var same = Array.prototype.filter.call(now.children, function (child) { return child.id === fresh.id; })[0];
+        while (same && here && here !== same) { var gone = here; here = here.nextSibling; now.removeChild(gone); }
+      }
+      if (!here || here.nodeName !== fresh.nodeName || (here.id || '') !== (fresh.id || '')) { now.insertBefore(fresh, here); return; }
+      if (here.nodeType !== 1) { if (here.nodeValue !== fresh.nodeValue) { here.nodeValue = fresh.nodeValue; } }
+      else if (fresh.id.indexOf('rz-line-') === 0) {
+        var acts = here.querySelector('.rz-post-acts');
+        var made = fresh.querySelector('.rz-post-acts');
+        if (acts && made) { renew(acts, made); }
+      } else { renew(here, fresh); }
+      here = here.nextSibling;
+    });
+    while (here) { var rest = here; here = here.nextSibling; now.removeChild(rest); }
+  }
+
+  // What stands under a post's words, as an answer has it.
+  function renewPost(item, html) {
+    var acts = item.querySelector('.rz-post-acts');
+    var made = parsed(html).firstElementChild;
+    if (acts && made && made.classList.contains('rz-post-acts')) { renew(acts, made); }
   }
 
   // How old a comment is, as the page says it (resurrection_ago(), lib/datetime.php): one number, rounded down.
@@ -309,7 +353,7 @@
   }
 
   function startFeed(list) {
-    var address = feedAddress(list);
+    var address = feedAddress(list, 'data-rz-feed');
     var after = Number(list.getAttribute('data-rz-feed-after'));
     var limit = Number(list.getAttribute('data-rz-feed-limit'));
     if (!address || !window.fetch || !(after >= 0) || !(limit >= 1)) { return; }
@@ -330,22 +374,25 @@
       timer = setTimeout(function () { timer = null; ask(); }, delay);
     }
 
+    function posts() { return Array.prototype.filter.call(list.children, isPost); }
+
     function waiting() {
       stop();
       var line = document.createElement('p');
       line.className = 'rz-comment-waiting';
       line.appendChild(document.createTextNode('New messages are waiting. '));
-      var refresh = refreshLink(list);
+      var refresh = list.getAttribute('data-rz-feed-refresh');
       if (refresh) {
         var link = document.createElement('a');
         link.className = 'button';
-        link.href = refresh.getAttribute('href');
-        link.textContent = refresh.textContent;
+        link.href = refresh;
+        link.textContent = list.getAttribute('data-rz-feed-refresh-word');
         line.appendChild(link);
       }
       list.parentNode.insertBefore(line, list.nextSibling);
     }
 
+    // The new posts on top, and the oldest off the other end.
     function add(rows) {
       for (var i = 0; i < rows.length; i++) {
         var row = rows[i];
@@ -353,12 +400,29 @@
             || typeof row['class'] !== 'string' || !FEED_CLASS.test(row['class'])) { continue; }
         var item = document.createElement('li');
         item.className = row['class'];
+        item.id = 'rz-line-' + row.id;
         item.innerHTML = row.html;
-        list.appendChild(item);
+        list.insertBefore(item, list.firstChild);
         after = row.id;
       }
-      var comments = Array.prototype.filter.call(list.children, function (item) { return item.classList.contains('rz-comment'); });
-      while (comments.length > limit) { list.removeChild(comments.shift()); }
+      var shown = posts();
+      for (var last = shown.length - 1; last >= limit; last--) { if (!busyPost(shown[last])) { list.removeChild(shown[last]); } }
+    }
+
+    // The posts that stood there, as they are now.
+    function renewAll(standing, gone) {
+      posts().forEach(function (item) {
+        if (busyPost(item)) { return; }
+        var id = postNumber(item);
+        if (gone.indexOf(id) !== -1) { list.removeChild(item); return; }
+        standing.forEach(function (post) { if (post && post.id === id && typeof post.html === 'string') { renewPost(item, post.html); } });
+      });
+    }
+
+    // The line between new and old stands between the two, or not at all.
+    function line() {
+      var since = list.querySelector('li.rz-comment-since');
+      if (since && (!since.nextElementSibling || !since.previousElementSibling)) { list.removeChild(since); }
     }
 
     // Every age in the list, by the server's time: only the text that is there changes.
@@ -380,13 +444,15 @@
         if (wait >= 0) { later(Math.max(wait, 1) * 1000); } else { stop(); }
         return;
       }
-      var type = response.headers.get('Content-Type') || '';
-      if (response.type === 'opaqueredirect' || response.status !== 200 || !/^application\/json\b/.test(type)) { stop(); return; }
-      response.json().then(function (answer) {
+      var body = feedAnswer(response);
+      if (!body) { stop(); return; }
+      body.then(function (answer) {
         if (stopped) { return; }
-        if (!answer || !Array.isArray(answer.rows) || typeof answer.more !== 'boolean') { stop(); return; }
-        if (answer.more) { times(answer.now); waiting(); return; }
+        if (!answer || !Array.isArray(answer.rows) || !Array.isArray(answer.posts) || !Array.isArray(answer.gone) || typeof answer.more !== 'boolean') { stop(); return; }
+        renewAll(answer.posts, answer.gone);
+        if (answer.more) { line(); times(answer.now); waiting(); return; }
         add(answer.rows);
+        line();
         times(answer.now);
         if (!document.hidden) { later(FEED_EVERY); }
       }, stop);
@@ -397,6 +463,10 @@
       if (Date.now() - lastActivity > FEED_IDLE) { stop(); return; }
       var url = new URL(address.href);
       url.searchParams.set('after', String(after));
+      var shown = posts();
+      if (shown.length) { url.searchParams.set('posts', shown.map(postNumber).join(',')); }
+      var open = shown.filter(function (item) { return item.querySelector('.rz-post-replies[data-rz-all]'); });
+      if (open.length) { url.searchParams.set('open', open.map(postNumber).join(',')); }
       busy = true;
       window.fetch(url.href, { method: 'GET', credentials: 'include', redirect: 'manual', cache: 'no-store',
         headers: { 'Accept': 'application/json' } })
@@ -412,8 +482,78 @@
     if (!document.hidden) { later(FEED_EVERY); }
   }
 
+  // A heart pressed: it changes in place once the server has said how it is, or the form is sent.
+  function pressHeart(button, address) {
+    var token = button.form && button.form.querySelector('input[name="csrf_token"]');
+    if (!token || button.hasAttribute('data-rz-sending')) { return !!token; }
+    var id = button.value.split(':')[1];
+    var failed = function () {
+      button.removeAttribute('data-rz-sending');
+      button.setAttribute('data-rz-plain', '');
+      button.click();
+    };
+    button.setAttribute('data-rz-sending', '');
+    window.fetch(address.href, { method: 'POST', credentials: 'include', redirect: 'manual', cache: 'no-store',
+      headers: { 'Accept': 'application/json' }, body: new URLSearchParams({ csrf_token: token.value, press: button.value }) })
+      .then(feedAnswer).then(function (answer) {
+        if (!answer || typeof answer.liked !== 'boolean' || typeof answer.likes !== 'number') { failed(); return; }
+        button.removeAttribute('data-rz-sending');
+        button.value = (answer.liked ? 'unlike:' : 'like:') + id;
+        button.classList.toggle('rz-liked', answer.liked);
+        button.setAttribute('aria-pressed', String(answer.liked));
+        var words = button.querySelectorAll('span');
+        words[0].hidden = answer.likes === 0;
+        words[1].textContent = answer.likes === 0 ? button.getAttribute('data-rz-word') : String(answer.likes).replace(/\B(?=(\d{3})+$)/g, ',');
+      }, failed);
+    return true;
+  }
+
+  // "See All" pressed: every reply under its post, or the link is followed.
+  function seeAll(link, address) {
+    var item = closest(link, '.rz-post');
+    var failed = function () { window.location.href = link.href; };
+    address.searchParams.set('all', link.getAttribute('data-rz-post'));
+    window.fetch(address.href, { method: 'GET', credentials: 'include', redirect: 'manual', cache: 'no-store', headers: { 'Accept': 'application/json' } })
+      .then(feedAnswer).then(function (answer) {
+        if (!answer || typeof answer.html !== 'string') { failed(); return; }
+        var first = item.querySelectorAll('.rz-post-replies > .rz-comment').length;
+        renewPost(item, answer.html);
+        // The link is gone: the first of the replies that came has the focus in its place.
+        var next = item.querySelectorAll('.rz-post-replies > .rz-comment')[first];
+        if (next) { next.tabIndex = -1; next.focus({ preventScroll: true }); }
+      }, failed);
+  }
+
+  function closeMenus(but) {
+    each('details.rz-post-more[open]', function (menu) { if (menu !== but) { menu.open = false; } });
+  }
+
+  document.addEventListener('click', function (e) {
+    closeMenus(closest(e.target, 'details.rz-post-more'));
+    var box = closest(e.target, '.rz-post-reply > summary');
+    if (box && !box.parentNode.open) {
+      // Once it is open, the box has the focus.
+      setTimeout(function () { var field = box.parentNode.querySelector('input[type="text"]'); if (box.parentNode.open && field) { field.focus(); } }, 0);
+    }
+    var list = closest(e.target, 'ul.rz-posts[data-rz-talk]');
+    var address = list && window.fetch ? feedAddress(list, 'data-rz-talk') : null;
+    if (!address) { return; }
+    var heart = closest(e.target, 'button.rz-post-act[name="press"]');
+    if (heart && !heart.hasAttribute('data-rz-plain') && pressHeart(heart, address)) { e.preventDefault(); return; }
+    var link = closest(e.target, 'a.rz-post-all');
+    if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); seeAll(link, address); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') { return; }
+    var open = document.querySelector('details.rz-post-more[open]');
+    if (!open) { return; }
+    closeMenus(null);
+    open.querySelector('summary').focus();
+  });
+
   function ready() {
-    each('ul.rz-comments[data-rz-feed]', startFeed);
+    each('ul.rz-posts[data-rz-feed]', startFeed);
 
     each('[data-rz-scripted]', function (part) { part.hidden = false; });
 

@@ -318,7 +318,7 @@ function resurrection_refuse_action(int $status, string $plain, ?array $way = nu
  * not lost (Maintenance task 4: a comment over the commentary limit; resurrection_refusal_kept()).
  *
  * @param array{0: string, 1: string}|null $way
- * @param list<array{0: string, 1: string}> $kept
+ * @param list<array{0: string, 1: string, 2?: bool}> $kept
  */
 function resurrection_refuse_page(int $status, string $plain, string $title, string $message, ?array $way = null, array $kept = []): never {
     global $session, $output, $navbysection, $navsection;
@@ -374,7 +374,7 @@ function resurrection_refuse_page(int $status, string $plain, string $title, str
  *
  * @param string|array{0: string, 1: string} $message
  * @param array{0: string, 1: string} $way
- * @param list<array{0: string, 1: string}> $kept
+ * @param list<array{0: string, 1: string, 2?: bool}> $kept
  */
 function resurrection_refuse_paper(int $status, string $plain, string $title, string|array $message, array $way, array $kept = [], bool $save = true): never {
     resurrection_refuse_outside('paper_header', 'paper_footer', $status, $plain, $title, $message, $way, $kept, $save);
@@ -390,7 +390,7 @@ function resurrection_refuse_paper(int $status, string $plain, string $title, st
  *
  * @param string|array{0: string, 1: string} $message
  * @param array{0: string, 1: string} $way
- * @param list<array{0: string, 1: string}> $kept
+ * @param list<array{0: string, 1: string, 2?: bool}> $kept
  */
 function resurrection_refuse_popup(int $status, string $plain, string $title, string|array $message, array $way, array $kept = [], bool $save = true): never {
     $frame = function_exists('resurrection_paper_active') && resurrection_paper_active() ? 'paper' : 'popup';
@@ -402,7 +402,7 @@ function resurrection_refuse_popup(int $status, string $plain, string $title, st
  *
  * @param string|array{0: string, 1: string} $message
  * @param array{0: string, 1: string} $way
- * @param list<array{0: string, 1: string}> $kept
+ * @param list<array{0: string, 1: string, 2?: bool}> $kept
  */
 function resurrection_refuse_outside(string $header, string $footer, int $status, string $plain, string $title, string|array $message, array $way, array $kept, bool $save): never {
     global $output;
@@ -433,12 +433,16 @@ function resurrection_refuse_outside(string $header, string $footer, int $status
  * What the player typed into a refused form, so it is not lost (Maintenance task 4): each [label, text] as a labelled
  * read-only text box, escaped, which the player can copy from and send again once the wait is over.
  *
- * @param list<array{0: string, 1: string}> $kept
+ * One that may tell what is the player's alone has a third part, true: it is a private part of the page, shown now and never kept (maintenance
+ * task 96: the reason of a report).
+ *
+ * @param list<array{0: string, 1: string, 2?: bool}> $kept
  */
 function resurrection_refusal_kept(array $kept): void {
-    foreach ($kept as $index => [$label, $text]) {
+    foreach ($kept as $index => $typed) {
+        [$label, $text] = $typed;
         $id = 'rz-kept-' . $index;
-        rawoutput('<p><label for="' . $id . '">' . htmlspecialchars(translate_inline($label), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</label><br>'
+        (empty($typed[2]) ? 'rawoutput' : 'resurrection_private_output')('<p><label for="' . $id . '">' . htmlspecialchars(translate_inline($label), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</label><br>'
             // The newline after the tag is the one HTML drops there, so a text that starts with a line break keeps it.
             . '<textarea id="' . $id . '" readonly rows="4" cols="60">' . "\n" . htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</textarea></p>');
     }

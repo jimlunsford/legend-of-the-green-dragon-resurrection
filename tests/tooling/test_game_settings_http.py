@@ -59,7 +59,7 @@ GROUPS = [('server', 'Server and Mail'), ('security', 'Sign-In and Security'), (
           ('economy', 'Economy'), ('housekeeping', 'Housekeeping'), ('languages', 'Languages')]
 NAMES = dict(GROUPS)
 # How many settings each group held on the one form.
-HELD = {'server': 9, 'security': 6, 'accounts': 9, 'chat': 12, 'names': 13, 'day': 2, 'play': 50, 'economy': 17, 'housekeeping': 5, 'languages': 4}
+HELD = {'server': 9, 'security': 6, 'accounts': 9, 'chat': 11, 'names': 13, 'day': 2, 'play': 50, 'economy': 17, 'housekeeping': 5, 'languages': 4}
 # Nine since Maintenance task 12, which took permacollect off the form (test_retired_translation_settings_are_off_the_form).
 DANGEROUS = ['csp_mode', 'villagename', 'daysperday', 'gameoffsetseconds', 'oldmail', 'expirecontent', 'expiretrashacct',
              'expirenewacct', 'expireoldacct']
@@ -75,7 +75,7 @@ CHANGES = {
     'daysperday': ('5', '3', 'A game day will last 4 hours 48 minutes (now 6 hours).'),
     'gameoffsetseconds': ('3600', '7200', 'The next new day will begin at '),
     'oldmail': ('13', '1', 'Daily maintenance will delete player mail, read or unread, older than 13 days.'),
-    'expirecontent': ('179', '1', 'Daily maintenance will delete comments, moderated comments and news older than 179 days'),
+    'expirecontent': ('179', '1', "Daily maintenance will delete news, deleted comments and what was said at closed places (the clan halls, the Rock, the Hunter's Lodge, the Shades, Staff Chat and the notes on petitions) older than 179 days"),
     'expiretrashacct': ('2', '3', 'Account expiry will delete accounts made more than 2 days ago that have never signed in: '),
     'expirenewacct': ('5', '1', 'Account expiry will delete level 1 accounts with no dragon kills that have not signed in for 5 days: '),
     'expireoldacct': ('15', '1', 'Account expiry will delete accounts that have not signed in for 15 days: '),
@@ -187,6 +187,8 @@ class GameSettingsHttpTests(unittest.TestCase):
         cls.declared, cls.titles, cls.subtitles, cls.notes, cls.where = declarations()
         cls.keys = [key for key, _, kind in cls.declared if kind != 'viewonly']
         cls.labels = {key: label for key, label, _ in cls.declared}
+        # A declaration is a list set apart by commas, so a label with commas of its own stands beside it (lib/game_settings.php).
+        cls.labels['expirecontent'] = "Delete closed rooms' talk, and news, older than this many days"
         cls.kinds = {key: kind for key, _, kind in cls.declared}
         cls.exempt = int(cls.php_eval("require getenv('ROOT') . '/lib/constants.php'; echo NO_ACCOUNT_EXPIRATION;"))
         cls.flags = int(cls.query('SELECT superuser FROM accounts WHERE login=?', [ADMIN])[0]['superuser'])
@@ -535,9 +537,11 @@ class GameSettingsHttpTests(unittest.TestCase):
             # Maintenance task 14: "that is 0 of the 0 messages players have now" (it read "0 messages of the 0 players").
             return (f'At its next run that is {at_new:,} of the {plural(total, "message", "messages")} players have now'
                     f' ({at_old:,} at the current setting).'), at_new - at_old
-        comments, news = older('commentary', 'postdate', new), older('news', 'newsdate', new)
-        comments_now, news_now = older('commentary', 'postdate', old), older('news', 'newsdate', old)
-        return (f'At its next run that is {plural(comments, "comment", "comments")} and {plural(news, "news line", "news lines")}'
+        # What was said in the open stays (maintenance task 96), so only closed places' lines count.
+        closed = "(SELECT * FROM commentary WHERE section NOT IN ('village','inn','gardens','motd','waiting','darkhorse') AND section NOT LIKE 'village-%') closed"
+        comments, news = older(closed, 'postdate', new), older('news', 'newsdate', new)
+        comments_now, news_now = older(closed, 'postdate', old), older('news', 'newsdate', old)
+        return (f'At its next run that is {plural(comments, "comment", "comments")} said at closed places and {plural(news, "news line", "news lines")}'
                 f' ({comments_now:,} and {news_now:,} at the current setting).'), comments - comments_now
 
     def shown(self, key, value):
@@ -593,7 +597,7 @@ class GameSettingsHttpTests(unittest.TestCase):
             headings += re.findall(r"<div class='rz-shead'><h2>([^<]*)</h2>", main) if group != 'play' else list(self.folds(page))
             notes += re.findall(r'<p class="rz-snote rz-sset-note">([^<]*)</p>', main)
         self.assertEqual(sorted(self.keys), sorted(seen))
-        self.assertEqual(127, len(seen))
+        self.assertEqual(126, len(seen))
         self.assertEqual(self.subtitles, [html.unescape(heading) for heading in headings])
         self.assertTrue(all(heading == heading[:1].upper() + heading[1:] and all(word[0].isupper() or word in ('and', 'of', 'the') for word in heading.split()) for heading in self.subtitles + self.titles))
         self.assertEqual(self.notes, [html.unescape(note) for note in notes])
@@ -602,7 +606,7 @@ class GameSettingsHttpTests(unittest.TestCase):
         self.assertEqual(['New days in a real day', 'Start each day later by'], [self.labels[key] for key in ('daysperday', 'gameoffsetseconds')])
 
     def test_every_setting_is_stored_logged_and_told_as_the_one_form_did(self):
-        """Each of the 127 settings, changed on its group's page: what is stored, the line in the game log and what the changesetting hook is
+        """Each of the 126 settings, changed on its group's page: what is stored, the line in the game log and what the changesetting hook is
         told are, byte for byte, what the one form of ee0e577 gave for the same change; the nine that ask did, and do; every other row is as it was."""
         before = json.loads((ROOT / 'tests' / 'fixtures' / 'settings-saved-ee0e577.json').read_text())
         self.assertEqual(sorted(self.keys), sorted(before['settings']))
@@ -1545,12 +1549,12 @@ class GameSettingsHttpTests(unittest.TestCase):
         around the question saves it."""
         self.settings(START)
         start = self.snapshot()
-        # Two player messages and two comments between the current age limits (14 and 180 days) and the new ones (13 and
-        # 179), and two news lines well past both and well inside both, so that the counts the questions show
+        # Two player messages and two comments of a closed place between the current age limits (14 and 180 days) and the new
+        # ones (13 and 179), with three as old of two public places, which daily maintenance leaves, and two news lines well past both and well inside both, so that the counts the questions show
         # differ between the limits; removed after the test.
         tag = f'gs-age-{os.getpid()}'
         self.batch([("INSERT INTO mail (msgfrom,msgto,subject,body,sent,seen,originator) VALUES ('0',0,?,'',DATE_SUB(NOW(),INTERVAL 324 HOUR),0,0)", [tag])] * 2
-                   + [("INSERT INTO commentary (section,author,comment,postdate) VALUES ('gs-age',0,?,DATE_SUB(NOW(),INTERVAL 4308 HOUR))", [tag])] * 2
+                   + [("INSERT INTO commentary (section,author,comment,postdate) VALUES (?,0,?,DATE_SUB(NOW(),INTERVAL 4308 HOUR))", [section, tag]) for section in ('gs-age', 'gs-age', 'village', 'village', 'darkhorse')]
                    + [("INSERT INTO news (newstext,newsdate,accountid,arguments,tlschema) VALUES (?,DATE(DATE_SUB(NOW(),INTERVAL ? DAY)),0,'','news')", [tag, days])
                       for days in (200, 100)])
         self.addCleanup(self.batch, [('DELETE FROM mail WHERE subject=?', [tag]), ('DELETE FROM commentary WHERE comment=?', [tag]),
@@ -1621,7 +1625,7 @@ class GameSettingsHttpTests(unittest.TestCase):
         page = self.open_group(browser, body, 'housekeeping')
         hops = self.press(browser, page, save_to('housekeeping'), {'expirecontent': '179', 'oldmail': '13', 'expireoldacct': '46'})
         asks, others = self.question(hops, 'housekeeping')
-        self.assertEqual(([('Delete player mail older than this many days', '14', '13'), ('Delete comments and news older than this many days', '180', '179'), ('Delete any account idle for this many days', '45', '46')], []), ([ask[:3] for ask in asks], others))
+        self.assertEqual(([('Delete player mail older than this many days', '14', '13'), ("Delete closed rooms' talk, and news, older than this many days", '180', '179'), ('Delete any account idle for this many days', '45', '46')], []), ([ask[:3] for ask in asks], others))
         self.untouched(before, marker)
         banner = '`%Welcome`0 & "hello" to <b>everybody</b> who comes here from far away and near, today.'
         hops = self.press(browser, self.open_group(browser, hops[-1][3], 'names'), save_to('names'), {'loginbanner': banner, 'homecurtime': '0', 'villagename': 'Moss & <Co>', 'motditems': '6'})

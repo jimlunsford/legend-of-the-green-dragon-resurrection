@@ -359,8 +359,10 @@ function darkhorse_runevent($type, $link){
 	case "tables":
 		require_once("lib/commentary.php");
 		addcommentary();
-		commentdisplay("You examine the etchings in the table:`n`n",
-				"darkhorse","Add your own etching:");
+		// The talk, then the line that leads to it, as every place to talk has it, a period in place of its colon; a closed talk has no line.
+		if (resurrection_talk_place("Etchings in the Table", "darkhorse", "Add your own etching")) {
+			rawoutput("<div class='rz-daystory'>".resurrection_appoencode_closed((string)preg_replace('/:((?:`.|\s)*)\z/', '.', (string)translate("You examine the etchings in the table:`n`n")))."</div>");
+		}
 		resurrection_tavern_back($from."op=tavern");
 		break;
 	case "bartender":
