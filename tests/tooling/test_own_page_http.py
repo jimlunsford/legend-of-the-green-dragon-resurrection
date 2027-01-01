@@ -18,6 +18,7 @@ from test_dead_pages_http import shown
 LINK = re.compile(r'<a class="(rz-me(?: rz-me-portrait)?)"( aria-hidden="true" tabindex="-1")? href="([^"]+)">(.*?)</a>', re.S)
 WAY = re.compile(r'<a class="rz-wayout" href="([^"]+)"')
 GALLERY = 'runmodule.php?module=gallery'
+BOARD = 'runmodule.php?module=criersboard'
 NAME = '`^Gold`0 Rowan <b>'
 
 
@@ -120,6 +121,14 @@ class OwnPageHttpTests(unittest.TestCase):
             with self.subTest(press=address):
                 found = self.linked(me, self.get(me, address), back)
                 self.there_and_back(me, found, back)
+        # The gallery's and the board's front pages leave by a step of their own, op=leave: the way back is the front page itself.
+        self.turn('criersboard')
+        for address, lands in ((GALLERY, "Thornquill's Gallery"), (BOARD, "The Crier's Board")):
+            with self.subTest(front=address):
+                body = self.get(me, address)
+                self.assertEqual(address + '&op=leave', keyless(WAY.search(body)[1]))
+                found = self.there_and_back(me, self.linked(me, body, address), address)
+                self.assertEqual([lands], [html.unescape(t) for t in re.findall(r'<h1[^>]*>([^<]*)</h1>', found)])
         # A bank page of its own leads back to the bank.
         self.linked(me, self.get(me, 'bank.php?op=borrow'), 'bank.php')
         # Somebody else's page: its way out is where the list was, and the link leads back to it.
@@ -175,11 +184,6 @@ class OwnPageHttpTests(unittest.TestCase):
                 self.unlinked(me, self.get(me, address))
         # A way out with words of its own after it is another page than bio.php would return to.
         self.unlinked(me, self.get(me, 'inn.php?op=bartender&act=colors'))
-        # The gallery's and the board's front pages leave by a step of their own, not by a page bio.php knows.
-        self.turn('criersboard')
-        for address in (GALLERY, 'runmodule.php?module=criersboard'):
-            with self.subTest(address=address):
-                self.unlinked(me, self.get(me, address))
 
     def test_an_older_template_and_the_safe_frame_have_it_too(self):
         with self.older_template('wayout|strip|stripportrait|stripcount', 1):

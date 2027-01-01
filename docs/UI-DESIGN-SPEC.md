@@ -624,7 +624,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
     name keeps its colors, underlined on hover and on focus. On a phone the name's link is 44px high and takes no more room
     than the name did.
   - **The address** is `bio.php?char=<the player>&ret=<where the page's way out leads>`, allowed for the page as every link is.
-    In the village and the Shades `ret` is that page. The way back there leads to where the page's way out led.
+    In the village and the Shades `ret` is that page. The way back there leads to where the page's way out led. A module's front
+    page that leaves by a step of its own, `runmodule.php?module=<one bio.php knows>&op=leave` (the Crier's Board's and the
+    gallery's), has that front page as `ret`.
   - **Where** (`resurrection_own_page_way()`): a signed-in player's page whose way out is a link, whatever its place: the title,
     a small page's wide button, or a menu row in an older template. Never in a fight, an event or a new day, on a page whose way
     out is a press, on a paper, on their own page, or where `bio.php` would answer with another page than the way out's.
@@ -3145,9 +3147,10 @@ end, a line about the group, each setting's key under its help, "Asks first" bes
 - **"Save"** on the long form's bar, with how many changes are not saved. With no script it is the button alone. "Discard" is gone: the browser's own reload does it.
 - **Refused** (400), the form again with everything that was typed, everything that is wrong at once, each beside its box, and one line at the top that links to each (before: the first
   thing that was wrong, in one line, and nothing beside the others). **Saved**, the group again by a 303 with "Saved: New days in a real day." or "Saved: New days in a real day and 2 more.";
-  "Nothing was changed." when nothing was. Where somebody else had changed one of the saved settings since the page was opened, the
-  later save still wins, and after the line comes what it replaced (maintenance task 94): "Saved: Forest fights per day. Somebody
-  else had changed it to 12 since you opened this page."; among several saved, that one by name; for more than one, their names alone.
+  "Nothing was changed." when nothing was. Where one of the saved settings had changed since the page was opened, by another's save
+  or by play, the later save still wins, and after the line comes what it replaced (maintenance task 94): "Saved: Forest fights per
+  day. It had changed to 12 since you opened this page."; among several saved, that one by name ("Cost to pet had changed to 9 ...");
+  for more than one, their names alone ("Cost to pet and Chance had changed since you opened this page.").
 - **Its first screen** at 390 x 844 has Game Day's two settings, their help and the save.
 
 ### The question before a save (Maintenance task 78)
@@ -3194,8 +3197,8 @@ thing that was wrong stood in one line over a form that had lost what was typed;
 - **Several sections** are headings, each without the module's name in front of its own ("Costs"). A note stands where the module wrote it, `--muted`.
 - **"Save"** stays in sight, with how many changes aren't saved.
 - **Refused** (400), the form again with everything typed, everything that is wrong at once, each beside its box, and one line at the top that links to each. **Saved**, the page again by a 303: "Saved: Cost to pet.",
-  "Saved: Cost to pet and 2 more.", "Nothing was changed." The later save still wins over another staff member's, and the line says
-  what it replaced (maintenance task 94), as on a group's page ("One group of settings").
+  "Saved: Cost to pet and 2 more.", "Nothing was changed." The later save still wins over what changed
+  meanwhile, and the line says what it replaced (maintenance task 94), as on a group's page ("One group of settings").
 - **A module that is turned off** says so in a line at the top, to staff who manage modules. Other staff get the small page, 403 (before: one bare line).
 
 ### Web Maintenance (Maintenance task 78b)

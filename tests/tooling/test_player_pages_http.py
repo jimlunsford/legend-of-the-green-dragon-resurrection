@@ -18,6 +18,7 @@ import html
 import json
 import re
 import threading
+import time
 import unittest
 import urllib.parse
 
@@ -28,6 +29,13 @@ from test_account_mail_http import Client, text
 
 ROOT, PASSWORD, FIGHT = fights.ROOT, fights.PASSWORD, fights.FIGHT['player']
 said, plain = fights.said, fights.plain
+
+
+def ahead():
+    """A day from now, as the game stores a time: somebody who is still here, or still engaged, whatever the year."""
+    return time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(time.time() + 86400))
+
+
 BEFORE = ROOT / 'tests' / 'fixtures' / 'player-pages-b1fae45.json'
 FIXTURE = 'resurrectionplayersfixture'
 BOARD = 'runmodule.php?module=criersboard'
@@ -468,7 +476,7 @@ class PlayerPagesHttpTests(unittest.TestCase):
 
     def test_the_list_says_who_sleeps_here(self):
         clan = self.clan()
-        for login, fields in (('SleepsHere', dict(level=10, race='Dwarf', clanid=clan, clanrank=20)), ('SleepsRecent', dict(level=9, pvpflag='2037-01-01 00:00:00')), ('SleepsStruck', dict(level=8)), ('SleepsInn', dict(location=INN)),
+        for login, fields in (('SleepsHere', dict(level=10, race='Dwarf', clanid=clan, clanrank=20)), ('SleepsRecent', dict(level=9, pvpflag=ahead())), ('SleepsStruck', dict(level=8)), ('SleepsInn', dict(location=INN)),
                               ('SleepsInnToo', dict(location=INN)), ('SleepsRomar', dict(location='Romar')), ('SleepsFar', dict(level=14))):
             self.victim(login, **fields)
         client = self.player('FindsThem', playerfights=3)
@@ -592,7 +600,7 @@ class PlayerPagesHttpTests(unittest.TestCase):
         elif why == 'tired':
             self.put(client.acctid, playerfights=0)
         else:
-            self.put(who, **{'out of range': dict(level=11), 'engaged': dict(pvpflag='2037-01-01 00:00:00'), 'dead': dict(alive=0, hitpoints=0)}[why])
+            self.put(who, **{'out of range': dict(level=11), 'engaged': dict(pvpflag=ahead()), 'dead': dict(alive=0, hitpoints=0)}[why])
 
     def test_an_attack_that_cannot_be_made_says_why(self):
         """Each reason, true before the page with the button was drawn, or only after the list was; in the fields and in the inn."""

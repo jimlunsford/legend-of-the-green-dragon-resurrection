@@ -1922,8 +1922,9 @@ function resurrection_nav_column($builtnavs, $navad = ""){
 /**
  * Allows the signed-in player's own page from this one, for their portrait and name to be the way there (Maintenance task
  * 94): bio.php with the way back set to where this page's way out leads, and in the village and the Shades to the page
- * itself. Only where the page already lets the player leave: not in a fight, an event or a new day, not where the way out
- * is a press or a page bio.php does not return to (lib/return_links.php), and not on their own page.
+ * itself, and on a module's front page that leaves by op=leave to that page. Only where the page already lets the player
+ * leave: not in a fight, an event or a new day, not where the way out is a press or a page bio.php does not return to
+ * (lib/return_links.php), and not on their own page.
  *
  * @param string $script the page's file, without ".php"
  * @param bool $placed whether the page's frame has a place for its way out
@@ -1940,6 +1941,9 @@ function resurrection_own_page_way(string $script, bool $placed): void {
 		require_once __DIR__.'/return_links.php';
 		require_once __DIR__.'/sanitize.php';
 		$back = cmd_sanitize($way['link']);
+		// A module's front page that leaves by a step of its own, op=leave, as the Crier's Board's and the gallery's do: the way
+		// back is the front page itself, which resurrection_bio_return() knows.
+		if (preg_match('/\A(runmodule\.php\?module=[a-z]+)&op=leave\z/', $back, $front) === 1) $back = $front[1];
 		if (resurrection_bio_return($back) !== $back) return;
 	}
 	$address = 'bio.php?char='.(int)$user['acctid'].'&ret='.rawurlencode($back);

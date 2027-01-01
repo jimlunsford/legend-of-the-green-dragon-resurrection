@@ -211,6 +211,7 @@ function resurrection_creature_fight(array $row): string {
 function resurrection_creature_delete(array $list): never {
     $way = resurrection_creature_way($list);
     $name = '';
+    $gone = 0;
     resurrection_content_delete('creatures', 'creatureid', 'creatureid', 'creature', 'the creature editor', static function (array $row, array $intent) use ($list, $way, &$name): void {
         $name = resurrection_editor_name($row['creaturename']);
         $weapon = trim((string)full_sanitize((string)$row['creatureweapon']));
@@ -220,7 +221,12 @@ function resurrection_creature_delete(array $list): never {
             [(string)translate_inline('It is deleted for good, with its weapon and its messages. Players stop meeting it in the forest; a fight with it already under way ends as usual.'),
                 (string)translate_inline('To have it in the game again, add it anew.')],
             (string)translate_inline('Delete the creature'), $way[1], $intent);
-    }, $way);
+    }, $way, static function (array $row) use (&$gone): void {
+        // Its modules' settings go with it, in the same transaction, as a mount's do (maintenance task 94).
+        $gone = (int)$row['creatureid'];
+        db_query('DELETE FROM ' . db_prefix('module_objprefs') . ' WHERE objtype=? AND objid=?', true, ['creatures', $gone]);
+    });
+    massinvalidate("objpref-creatures-$gone");
     resurrection_editor_done((string)sprintf_translate('Deleted: %s.', $name), $way[1]);
 }
 

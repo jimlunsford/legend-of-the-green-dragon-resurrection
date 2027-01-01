@@ -490,14 +490,25 @@ class PreferencesHttpTests(unittest.TestCase):
     # Talk, mail, language, the staff's ----------------------------------------------------------------------------------
 
     def test_talk_says_how_it_is_set(self):
-        year = self.game("echo date('Y');").strip()
-        for number, (stored, line_) in enumerate([({}, 'Times show as 1h, 42m'), ({'timestamp': '2'}, 'Times show as 1h, 42m'), ({'timestamp': '1', 'timeformat': 'Y'}, f'Times show as {year}'),
+        def read(page, hours=0):
+            """What `page()` gives, and the years it may show with the clock moved `hours`: the year before the page and the year after it, which differ where a year
+            turns in between."""
+            year = lambda: self.game(f"echo date('Y', time() + (int)({float(hours)} * 3600));").strip()
+            before = year()
+            body = page()
+            return body, {before, year()}
+
+        for number, (stored, line_) in enumerate([({}, 'Times show as 1h, 42m'), ({'timestamp': '2'}, 'Times show as 1h, 42m'), ({'timestamp': '1', 'timeformat': 'Y'}, 'Times show as {}'),
                                                   ({'timestamp': 0}, 'No times'), ({'timestamp': '1', 'timeformat': ''}, 'No times')]):
             with self.subTest(stored):
                 me = self.me(f'Talk{number}', stored)
-                self.assertEqual(line_, parts(self.open(me))['talk'][1])
+                body, years = read(lambda: self.open(me))
+                self.assertIn(parts(body)['talk'][1], [line_.format(year) for year in years])
         me = self.me('TalkRows', {'timestamp': '1', 'timeformat': 'Y', 'nojump': '1'})
-        body = parts(self.open(me))['talk'][3]
+        body, years = read(lambda: self.open(me))
+        body = parts(body)['talk'][3]
+        year = re.search(r'Now it gives (\d{4})\.', plain(body))[1]
+        self.assertIn(year, years)
         self.assertEqual([('2', '', 'How long ago 1h, 42m'), ('1', ' checked', f'The time {year}'), ('0', '', 'Nothing')],
                          [(value, checked, plain(rest)) for value, checked, rest in re.findall(r'<input type="radio" name="timestamp" value="(\d)"( checked)?>(.*?)</label>', body)])
         self.assertIn(f'Now it gives {year}. The usual one is [m/d h:ia].', plain(body))
@@ -505,18 +516,20 @@ class PreferencesHttpTests(unittest.TestCase):
         self.assertIn('<input type="checkbox" name="nojump" value="1" checked>', body)
         # The hours move it: two years and some days on.
         me = self.me('TalkHours', {'timestamp': '1', 'timeformat': 'Y', 'timeoffset': str(24 * 740)})
-        self.assertIn(parts(self.open(me))['talk'][1], [f'Times show as {int(year) + years}' for years in (2, 3)])
+        body, years = read(lambda: self.open(me), 24 * 740)
+        self.assertIn(parts(body)['talk'][1], [f'Times show as {year}' for year in years])
         # Hours that are none: refused at their box, with every box as it was filled.
         me = self.me('TalkSoon', STORED)
         self.open(me)
         before = self.state(me)
         for hours in ('soon', '1e9', '--2', '5 pm'):
             with self.subTest(hours=hours):
-                body = self.refused(self.send(me, 'talk', timeoffset=hours, timeformat='<i>H', timestamp='0', nojump='0'), 400, 'talk', 'Hours have to be a number, such as 2 or -5. Nothing was saved.')
+                body, years = read(lambda: self.refused(self.send(me, 'talk', timeoffset=hours, timeformat='<i>H', timestamp='0', nojump='0'), 400, 'talk',
+                                                        'Hours have to be a number, such as 2 or -5. Nothing was saved.'), STORED['timeoffset'])
                 self.told(body, 'timeoffset')
                 sent = self.form(body, SAVE, 'talk')[1]
                 self.assertEqual((hours, '<i>H', '0', '0'), (sent['timeoffset'], sent['timeformat'], sent['timestamp'], sent['nojump']))
-                self.assertEqual(f'Times show as {year}', parts(body)['talk'][1], 'what it is set to is what is stored')
+                self.assertIn(parts(body)['talk'][1], [f'Times show as {year}' for year in years], 'what it is set to is what is stored')
         for field, value in (('timestamp', '9'), ('nojump', 'yes')):
             self.refused(self.send(me, 'talk', **{field: value}), 400, 'talk', 'Your preferences were not saved: a value is not valid. Nothing was changed.')
         address, fields = self.form(self.open(me), SAVE, 'talk')

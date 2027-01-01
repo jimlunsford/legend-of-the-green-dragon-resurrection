@@ -30,6 +30,8 @@ final class WarriorListStatsRenderTest extends TestCase
     private static bool $owned = false;
     /** @var array<string, int> the fixture's accounts, by login */
     private static array $ids = [];
+    /** The day the offline player was last here: 400 days back, whatever the year, so inside the three years the graph lists. */
+    private static string $away = '';
 
     public static function setUpBeforeClass(): void
     {
@@ -136,7 +138,7 @@ final class WarriorListStatsRenderTest extends TestCase
             $totals[] = (int)$row->querySelector('small')?->textContent;
             self::assertSame($sum, end($totals), (string)end($dates));
         }
-        self::assertContains('2026-10-20', $dates, 'the offline player\'s day is on the list');
+        self::assertContains(self::$away, $dates, 'the offline player\'s day is on the list');
         self::assertSame(date('Y-m-d'), $dates[0]);
         // Each day follows the one after it.
         foreach ($dates as $n => $date) { if ($n > 0) self::assertSame(date('Y-m-d', (int)strtotime($dates[$n - 1] . ' -1 day')), $date); }
@@ -149,6 +151,7 @@ final class WarriorListStatsRenderTest extends TestCase
         self::php('db_query("INSERT INTO clans (clanid, clanname, clanshort, clanmotd, clandesc, customsay) VALUES (?, ?, ?, ?, ?, ?)", true, ['
             . self::CLAN . ', "List Render Fixture Clan", "LRFC", "", "", ""]);');
         $now = date('Y-m-d H:i:s');
+        self::$away = date('Y-m-d', time() - 400 * 86400);
         // login => superuser, alive, hitpoints, online, referer, clan
         $accounts = ['RzListStaff' => [self::EDIT_CONFIG, 1, 20, true, '', self::CLAN],
             'RzListGhost' => [0, 0, 0, true, 'RzListStaff', self::CLAN],
@@ -158,7 +161,7 @@ final class WarriorListStatsRenderTest extends TestCase
         foreach ($accounts as $login => [$superuser, $alive, $hitpoints, $online, $referer, $clan]) {
             $acctid++;
             $referer = $referer === '' ? 0 : self::$ids[$referer];
-            $laston = $online ? $now : '2026-10-20 12:00:00';
+            $laston = $online ? $now : self::$away . ' 12:00:00';
             self::php('require_once "lib/accounts.php"; $id = resurrection_create_account(' . var_export($login, true) . ', ' . var_export(self::PASSWORD, true) . ');'
                 . ' db_query("UPDATE accounts SET acctid=? WHERE acctid=?", true, [' . $acctid . ', $id]); db_query("UPDATE accounts_output SET acctid=? WHERE acctid=?", true, [' . $acctid . ', $id]);'
                 . ' db_query("UPDATE accounts SET name=?, loggedin=?, laston=?, lasthit=?, superuser=?, alive=?, hitpoints=?, referer=?, clanid=?, clanrank=?, location=?, lastip=?, uniqueid=? WHERE acctid=?", true, ['

@@ -130,10 +130,12 @@ class StaffRecordsHttpTests(unittest.TestCase):
         self.query('INSERT INTO referers (uri,count,last,site,dest,ip) VALUES (?,?,?,?,?,?)', [uri, count, self.when(ago), uri.split('/')[2] if site is None else site, dest, ip])
 
     def alone(self, *clients):
-        """Only these accounts count on Numbers: what the others' rows hold of it, put back by the function it returns."""
+        """Only these accounts count on Numbers, the others last here on self.long_ago: 400 days back, whatever the year, so inside the three
+        years that every day is listed for. What the others' rows hold of it is put back at the end."""
         ids = ','.join(str(client.acctid) for client in clients)
         rows = self.query('SELECT acctid,' + ','.join(COUNTED) + f' FROM accounts WHERE acctid NOT IN ({ids})')
-        self.query(f"UPDATE accounts SET laston='2025-01-01 00:00:00',gentime=0,gentimecount=0,gensize=0,referer=0 WHERE acctid NOT IN ({ids})")
+        self.long_ago = self.when(400 * 86400, 'Y-m-d')
+        self.query(f"UPDATE accounts SET laston=?,gentime=0,gentimecount=0,gensize=0,referer=0 WHERE acctid NOT IN ({ids})", [self.long_ago + ' 00:00:00'])
 
         def back():
             for row in rows:
@@ -394,9 +396,13 @@ class StaffRecordsHttpTests(unittest.TestCase):
         body = client.request('gamelog.php')[2]
         for raw in ('<b>Bold', '<i>Keeper', 'colDkRed'):
             self.assertNotIn(raw, home.content(body))
-        # A day of this year has no year.
-        self.log('Then', date=time.strftime('%Y', time.gmtime(now)) + '-01-02 00:00:00')
-        self.assertIn(time.strftime('%A, January 2', time.strptime(time.strftime('%Y', time.gmtime(now)) + '-01-02', '%Y-%m-%d')), [line['day'] for line in home.log_lines(home.content(client.request('gamelog.php')[2]))])
+        # A day of this year has no year: one that is neither today nor a day beside it, whatever today is, since those are "Today"
+        # and "Yesterday".
+        near = {time.strftime('%m-%d', time.gmtime(now + 86400 * days)) for days in (-1, 0, 1)}
+        month_day = next(day for day in ('03-15', '09-15') if day not in near)
+        day = time.strftime('%Y', time.gmtime(now)) + '-' + month_day
+        self.log('Then', date=day + ' 00:00:00')
+        self.assertIn(time.strftime('%A, %B 15', time.strptime(day, '%Y-%m-%d')), [line['day'] for line in home.log_lines(home.content(client.request('gamelog.php')[2]))])
 
     # Numbers --------------------------------------------------------------------------------------------------------
 
@@ -449,7 +455,7 @@ class StaffRecordsHttpTests(unittest.TestCase):
             self.assertEqual((here.get(n, 0), said(here.get(n, 0)), str(total)), (bar[1], bar[3], bar[4]), bar)
         # The last day is the others', all put on one, and the running total ends at every account.
         accounts = int(self.query('SELECT COUNT(*) AS n FROM accounts')[0]['n'])
-        self.assertEqual(('2025-01-01', accounts - total, f'{accounts:,}'), (bars[-1][0], bars[-1][1], bars[-1][4]))
+        self.assertEqual((self.long_ago, accounts - total, f'{accounts:,}'), (bars[-1][0], bars[-1][1], bars[-1][4]))
 
     def test_every_day_of_three_years_and_what_is_older_in_one_line(self):
         """Maintenance task 89: until then every day from the oldest date on was a line, 20,000 and more of them for one wrong one, and an account without a date had a line without a name."""

@@ -944,15 +944,15 @@ function resurrection_game_settings_effects(array $schema, array $before, array 
  * logged from the value stored now; every other row stays as it is, whoever changed it. $namespace is the module whose
  * settings they are (maintenance task 78b), which has to be installed still: play itself changes some of them.
  *
- * $drawn is what the form showed: a setting saved here whose value was another by then, under the lock, is one somebody
- * else had changed meanwhile, which the save replaces and says (maintenance task 94).
+ * $drawn is what the form showed: a setting saved here whose value was another by then, under the lock, had changed
+ * meanwhile, by another's save or by play, and the save replaces it and says so (maintenance task 94).
  *
  * @param array<string, array<string, mixed>> $schema every setting's
  * @param array<string, string> $changes
  * @param array<string, string> $drawn
  * @return array{saved: list<string>, wrong: array<string, string>, replaced: array<string, string>} the settings whose stored value
  *   is another now, or, with nothing saved, why the save was refused (resurrection_game_settings_wrong()); and of the saved, those
- *   that somebody else had changed, each with the value the save replaced
+ *   that had changed meanwhile, each with the value the save replaced
  */
 function resurrection_game_settings_save(array $schema, array $changes, string $namespace = 'core', array $drawn = []): array {
     $wrong = [];

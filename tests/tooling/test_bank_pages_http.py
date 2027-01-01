@@ -15,6 +15,7 @@ import json
 import re
 import subprocess
 import threading
+import time
 import unittest
 
 import test_fight_page_http as fights
@@ -25,6 +26,13 @@ from php_runtime import PHP_STRICT, php_output
 ROOT = fights.ROOT
 said, plain = fights.said, fights.plain
 answer = shops.answer
+
+
+def ahead():
+    """A day from now, as the game stores a time: somebody who is still here, or still engaged, whatever the year."""
+    return time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(time.time() + 86400))
+
+
 FIXTURE = 'resurrectionbankfixture'
 MODULE = r"""<?php
 function NAME_getmoduleinfo(){return ['name'=>'Bank Fixture','version'=>'1','author'=>'Tests','category'=>'Tests'];}
@@ -833,7 +841,7 @@ class BankPagesHttpTests(unittest.TestCase):
         self.assertNotIn('By Bounty', body)
         self.assertEqual('"Ye don\'t have no bounty on ya. I suggest ye be keepin\' it that way."', block(body, 'rz-lead'))
         corwin = self.neighbour('Wanted', 'Yeoman Zqorwin', level=9)
-        maren = self.neighbour('Maren', 'Page Zqmaren', level=12, loggedin=1, laston='2030-01-01 00:00:00')
+        maren = self.neighbour('Maren', 'Page Zqmaren', level=12, loggedin=1, laston=ahead())
         dead = self.neighbour('Dead', 'Farmboy Zqdead', level=5, alive=0)
         later = self.neighbour('Later', 'Farmboy Zqlater', level=14)
         gone = self.neighbour('Gone', 'Farmboy Zqgone')

@@ -15,15 +15,19 @@ and declares settings for creatures.
 """
 import html
 import json
+import os
 import re
+import tempfile
 import threading
 import unittest
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
+from pathlib import Path
 
 import test_modules_and_mail_http as staff
 import test_staff_shell_http as shell
+from loopback_server import start_php_server
 from test_account_mail_http import text
 from test_anonymous_sessions_http import Forms
 
@@ -1348,6 +1352,52 @@ class WorldEditorsHttpTests(staff.StaffPages, unittest.TestCase):
         self.save(browser, body, creaturename='Tasty Thing', **{box: 'spicy'})
         added = [ident for ident, row in self.table('creatures').items() if row['creaturename'] == 'Tasty Thing']
         self.assertEqual({SPIDER: 'bitter', added[0]: 'spicy'}, self.tastes())
+
+    def test_deleting_a_creature_takes_its_modules_settings_with_it(self):
+        """Maintenance task 94: they stayed stored. They go in the delete's own transaction, as a mount's do, and their cached values with
+        them; another creature's stay, and another kind's with the same number."""
+        self.addCleanup(self.query, 'DELETE FROM module_objprefs WHERE modulename=?', [FIXTURE])
+        self.declare()
+        for kind, ident in (('creatures', SPIDER), ('creatures', LONELINESS), ('mounts', SPIDER)):
+            self.query("INSERT INTO module_objprefs (modulename,objtype,setting,objid,value) VALUES (?,?,'taste',?,'sweet')", [FIXTURE, kind, ident])
+        stored = lambda: sorted((row['objtype'], int(row['objid'])) for row in self.query('SELECT objtype,objid FROM module_objprefs WHERE modulename=?', [FIXTURE]))
+        # The data cache on, with a value of each creature cached. A second server on a tree of its own, whose configuration file is written once: the
+        # class's server may go on with its compiled copy of a rewritten one for two seconds.
+        work = tempfile.TemporaryDirectory(prefix='resurrection-cached-')
+        self.addCleanup(work.cleanup)
+        cache = tempfile.TemporaryDirectory(prefix='resurrection-cache-')
+        self.addCleanup(cache.cleanup)
+        os.chmod(cache.name, 0o777)
+        config, tree = Path(work.name) / 'dbconnect.php', Path(work.name) / 'tree'
+        now = (self.config.read_text().replace('$DB_USEDATACACHE = 0;', '$DB_USEDATACACHE = 1;')
+               .replace("$DB_DATACACHEPATH = '';", '$DB_DATACACHEPATH = ' + json.dumps(cache.name) + ';'))
+        self.assertIn('$DB_USEDATACACHE = 1;', now)
+        config.write_text(now)
+        tree.mkdir()
+        for entry in self.tree.iterdir():
+            if entry.name != 'dbconnect.php':
+                os.symlink(entry, tree / entry.name)
+        os.symlink(config, tree / 'dbconnect.php')
+        os.chmod(work.name, 0o755)
+        os.chmod(tree, 0o755)
+        arguments = [self.php, '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' + str(self.error_log), '-d', 'error_reporting=-1',
+                     '-d', 'session.save_path=' + str(self.sessions), '-d', 'session.gc_probability=0', *self.mail.args()]
+        environment = {k: v for k, v in os.environ.items() if k != 'LOGD_DBCONNECT'}
+        server, self.port = start_php_server(arguments, tree, tree, environment, Path(work.name) / 'server.out')
+        self.addCleanup(server.wait, 10)
+        self.addCleanup(server.terminate)
+        kept, gone = (Path(cache.name) / f'datacache_objpref-creatures-{ident}-taste-{FIXTURE}' for ident in (LONELINESS, SPIDER))
+        for entry in (kept, gone):
+            entry.write_text('s:5:"sweet";')
+        browser = self.sign_in()
+        body = self.press_delete(browser, 'creatures', SPIDER, 'creatures.php?level=1')
+        self.assertEqual([('creatures', LONELINESS), ('creatures', SPIDER), ('mounts', SPIDER)], stored(), 'the question deletes nothing')
+        self.assertTrue(gone.exists())
+        action, fields = self.sent(body, 'op=del')
+        self.saved(self.follow(browser, action, fields), 'Deleted: Big Hairy Spider.', 'creatures.php?level=1')
+        self.assertNotIn(SPIDER, self.table('creatures'))
+        self.assertEqual([('creatures', LONELINESS), ('mounts', SPIDER)], stored())
+        self.assertEqual((False, True), (gone.exists(), kept.exists()))
 
     def test_the_old_address_of_a_creatures_settings_leads_to_their_line(self):
         """As a mount's (maintenance task 81): a GET leads to the creature's page, open at the module's line; a form sent there is refused with

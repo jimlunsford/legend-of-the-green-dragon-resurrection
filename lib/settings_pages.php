@@ -381,11 +381,11 @@ function resurrection_settings_answer(string $op, ?string $group, array $schema)
 }
 
 /**
- * What a save did, in one line: the first setting it changed, and how many more; and what it replaced that somebody else
- * had changed since the page was opened (maintenance task 94), so that the later save wins and says so.
+ * What a save did, in one line: the first setting it changed, and how many more; and what it replaced that had changed
+ * since the page was opened, by another's save or by play (maintenance task 94), so that the later save wins and says so.
  * @param array<string, array<string, mixed>> $own
  * @param list<string> $saved
- * @param array<string, string> $replaced of the saved, the value somebody else had set, by setting
+ * @param array<string, string> $replaced of the saved, the value it had changed to, by setting
  */
 function resurrection_settings_saved(array $own, array $saved, array $replaced = []): string {
     $first = $saved === [] ? '' : $own[$saved[0]]['label'];
@@ -398,13 +398,13 @@ function resurrection_settings_saved(array $own, array $saved, array $replaced =
     $names = array_map(static fn (string $key): string => (string)$own[$key]['label'], array_keys($replaced));
     if (count($names) > 1) {
         $last = (string)array_pop($names);
-        return $said . ' ' . sprintf_translate('Somebody else had changed %s since you opened this page.', (string)sprintf_translate('%s and %s', implode(', ', $names), $last));
+        return $said . ' ' . sprintf_translate('%s had changed since you opened this page.', (string)sprintf_translate('%s and %s', implode(', ', $names), $last));
     }
     $key = (string)array_key_first($replaced);
     $was = resurrection_staff_first_words(resurrection_game_settings_display($own[$key], $replaced[$key]), RESURRECTION_SETTINGS_WORDS, true);
     // "It" is the one setting the line names; among several saved, the one is named.
-    return $said . ' ' . (count($saved) === 1 ? sprintf_translate('Somebody else had changed it to %s since you opened this page.', $was)
-        : sprintf_translate('Somebody else had changed %s to %s since you opened this page.', $names[0], $was));
+    return $said . ' ' . (count($saved) === 1 ? sprintf_translate('It had changed to %s since you opened this page.', $was)
+        : sprintf_translate('%s had changed to %s since you opened this page.', $names[0], $was));
 }
 
 /**
