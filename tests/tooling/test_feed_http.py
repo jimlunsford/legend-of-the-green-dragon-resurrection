@@ -974,7 +974,12 @@ class FeedHttpTests(unittest.TestCase):
         me, you, other = self.slayer('QuietRowan'), self.someone('QuietMaren'), self.someone('QuietOther')
         self.show(me, 'village.php')
         self.relate('account_follows', (me.acctid, you), (me.acctid, other))
+        # Posts with numbers that nothing else in an address has. A new database's first are 1 to 30, and so are the counter in the way out and a page's number; the other number
+        # there is the time, 235959 at most. The next test's are from the lowest free number on again, once this one's are gone.
+        self.addCleanup(self.query, 'ALTER TABLE commentary AUTO_INCREMENT=1')
+        self.query('ALTER TABLE commentary AUTO_INCREMENT=700001')
         lines = [self.says('inn', (you, other)[n % 2], f'c{n}', 99 - n) for n in range(30)]
+        self.assertGreater(min(lines), 700000)
         for n in range(4):
             self.says('inn', other, f'r{n}', 9 - n, lines[3])
         before, log = self.left(me), self.server_log()

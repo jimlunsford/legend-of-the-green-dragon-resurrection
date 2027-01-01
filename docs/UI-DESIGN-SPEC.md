@@ -2272,14 +2272,14 @@ windows' frame).
 
 ### The feed (Maintenance task 97)
 
-Approved by Jim on 2027-01-01, from his drawing (`feed.php`, `lib/feed.php`; before: no page showed what is said everywhere). A paper with the board's scene.
+Approved by Jim on 2027-01-01, from the drawing (`feed.php`, `lib/feed.php`; before: no page showed what is said everywhere). A paper with the board's scene.
 
 - **Its button** (`.rz-control-feed`): the first of the header's, in the look of Mail's, with two speech bubbles for its icon (24px grid, 1.8 stroke), "Feed", and the
   number of new replies in Mail's circle, `--accent` while there are any, none at zero. On the feed it is the marked one (`aria-current`, the word and the outline in
   `--accent`). On a phone it is a tab ("Tab bar"), and the header has Mail alone; a staff page, which has no bar, keeps both in its header. A visitor has none, and neither have a popup, an operator page and the safe frame's
   signed-out page. A template without a place for it (`{feed}`, a host's own) has it beside Mail's.
 - **The page**: "The Crier's Board", with "The Game" beside it. In this order: the box, the tabs, the posts, the foot, and on Everyone Barnaby's story whole
-  (`.rz-daystory`); then "Players You Blocked", a quiet link.
+  (`.rz-shop-story`); then "Players You Blocked", a quiet link.
 - **The box** (`.rz-feedbox`): "Say something from **Degolburg Square**", in `--muted` with the place in `--text`, the 44px input and Post, one row on a phone too. The dead have one
   line in its place (`.rz-feed-dead`): "The dead can read and like here. You can post once you're alive again."
 - **The four tabs** (`.rz-feedtabs`): Everyone, Following, Replies and Yours, outlined buttons 44px tall, the open one in `--accent`; "Replies" has the number of new ones. At

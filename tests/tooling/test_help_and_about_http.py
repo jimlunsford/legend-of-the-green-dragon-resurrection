@@ -61,7 +61,7 @@ CHANGED = {
         '`n`n`c`bGeneral questions`b`c`n': None,
         "Also, the thing to understand is that not all the comments are posted immediately, and that sometimes a person won't press the refresh or add button for several minutes, during "
         'which time more comments could have been said that the person missed while they were typing their own.':
-            'Also, the thing to understand is that people type at different speeds, so an answer often stands several lines under what it answers.'},
+            'Answers stand right under the post they answer, so you can follow one conversation at a time.'},
     'petition.php?op=faq2': {},
     'petition.php?op=faq3': {
         # Nothing watches the server (maintenance task 89b, Jim's words).
