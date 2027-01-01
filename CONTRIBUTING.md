@@ -61,12 +61,14 @@ vendor/bin/phpstan analyse -c phpstan-new.neon
 PHPUnit (`composer test`) and the web tests need an empty disposable database, named in `RESURRECTION_TEST_DB_HOST`,
 `RESURRECTION_TEST_DB_USER`, `RESURRECTION_TEST_DB_PASSWORD` and `RESURRECTION_TEST_DB_NAME`, and PHP's
 `sendmail_path` set to `/bin/false`: tests never send mail. Run the web test shard that holds your test with
-`python3 scripts/tooling-shards.py --shards 5 --shard N` (`--shards 5` alone lists the shards).
+`python3 scripts/tooling-shards.py --shards 10 --shard N` (`--shards 10` alone lists the shards).
 
-CI runs on every pull request: Modern core on three legs, PHP 8.4 with MariaDB 11.4, PHP 8.5 with MySQL 8.4 and PHP
-8.4 with MariaDB 10.11 (on each: Composer's checks, lint, both PHPStan gates, the release upgrade check, PHPUnit and the
-web tests in five shards; 21 jobs in all), and Baseline integrity. A fix is accepted on CI, with every job green; a
-local run is supporting evidence.
+CI runs on every pull request: Modern core on PHP 8.5 with MySQL 8.4 (Composer's checks, lint, both PHPStan gates, the
+release upgrade check, PHPUnit and the web tests in ten shards), and Baseline integrity. A pull request that touches the
+upgrade, the install, the database layer, Composer's files or CI itself (`scripts/ci-legs.py` lists the files) runs
+the same on all three legs: PHP 8.4 with MariaDB 11.4, PHP 8.5 with MySQL 8.4 and PHP 8.4 with MariaDB 10.11. All three
+also run before every release, and each night `main` has moved. A fix is accepted on CI, with every job green; a local
+run is supporting evidence.
 
 ## How the project is run
 

@@ -4,6 +4,7 @@ Baseline integrity runs the tooling suite on the runner's system PHP (8.3 on ubu
 project does not support; Modern core installs PHP 8.4 or 8.5 and must never skip them (UNNECESSARY-FILES-20261024.md,
 "Baseline on the runner's PHP").
 """
+import importlib.util
 import os
 from pathlib import Path
 import re
@@ -86,8 +87,14 @@ class PhpRuntimeTests(unittest.TestCase):
         self.assertIn('tooling-shards.py', http)
         self.assertEqual(1, len(re.findall(r'^      RESURRECTION_REQUIRE_PHP: \'1\'\n', http, re.M)))
         self.assertIn('php-version: ${{ inputs.php }}', http)
+        # Modern core's PHP versions are the legs' (scripts/ci-legs.py, maintenance task 92), and the workflow names none.
+        spec = importlib.util.spec_from_file_location('ci_legs', ROOT / 'scripts' / 'ci-legs.py')
+        ci_legs = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ci_legs)
+        self.assertEqual({'8.4', '8.5'}, {leg['php'] for leg in ci_legs.LEGS})
         modern = (ROOT / '.github' / 'workflows' / 'modern-core.yml').read_text()
-        self.assertEqual({'8.4', '8.5'}, set(re.findall(r"php: '?(8\.\d)'?", modern)))
+        self.assertEqual([], re.findall(r"php: '?(8\.\d)'?", modern))
+        self.assertIn('php: ${{ matrix.php }}', modern)
         # Baseline stays a provenance check on the runner's own PHP: it neither installs PHP nor requires it.
         baseline = (ROOT / '.github' / 'workflows' / 'baseline-integrity.yml').read_text()
         self.assertNotIn('setup-php', baseline)

@@ -38,6 +38,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      checks: read
     env:
       VERSION: ${{ inputs.version }}
       COMMIT: ${{ inputs.commit }}
@@ -72,6 +73,10 @@ jobs:
           test "$(git rev-parse 'historical-source-1.1.2^{commit}')" = bdc29df9bc344774b41e0ad7cae7f6ed2f7512e2
           python3 scripts/verify-historical-baseline.py
           python3 scripts/validate-project.py
+          # Maintenance task 92: a push to main may run one leg or none, so the commit's own check runs, every page,
+          # must show all three legs and Baseline integrity green (scripts/ci-legs.py).
+          gh api --paginate "repos/$GH_REPO/commits/$COMMIT/check-runs?per_page=100" > "$RUNNER_TEMP/check-runs.json"
+          python3 scripts/ci-legs.py accepted < "$RUNNER_TEMP/check-runs.json"
           git status --porcelain | wc -l | grep -qx 0
       - name: Take the tag message from the checklist's section 3
         run: |

@@ -31,8 +31,8 @@ MariaDB 10.11 or 11.4, or MySQL 8.4. All three are long-term support series: Mar
 2029 and MariaDB 10.11 through February 2028 under the
 [MariaDB maintenance policy](https://mariadb.org/about/#maintenance-policy) (10.11's date checked 2026-12-02), and MySQL
 8.4 is an LTS series under the [MySQL release model](https://dev.mysql.com/doc/refman/8.4/en/mysql-releases.html).
-MariaDB 10.11 is the version Debian 12 and Ubuntu 24.04 ship; it has been tested on every change since maintenance task
-10 (Jim's decision of 2026-12-01).
+MariaDB 10.11 is the version Debian 12 and Ubuntu 24.04 ship; it has been a tested pair since maintenance task 10
+(Jim's decision of 2026-12-01).
 
 What the game expects of the database:
 
@@ -46,17 +46,26 @@ What the game expects of the database:
 
 ## What CI tests
 
-The Modern core workflow runs on every push to `main` and every pull request, on three pairs:
+The Modern core workflow tests three pairs:
 
 - PHP 8.4 with MariaDB 11.4
 - PHP 8.5 with MySQL 8.4
 - PHP 8.4 with MariaDB 10.11
 
+All three are tested before every release: the release cut workflow refuses a commit that has not passed all three. For
+a change between releases, `scripts/ci-legs.py` decides which run (Jim's decision of 2026-12-31, maintenance task 92):
+
+- PHP 8.5 with MySQL 8.4 alone on a pull request, and on a push to `main`.
+- No pair on a merge whose files are exactly those of the merged branch's head.
+- All three on a pull request that touches the upgrade, the install, the database layer, Composer's files or CI itself;
+  on a push to `main` that changes the version; on a run started by hand; each night `main` has moved since the last
+  green night; and whenever the script can't tell.
+
 On each pair: Composer's checks (`validate --strict`, `audit`), PHP lint, both PHPStan gates, the release upgrade check
 (the latest release installed, upgraded to the commit under test and compared with a fresh install; while the newest
-release tag is a test build, the latest full release too), the PHPUnit suite, and the HTTP tests in five shards, which
-play the game through PHP's built-in web server: the same jobs and the same suite on each, with no test skipped, 21 jobs
-in all. The Baseline integrity workflow checks the historical 1.1.2 source and runs the tooling tests that need no
+release tag is a test build, the latest full release too), the PHPUnit suite, and the HTTP tests in ten shards, which
+play the game through PHP's built-in web server: the same jobs and the same suite on each, with no test skipped, 12 jobs
+a pair. The Baseline integrity workflow checks the historical 1.1.2 source and runs the tooling tests that need no
 database.
 
 CI takes the newest patch release of each version, so the exact versions move. At `deee4e6` (Phase 6 task 30, Modern

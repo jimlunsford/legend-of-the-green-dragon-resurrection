@@ -3,27 +3,59 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Each night at 3:20 in Indiana; the legs job runs nothing when main has not moved since the last green night.
+  schedule:
+    - cron: '20 3 * * *'
+      timezone: 'America/Indiana/Indianapolis'
   workflow_dispatch:
 permissions:
   contents: read
+# A new push to a pull request stops that pull request's older run. Every other run is a group of its own, so nothing
+# else is stopped or kept waiting: not a night's run by a merge, and not a version commit's by the next merge.
 concurrency:
-  group: modern-core-${{ github.ref }}
-  cancel-in-progress: true
+  group: modern-core-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # Each supported leg runs its checks and HTTP shards in parallel; its "result" job is the leg verdict. Three legs, seven
-  # jobs each: 21 jobs. MariaDB 10.11 since maintenance task 10 (Jim's decision of 2026-12-01: production runs it, and
-  # Debian 12 and Ubuntu 24.04 ship it).
+  # Which legs run: scripts/ci-legs.py names them and decides (maintenance task 92, Jim's decision of 2026-12-31).
+  legs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      legs: ${{ steps.plan.outputs.legs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, node24, verified 2026-11-06
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # The commit of the last night's run that succeeded. No answer leaves it empty.
+      - id: night
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/modern-core.yml/runs?event=schedule&branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')" || commit=""
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          COMMIT: ${{ github.sha }}
+          LAST_GREEN_NIGHT: ${{ steps.night.outputs.commit }}
+        run: python3 scripts/ci-legs.py plan
+  # Each leg runs its checks and HTTP shards in parallel; its "result" job is the leg verdict. Twelve jobs a leg.
   engineering:
+    needs: legs
+    if: needs.legs.outputs.legs != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - php: '8.4'
-            database: 'mariadb:11.4'
-          - php: '8.5'
-            database: 'mysql:8.4'
-          - php: '8.4'
-            database: 'mariadb:10.11'
+        include: ${{ fromJSON(needs.legs.outputs.legs) }}
     uses: ./.github/workflows/modern-core-leg.yml
     with:
       php: ${{ matrix.php }}

@@ -204,8 +204,8 @@ Account mail (S11; Phase 6 task 13a, `docs/history/phase-6/PHASE6-TASK12-ACCOUNT
   hides Playwright's browsers, with none skipped (a web test that logs in as WebPlayer runs after
   `test_web_application.WebApplicationTests.test_create_login_rotate_render_logout` in the same run, as the shard runner
   orders it), and PHPUnit as usual, which fails on any skip. Where a run of whole shards is called for, each runs as
-  `PLAYWRIGHT_BROWSERS_PATH="$(mktemp -d)" python3 scripts/tooling-shards.py --shards 5 --shard N`, which fails on any
-  skip (`python3 scripts/tooling-shards.py --shards 5` lists them).
+  `PLAYWRIGHT_BROWSERS_PATH="$(mktemp -d)" python3 scripts/tooling-shards.py --shards 10 --shard N`, which fails on any
+  skip (`python3 scripts/tooling-shards.py --shards 10` lists them).
 
 Local verification, proportionate to the change:
 
@@ -216,7 +216,7 @@ Local verification, proportionate to the change:
 - Historical verifier and project validator
 - Repository hygiene and whitespace
 
-Local runs before a push follow "Local toolchain notes" (Jim's decisions of 2026-12-19 and 2026-12-20): the full PHPUnit suite and the affected Python tests, and the full local suite only where a task's prompt calls for it or for a release's version commit. CI runs the full suite on every leg, and CI is the acceptance.
+Local runs before a push follow "Local toolchain notes" (Jim's decisions of 2026-12-19 and 2026-12-20): the full PHPUnit suite and the affected Python tests, and the full local suite only where a task's prompt calls for it or for a release's version commit. CI runs the full suite on each leg it runs ("CI", below), and CI is the acceptance.
 
 ## CI
 
@@ -228,16 +228,39 @@ Supported matrix (the third leg since maintenance task 10, Jim's decision of 202
 
 Workflows: Modern core, Baseline integrity.
 
-Modern core runs per leg: one `checks` job, five `http` shard jobs, and one `result` job, the same jobs and the same suite on every leg: 21 jobs in all, three legs of 7 (maintenance task 10; 14 before, from Phase 6 task 9; 12 before that). Acceptance is all 21 Modern core jobs plus Baseline integrity. `checks` runs the full PHPUnit suite; an `http` job runs only `FreshInstallTest`, the install its shard needs, then its shard. `scripts/tooling-shards.py` assigns every Python test to exactly one shard, and `tests/tooling/test_tooling_shards.py` fails if a test is dropped or doubled.
+Which legs Modern core runs (Jim's decision of 2026-12-31, maintenance task 92; it replaces his decisions of three legs on every pull request, 2026-12-01, and of no sixth shard, 2026-11-20). `scripts/ci-legs.py` is the one place that names the legs and decides; no workflow's own lines do.
 
-- Do not change the 60-minute timeout unless the task prompt says to. Never raise it to fit more tests. Keep every job under 21 minutes where you can: it is a guideline, not part of acceptance, and there is no sixth shard (Jim's decisions of 2026-11-20). When the slowest nears it, refresh `tests/tooling/shard-durations.json` with `scripts/tooling-shards.py --refresh-durations` from every `http` job log of at least two runs, every leg.
+| When | What Modern core runs |
+|---|---|
+| A pull request | PHP 8.5 with MySQL 8.4 |
+| A pull request that touches one of the files that need all three | all three legs |
+| A push to `main` where `src/Version.php` changed | all three legs |
+| Any other push to `main`, its files exactly those of the merged branch's head | none |
+| Any other push to `main` | PHP 8.5 with MySQL 8.4 |
+| Each night at 3:20 a.m. in Indiana, if `main` has moved since the last green night | all three legs |
+| By hand | all three legs |
+| Anything it can't work out | all three legs |
+
+The files that need all three are `ALL_THREE_FILES` in `scripts/ci-legs.py`: the version, the upgrade, the install and web setup, the database layer, the files that define or build tables, Composer's two files, and CI itself. A new file that builds tables or writes SQL for one server alone goes on that list in the same commit, with its path in `tests/tooling/test_ci_legs.py`.
+
+Modern core runs one `legs` job, then per leg one `checks` job, ten `http` shard jobs and one `result` job, the same jobs and the same suite on every leg: 13 Modern core jobs for one leg and 37 for three (21, three legs of 7, from maintenance task 10; 14 from Phase 6 task 9; 12 before that). `checks` runs the full PHPUnit suite; an `http` job runs only `FreshInstallTest`, the install its shard needs, then its shard. `scripts/tooling-shards.py` assigns every Python test to exactly one shard, and `tests/tooling/test_tooling_shards.py` fails if a test is dropped or doubled.
+
+Acceptance:
+
+- For a pull request: every job of the legs its files call for, and Baseline integrity.
+- For a version commit: all three legs and Baseline integrity, on the merge commit. The release cut workflow checks the commit it is given for all three and Baseline before it writes anything (`scripts/ci-legs.py accepted`).
+- A night that is red is a fault to look at, with its log, like any other.
+
+Rules:
+
+- Do not change the 60-minute timeout unless the task prompt says to. Never raise it to fit more tests. Keep every job under 21 minutes where you can: it is a guideline, not part of acceptance (Jim's decision of 2026-11-20). When the slowest nears it, refresh `tests/tooling/shard-durations.json` with `scripts/tooling-shards.py --refresh-durations` from every `http` job log of at least two runs, every leg.
 - New tests are assigned automatically. Do not hand-edit shard lists.
 - Plain `unittest discover` runs tests in name order, so a web test that needs WebPlayer must not rely on running after `test_create_login_rotate_render_logout` unless the shard runner orders it. Run local serial checks through `scripts/tooling-shards.py`.
 - Do not rerun old workflows. Do not dispatch duplicates.
 - After publishing, inspect each workflow once. Optionally once more later.
-- Pushing while the previous Modern core run is still going cancels that run (`cancel-in-progress`). When that happens, the previous candidate is accepted through the first accepted descendant, recorded as such.
+- A new push to a pull request stops that pull request's older run (`cancel-in-progress`), and nothing else is ever stopped: not a night's run by a merge, and not a version commit's run by the next merge. When a run is stopped, the previous candidate is accepted through the first accepted descendant, recorded as such.
 - If Modern core is still running, STOP and report CI PENDING. Do not wait for the full suite.
-- Acceptance requires all three matrix legs (all 21 Modern core jobs) and Baseline at SUCCESS, with actual totals. Never substitute predecessor totals.
+- Acceptance requires every job of the legs due (above) and Baseline at SUCCESS, with actual totals. Never substitute predecessor totals.
 - If a job fails, record the failing test, assertion, expected vs actual, and duration from the logs.
 - If the log hosts are blocked, say so and ask Jim to paste the failing step's output. Do not guess.
 
@@ -275,15 +298,15 @@ Recompute only if serialized-state source changes. Never change counts by assump
   - A new test is still shown failing without the change and passing with it (Tests).
   - The release upgrade check, both modes, only when a task changes the installed schema or rows or the version
     (Versioning).
-  - The full local suite (all five shards on PHP 8.4 with MariaDB 10.11, the new and changed tests on the other two
+  - The full local suite (all ten shards on PHP 8.4 with MariaDB 10.11, the new and changed tests on the other two
     legs, PHPUnit on PHP 8.4 and 8.5, the release upgrade check and the Baseline-style run) only where a task's prompt
     calls for it, and for a release's version commit.
-  - CI runs the full suite on all three legs and is the acceptance.
+  - CI runs the full suite on the legs its files call for ("CI", above) and is the acceptance.
   For each leg, put a folder first on `PATH` whose `php` is that version (the tests start `php` from `PATH`; Phase 6
   task 13a's fix: a test that passed on 8.5 failed on 8.4 in CI, where PHP 8.4's `mail()` prints no warning), start a
   fresh database of that leg's server, install it with `vendor/bin/phpunit tests/unit/FreshInstallTest.php`, then run
   the shards or the tests:
-  `PATH=<folder whose php is 8.4>:$PATH RESURRECTION_TEST_DB_HOST=<MariaDB 10.11 host:port> RESURRECTION_REQUIRE_PHP=1 python3 scripts/tooling-shards.py --shards 5 --shard N`.
+  `PATH=<folder whose php is 8.4>:$PATH RESURRECTION_TEST_DB_HOST=<MariaDB 10.11 host:port> RESURRECTION_REQUIRE_PHP=1 python3 scripts/tooling-shards.py --shards 10 --shard N`.
 - PHPUnit needs `sendmail_path=/bin/false` locally too, and it can only be set at startup: put it in an ini file in a
   folder named by `PHP_INI_SCAN_DIR` (for example `PHP_INI_SCAN_DIR=":/path/to/ini"`). `-d` does not reach the child
   processes the tests start.

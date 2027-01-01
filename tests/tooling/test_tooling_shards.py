@@ -8,6 +8,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location('tooling_shards', ROOT / 'scripts' / 'tooling-shards.py')
 shards = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(shards)
+LEGS_SPEC = importlib.util.spec_from_file_location('ci_legs', ROOT / 'scripts' / 'ci-legs.py')
+ci_legs = importlib.util.module_from_spec(LEGS_SPEC)
+LEGS_SPEC.loader.exec_module(ci_legs)
 
 class ToolingShardTests(unittest.TestCase):
     @classmethod
@@ -18,7 +21,9 @@ class ToolingShardTests(unittest.TestCase):
         self.assertIn(shards.ACCOUNT_SETUP, self.ids)
         self.assertIn(__name__.rsplit('.', 1)[-1] + '.ToolingShardTests.test_shards_partition_the_discovered_suite', self.ids)
         order = {test: index for index, test in enumerate(self.ids)}
-        for count in range(1, 7):
+        # Ten groups a leg since maintenance task 92 (five before); every count up to twelve partitions the suite.
+        self.assertEqual(10, shards.DEFAULT_SHARDS)
+        for count in range(1, 13):
             plan = shards.assign(self.ids, count)
             shards.validate(plan, self.ids)
             assigned = [test for shard in plan for test in shard]
@@ -39,7 +44,8 @@ class ToolingShardTests(unittest.TestCase):
     def test_account_setup_runs_before_every_other_web_test(self):
         # unittest discovery runs by name; web tests that log in as WebPlayer may sort before its creation.
         web = shards.WEB_MODULE + '.WebApplicationTests.'
-        for count in range(1, 7):
+        self.assertEqual(10, shards.DEFAULT_SHARDS)
+        for count in range(1, 13):
             for index, shard in enumerate(shards.assign(self.ids, count), 1):
                 order = shards.run_order(shard, self.ids)
                 others = [test for test in order if test.startswith(web) and test != shards.ACCOUNT_SETUP]
@@ -64,17 +70,32 @@ class ToolingShardTests(unittest.TestCase):
         workflow = (ROOT / '.github' / 'workflows' / 'modern-core-leg.yml').read_text()
         count = int(re.search(r'tooling-shards\.py --shards (\d+) --shard \$\{\{ matrix\.shard \}\}', workflow).group(1))
         listed = [int(n) for n in re.search(r'shard: \[([\d, ]+)\]', workflow).group(1).split(',')]
+        self.assertEqual(10, shards.DEFAULT_SHARDS)
         self.assertEqual(shards.DEFAULT_SHARDS, count)
         self.assertEqual(list(range(1, count + 1)), listed)
 
     def test_modern_core_runs_every_supported_leg(self):
         # Maintenance task 10 (Jim's decision of 2026-12-01): a third leg, PHP 8.4 with MariaDB 10.11, beside the two
-        # before it and unchanged, each through the same leg workflow (checks, the five shards, result): 21 jobs. The
-        # supported platforms page lists the same pairs as the ones CI tests.
-        workflow = (ROOT / '.github' / 'workflows' / 'modern-core.yml').read_text()
-        legs = re.findall(r"(?m)^          - php: '([\d.]+)'\n            database: '([a-z]+):([\d.]+)'\n", workflow)
+        # before it and unchanged, each through the same leg workflow (checks, the shards, result). Since maintenance task
+        # 92 (Jim's decision of 2026-12-31) scripts/ci-legs.py names the legs and decides which run, and each leg has ten
+        # shards. The supported platforms page lists the same pairs as the ones CI tests.
+        legs = [(leg['php'], *leg['database'].split(':')) for leg in ci_legs.LEGS]
         self.assertEqual([('8.4', 'mariadb', '11.4'), ('8.5', 'mysql', '8.4'), ('8.4', 'mariadb', '10.11')], legs)
+        self.assertEqual([['php', 'database']] * 3, [list(leg) for leg in ci_legs.LEGS])
+        workflow = (ROOT / '.github' / 'workflows' / 'modern-core.yml').read_text()
         self.assertEqual(1, workflow.count('uses: ./.github/workflows/modern-core-leg.yml'))
+        # The matrix is the legs job's answer and nothing else, and an empty answer starts no leg.
+        engineering = workflow[workflow.index('\n  engineering:\n'):]
+        self.assertIn("\n    needs: legs\n    if: needs.legs.outputs.legs != '[]'\n", engineering)
+        self.assertIn('\n      matrix:\n        include: ${{ fromJSON(needs.legs.outputs.legs) }}\n    uses: ', engineering)
+        self.assertIn('\n    with:\n      php: ${{ matrix.php }}\n      database: ${{ matrix.database }}\n', engineering)
+        self.assertNotRegex(workflow, r'(mariadb|mysql):\d')
+        self.assertIn('\n      legs: ${{ steps.plan.outputs.legs }}\n', workflow)
+        # Only a pull request's older run is ever stopped, by a new push to it; every other run is a group of its own.
+        self.assertIn('\nconcurrency:\n'
+                      "  group: modern-core-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}\n"
+                      "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n", workflow)
+        self.assertEqual(1, workflow.count('cancel-in-progress'))
         platforms = (ROOT / 'docs' / 'SUPPORTED-PLATFORMS.md').read_text()
         tested = platforms[platforms.index('## What CI tests'):platforms.index('## Not supported')]
         names = {'mariadb': 'MariaDB', 'mysql': 'MySQL'}
@@ -91,7 +112,7 @@ class ToolingShardTests(unittest.TestCase):
         self.assertIn('composer test', runs['checks'])
         self.assertNotIn('composer test', runs['http'])
         self.assertEqual(['composer install --no-interaction --prefer-dist --no-progress', 'vendor/bin/phpunit tests/unit/FreshInstallTest.php',
-                          'python3 scripts/tooling-shards.py --shards 5 --shard ${{ matrix.shard }}'], runs['http'])
+                          'python3 scripts/tooling-shards.py --shards 10 --shard ${{ matrix.shard }}'], runs['http'])
         self.assertIn('needs: [checks, http]', jobs['result'])
 
     def test_the_durations_table_is_each_tests_largest_time(self):

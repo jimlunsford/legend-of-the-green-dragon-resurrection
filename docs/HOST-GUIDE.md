@@ -34,8 +34,8 @@ project's gates, which its code and documents must meet, each marked met with it
 - **PHP 8.4 or 8.5.** Nothing older or newer: `composer.json` allows only these two.
 - **These PHP extensions:** `ctype`, `filter`, `json`, `mbstring`, `pdo`, `pdo_mysql` and `session` (the list in
   `composer.json`). Most hosts have them all on. `setup.php` checks them for you.
-- **A database: MariaDB 10.11 or 11.4, or MySQL 8.4.** All three are tested on every change: PHP 8.4 with MariaDB
-  11.4, PHP 8.5 with MySQL 8.4, and PHP 8.4 with MariaDB 10.11, the version Debian 12 and Ubuntu 24.04 ship
+- **A database: MariaDB 10.11 or 11.4, or MySQL 8.4.** All three pairs are tested before every release: PHP 8.4 with
+  MariaDB 11.4, PHP 8.5 with MySQL 8.4, and PHP 8.4 with MariaDB 10.11, the version Debian 12 and Ubuntu 24.04 ship
   (`docs/SUPPORTED-PLATFORMS.md`). Other versions may work; they are not tested.
 - **Strict SQL mode.** The game turns on `STRICT_TRANS_TABLES`, `NO_ZERO_DATE`, `NO_ZERO_IN_DATE`,
   `ERROR_FOR_DIVISION_BY_ZERO` and `NO_ENGINE_SUBSTITUTION` for its own connection and keeps the server's other modes.
@@ -130,7 +130,7 @@ The game does not use these. If one is uploaded by mistake, the server rules in 
   `composer install` in the site's folder.
 - `.git/`, `.github/`, `.gitignore`: the project's history and its own automation.
 - `tests/`, `lab/`, `local/`, `docs/`: tests, the historical lab, local play and the project's documents.
-- `scripts/art/`, `scripts/asset-versions.py`, `scripts/build-release-package.py`, `scripts/lint-php.py`, `scripts/local-play.py`,
+- `scripts/art/`, `scripts/asset-versions.py`, `scripts/build-release-package.py`, `scripts/ci-legs.py`, `scripts/lint-php.py`, `scripts/local-play.py`,
   `scripts/release-notes-links.py`, `scripts/release-upgrade-check.py`, `scripts/tooling-shards.py`, `scripts/validate-project.py`,
   `scripts/verify-historical-baseline.py`: the project's own tools (everything in the scripts folder but the two
   commands above).

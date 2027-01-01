@@ -3397,11 +3397,13 @@ New texts, for a translation: in `common` "Texts in This Page's Buttons and Labe
 
 The first test build of `1.2.0` (`docs/history/maintenance/MAINT43-20261231.md`). It holds maintenance tasks 25 to 91, whose
 changes are above. No page, rule or number of the game changes, and no table, row, setting, hook, upgrade step or module.
+Jim cut it on 2026-12-31 with the release cut workflow: the tag `v1.2.0-rc.1` on `8e7aa8d` and a pre-release, with
+`1.1.0` still the latest release (recorded in maintenance task 92).
 
 | What | 1.1.2 | Before this task | Now | Why | Record |
 |---|---|---|---|---|---|
 | The version in every page's footer | "Version: 1.1.2 Dragonprime Edition" | "Version: Resurrection 1.2.0-dev, based on LoGD 1.1.2 Dragonprime Edition" | "Version: Resurrection 1.2.0-rc.1, based on LoGD 1.1.2 Dragonprime Edition" | The first test build of `1.2.0` | `test_version.py` |
-| Where the pages link the documents | (None.) | The public repository's `main` | The tag `v1.2.0-rc.1`, there once Jim has cut it | The guide matches the code that runs (`docs/VERSIONING.md`) | `Version::docRef()` |
+| Where the pages link the documents | (None.) | The public repository's `main` | The tag `v1.2.0-rc.1`, there since the cut of 2026-12-31 | The guide matches the code that runs (`docs/VERSIONING.md`) | `Version::docRef()` |
 
 ### Maintenance task 93: the Dragon's mark on the Dark Horse
 
@@ -3431,3 +3433,13 @@ Jim's test of `1.2.0-rc.1` and six smaller findings (`docs/history/maintenance/M
 | Deleting a creature that modules have settings for | They stayed stored | They stayed stored | They are deleted with the creature, in the same transaction, and their cached values dropped | As deleting a mount does | `test_deleting_a_creature_takes_its_modules_settings_with_it` |
 
 New texts, for a translation: where the settings stand "It had changed to %s since you opened this page.", "%s had changed to %s since you opened this page." and "%s had changed since you opened this page.".
+
+### Maintenance task 92: which CI legs run
+
+Jim's decision of 2026-12-31 (`docs/history/maintenance/MAINT92-20270101.md`). The row below stands beside maintenance
+task 10's CI row, above, and replaces what it and the row over it say of when the three pairs are tested. The version
+stays `1.2.0-rc.1`. No page, rule or number of the game changes, and no table, row, setting, hook, upgrade step or module.
+
+| What | 1.1.2 | Resurrection | Why | Record |
+|---|---|---|---|---|
+| CI (not part of the game) | n/a | Modern core runs PHP 8.5 with MySQL 8.4 alone on a pull request and on a push to `main`, no pair on a merge whose files are exactly those of the merged branch's head, and all three on a pull request that touches the upgrade, the install, the database layer, Composer's files or CI itself, on a push that changes the version, by hand, and each night `main` has moved. The web tests go in ten groups a pair in place of five. The release cut refuses a commit on which a pair's result or Baseline integrity is missing or not green, so all three are still tested before every release | A run took about 47 minutes and ran again after each merge, on the same files; the leg with MySQL was red in every real failure since there have been three. It replaces his decisions of three legs on every pull request and of no sixth shard | `scripts/ci-legs.py`, `.github/workflows/modern-core.yml`, `MAINT92-20270101.md` |
