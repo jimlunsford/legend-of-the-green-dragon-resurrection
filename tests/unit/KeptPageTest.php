@@ -97,6 +97,13 @@ final class KeptPageTest extends TestCase
         self::assertSame($page, KeptPage::view($kept));
         // A copy from before the markers is shown as it is.
         self::assertSame($page, KeptPage::replay($page, $state, false, ['mail' => 'none', 'motd' => 'dot']));
+        // The feed's number is the player's alone (maintenance task 97): the copy, which staff see, has the button without it.
+        $feed = "<a href='feed.php' aria-label='Feed: 2 new replies'>2</a>";
+        $kept = KeptPage::keep("<p>$mail</p><p>$feed</p>", $state, [$mail => 'mail', $feed => ['feed', "<a href='feed.php'></a>"]]);
+        self::assertSame("<p>$mail</p><p><a href='feed.php'></a></p>", KeptPage::view($kept));
+        foreach ([$feed, base64_encode($feed), 'new replies'] as $number) self::assertStringNotContainsString($number, $kept);
+        self::assertStringNotContainsString('new replies', implode(' ', array_map(base64_decode(...), preg_match_all('/:([A-Za-z0-9+\/=]+)-->/', $kept, $found) ? $found[1] : [])));
+        self::assertSame('<p>none</p><p>3</p>', KeptPage::replay($kept, $state, false, ['mail' => 'none', 'feed' => '3']));
     }
 
     public function testDamagedMarkersAndOldCopies(): void

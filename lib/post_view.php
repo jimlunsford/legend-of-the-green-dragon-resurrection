@@ -13,6 +13,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * - Every button but a reply's belongs to one form of the page (resurrection_talk_form()), so that no row carries a token or an address, and a row
  *   that comes in later has buttons that work.
  * - Nothing here tells whom the reader follows or blocks: the dots always say Follow and Block.
+ * - In the feed (maintenance task 97, lib/feed.php) it is the same post, with its place and its time in a line of their own under the name, the portrait a link
+ *   beside the name, and "See All" a button. What a page mixes of several places is the feed's own: its form, its token and its way back.
  */
 
 /** From this many replies on, the first is shown and a link to all of them. */
@@ -140,14 +142,51 @@ function resurrection_post_going(array $line): string {
  * How a place's posts are drawn: whether the reader is signed in and may delete a line, whether a name is a link, whether the place's name stands in
  * each row (a module's own list, with the message "X"), and the address its links lead on from.
  *
+ * For the feed (maintenance task 97) $feed has the names of its places by their sections ('places'), what its forms hand on, so that a press comes back to the
+ * tab and the page it was made on ('fields'), and whether the reader is dead and has no bubble ('dead'); its section is RESURRECTION_FEED.
+ *
  * @param string $page what the address of this page of the talk has before its own ("comscroll=2&")
- * @param string|null $at the talk's address, where it isn't this request's: the feed's
- * @return array{section: string, signed: bool, staff: bool, links: bool, named: bool, page: string, at: ?string}
+ * @param string|null $at the talk's address, where it isn't this request's: the chat feed's
+ * @param array{places: array<string, string>, fields: array<string, string>, dead: bool}|null $feed
+ * @return array{section: string, signed: bool, staff: bool, links: bool|string, named: bool, page: string, at: ?string, feed: array{places: array<string, string>, fields: array<string, string>, dead: bool}|null}
  */
-function resurrection_post_view(string $section, bool $links, bool $named = false, string $page = '', ?string $at = null): array {
+function resurrection_post_view(string $section, bool $links, bool $named = false, string $page = '', ?string $at = null, ?array $feed = null): array {
     global $session;
     $signed = !empty($session['loggedin']);
-    return ['section' => $section, 'signed' => $signed, 'staff' => $signed && ((int)($session['user']['superuser'] ?? 0) & SU_EDIT_COMMENTS) !== 0, 'links' => $links, 'named' => $named, 'page' => $page, 'at' => $at];
+    return ['section' => $section, 'signed' => $signed, 'staff' => $signed && ((int)($session['user']['superuser'] ?? 0) & SU_EDIT_COMMENTS) !== 0, 'links' => $feed === null ? $links : RESURRECTION_FEED_BIO, 'named' => $named, 'page' => $page, 'at' => $at, 'feed' => $feed];
+}
+
+/**
+ * Hidden fields of a form.
+ *
+ * @param array<string, string> $fields
+ */
+function resurrection_post_hidden(array $fields): string {
+    $html = '';
+    foreach ($fields as $name => $value) $html .= "<input type='hidden' name='" . $name . "' value='" . resurrection_comment_attribute($value) . "'>";
+    return $html;
+}
+
+/**
+ * What a shown post is like now (maintenance task 97): its words, its likes, its replies and its buttons, and never its age. With whether the reader may
+ * answer it, it makes twelve letters (resurrection_post_told()), which the page's list has for each post and the script sends with its question: the chat feed
+ * leaves out a post that is still like that.
+ *
+ * @param array{held: array<int, int>, seen: array<int, int>, replies: array<int, list<array<string, mixed>>>, likes: array<int, array{0: int, 1: bool}>} $hanging
+ * @param array<string, mixed> $view resurrection_post_view()'s
+ */
+function resurrection_post_like_now(int $id, string $words, array $hanging, array $view): string {
+    $now = [$words, $hanging['likes'][$id] ?? [0, false], $hanging['seen'][$id] ?? 0, ($hanging['held'][$id] ?? 0) >= RESURRECTION_POST_REPLIES, $view['signed'], $view['staff'], $view['feed']['dead'] ?? false];
+    foreach ($hanging['replies'][$id] ?? [] as $reply) {
+        $now[] = [(int)$reply['commentid'], $hanging['likes'][(int)$reply['commentid']] ?? [0, false]];
+        foreach (['comment', 'name', 'title', 'ctitle', 'clanrank', 'clanshort', 'race'] as $part) $now[] = (string)($reply[$part] ?? '');
+    }
+    return hash('sha256', json_encode($now, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR));
+}
+
+/** Those twelve letters. */
+function resurrection_post_told(string $now, bool $speaks): string {
+    return substr(hash('sha256', $now . ($speaks ? '+' : '-')), 0, 12);
 }
 
 /**
@@ -193,13 +232,15 @@ function resurrection_post_dots(array $view, array $row): string {
     $id = (int)$row['commentid'];
     $author = (int)$row['author'];
     $presses = [];
+    // In the feed a press that is about a player says at which line it was made, so that the feed opens there again.
+    $at = ($view['feed'] ?? null) === null ? '' : ':' . $id;
     if ($author !== 0 && $author === (int)$session['user']['acctid']) {
         $presses[] = ['press', 'takedown:' . $id, translate_inline('Take Down')];
     } elseif ($author !== 0) {
         if ($row['acctid'] !== null) {
             $name = resurrection_post_name($row);
-            $presses[] = ['press', 'follow:' . $author, sprintf_translate('Follow %s', $name)];
-            $presses[] = ['press', 'block:' . $author, sprintf_translate('Block %s', $name)];
+            $presses[] = ['press', 'follow:' . $author . $at, sprintf_translate('Follow %s', $name)];
+            $presses[] = ['press', 'block:' . $author . $at, sprintf_translate('Block %s', $name)];
         }
         $presses[] = ['press', 'report:' . $id, translate_inline('Report This')];
     }
@@ -216,14 +257,27 @@ const RESURRECTION_POST_UNDER = '<!--rz-post-under-->';
 /**
  * One line's row: the portrait, the head line with the dots at its right, the words, and under them $under.
  *
+ * In the feed a post has one line more, its place and its time in place of the time beside the name, and the portrait opens its author's page as the name does.
+ *
  * @param array<string, mixed> $view resurrection_post_view()'s
  * @param array<string, mixed> $row resurrection_posts_read()'s
  * @return array{id: int, class: string, html: string, link: string} the link is its author's page, where the names are links and there is one
  */
 function resurrection_post_row(array $view, array $row, string $under): array {
-    $parts = resurrection_comment_parts($row, $view['links'], $view['named']);
-    return ['id' => (int)$row['commentid'], 'class' => $parts['class'], 'link' => $view['links'] && $row['acctid'] !== null ? $parts['link'] : '',
-        'html' => $parts['portrait'] . "<div class='rz-comment-body'><div class='rz-post-top'><div class='rz-post-who'><div class='rz-comment-head'>" . implode(' ', $parts['head']) . '</div></div>'
+    $author = $row['acctid'] !== null;
+    $parts = resurrection_comment_parts($row, $author ? $view['links'] : (bool)$view['links'], $view['named']);
+    $feed = $view['feed'] ?? null;
+    ['head' => $head, 'portrait' => $portrait] = $parts;
+    $from = '';
+    if ($feed !== null && (int)$row['parent'] === 0) {
+        $head = array_slice($head, 0, count($head) - count($parts['meta']));
+        $place = $feed['places'][strtolower((string)$row['section'])] ?? (string)$row['section'];
+        $from = "<p class='rz-post-from'>" . implode(' &middot; ', [resurrection_comment_attribute($place), ...$parts['meta']]) . '</p>';
+    }
+    // The name beside it is the link a screen reader and the keyboard have.
+    if ($feed !== null && $author && $portrait !== '') $portrait = "<a class='rz-post-face' href='" . $parts['link'] . "' rel='noreferrer' tabindex='-1' aria-hidden='true'>" . $portrait . '</a>';
+    return ['id' => (int)$row['commentid'], 'class' => $parts['class'], 'link' => $view['links'] && $author ? $parts['link'] : '',
+        'html' => $portrait . "<div class='rz-comment-body'><div class='rz-post-top'><div class='rz-post-who'>" . ($head === [] && $feed !== null ? '' : "<div class='rz-comment-head'>" . implode(' ', $head) . '</div>') . $from . '</div>'
             . resurrection_post_dots($view, $row) . '</div>' . $parts['text'] . $under . '</div>'];
 }
 
@@ -253,7 +307,7 @@ function resurrection_posts_built(array $rows, array $hanging, array $view): arr
     foreach ($rows as $row) {
         $post = resurrection_post_row($view, $row, RESURRECTION_POST_UNDER);
         $hangs = resurrection_post_hangs($view, $post['id'], $hanging);
-        $posts[] = $post + $hangs + ['links' => array_values(array_unique(array_filter([$post['link'], ...array_column($hangs['replies'], 'link')])))];
+        $posts[] = $post + $hangs + ['section' => (string)$row['section'], 'now' => resurrection_post_like_now($post['id'], (string)$row['comment'], $hanging, $view), 'links' => array_values(array_unique(array_filter([$post['link'], ...array_column($hangs['replies'], 'link')])))];
     }
     return $posts;
 }
@@ -328,11 +382,14 @@ function resurrection_post_under(array $post, array $view, bool $speaks): string
     $bubble = resurrection_post_icon('bubble') . resurrection_post_count((string)translate_inline('Reply'), $post['seen']);
     $html = resurrection_post_heart($view, $id, $post['likes']);
     if ($speaks && !$full) $html .= resurrection_post_reply_box($view, $id, $bubble);
-    elseif ($post['seen'] > 0) $html .= "<span class='rz-post-act'>" . $bubble . '</span>';
+    elseif ($post['seen'] > 0 && empty($view['feed']['dead'])) $html .= "<span class='rz-post-act'>" . $bubble . '</span>';
     if ($speaks && $full) $html .= "<p class='rz-hint rz-post-full'>" . resurrection_comment_attribute((string)translate_inline('This post has no room for more replies.')) . '</p>';
     $replies = '';
     foreach ($post['replies'] as $reply) $replies .= $reply['printed'] . "<li class='" . $reply['class'] . "' id='rz-line-" . $reply['id'] . "'>" . $reply['html'] . '</li>';
-    if ($post['seen'] > count($post['replies'])) {
+    if ($post['seen'] > count($post['replies']) && ($view['feed'] ?? null) !== null) {
+        // In the feed it is a button of the page's one form, so that no address names a post.
+        $replies .= '<li>' . resurrection_post_button($view, 'all:' . $id, resurrection_comment_attribute((string)sprintf_translate('See All %s Replies', number_format($post['seen']))), " class='rz-post-all' data-rz-post='" . $id . "'") . '</li>';
+    } elseif ($post['seen'] > count($post['replies'])) {
         $link = resurrection_talk_address($view['page'] . 'replies=' . $id . '&refresh=1', $view['at']) . '#rz-line-' . $id;
         if ($view['at'] === null && $view['signed']) addnav('', $link);
         $replies .= "<li><a class='rz-post-all' href='" . resurrection_comment_attribute($link) . "' data-rz-post='" . $id . "'>" . resurrection_comment_attribute((string)sprintf_translate('See All %s Replies', number_format($post['seen']))) . '</a></li>';
@@ -350,8 +407,8 @@ function resurrection_post_under(array $post, array $view, bool $speaks): string
 function resurrection_post_reply_box(array $view, int $id, string $bubble): string {
     global $session;
     require_once __DIR__ . '/player_mutation.php';
-    return "<details class='rz-post-reply'><summary class='rz-post-act'>" . $bubble . "</summary><form method='POST' action='" . resurrection_comment_attribute($view['at'] ?? resurrection_talk_address('comment=1')) . "' autocomplete='off'>"
-        . resurrection_action_fields('talk-reply-' . $view['section'], (string)(int)$session['user']['acctid']) . "<input type='hidden' name='section' value='" . $view['section'] . "'><input type='hidden' name='press' value='reply:" . $id . "'>"
+    return "<details class='rz-post-reply'><summary class='rz-post-act'>" . $bubble . "</summary><form method='POST' action='" . resurrection_comment_attribute($view['at'] ?? resurrection_talk_posts_to()) . "' autocomplete='off'>"
+        . resurrection_action_fields('talk-reply-' . $view['section'], (string)(int)$session['user']['acctid']) . resurrection_post_hidden(['section' => $view['section'], 'press' => 'reply:' . $id] + ($view['feed']['fields'] ?? []))
         . "<label for='rz-reply-" . $id . "' class='rz-sr'>" . resurrection_comment_attribute((string)sprintf_translate('Your reply (%s letters at most)', RESURRECTION_COMMENT_LENGTH)) . "</label><input type='text' id='rz-reply-" . $id . "' name='reply' maxlength='" . RESURRECTION_COMMENT_LENGTH . "'>"
         . "<button type='submit' class='" . resurrection_button_class(true) . "'" . resurrection_button_once() . '>' . resurrection_comment_attribute((string)translate_inline('Reply')) . '</button></form></details>';
 }
@@ -387,10 +444,15 @@ function resurrection_talk_address(string $more, ?string $at = null): string {
     return strpos($address, '?') ? $address : (string)preg_replace('/&/', '?', $address, 1);
 }
 
-/** The one form of every button of a talk but a reply's. $page is the page of the talk, and $all the post whose replies are all shown there, or 0. */
-function resurrection_talk_form(string $section, int $page, int $all): string {
-    return "<form id='rz-press-" . $section . "' class='rz-press' method='POST' action='" . resurrection_comment_attribute(resurrection_talk_address('comment=1')) . "' hidden>" . resurrection_csrf_field()
-        . "<input type='hidden' name='section' value='" . $section . "'><input type='hidden' name='page' value='" . $page . "'><input type='hidden' name='all' value='" . $all . "'></form>";
+/**
+ * The one form of every button of a talk but a reply's. $page is the page of the talk, and $all the post whose replies are all shown there, or 0. $more is what
+ * the feed's hands on beside them (maintenance task 97).
+ *
+ * @param array<string, string> $more
+ */
+function resurrection_talk_form(string $section, int $page, int $all, array $more = []): string {
+    return "<form id='rz-press-" . $section . "' class='rz-press' method='POST' action='" . resurrection_comment_attribute(resurrection_talk_posts_to()) . "' hidden>" . resurrection_csrf_field()
+        . resurrection_post_hidden(['section' => $section, 'page' => (string)$page, 'all' => (string)$all] + $more) . '</form>';
 }
 
 /**

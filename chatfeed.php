@@ -8,7 +8,8 @@ require_once __DIR__ . '/src/autoload.php';
 // answers a section's newer posts as JSON, for assets/ui/behaviors.js on the page that showed the section's list, and
 // the server's time with them, for the times in that list (maintenance task 55). Since maintenance task 96 the page names the
 // posts it shows too (&posts=<ids>), and the answer has how each is now and which are gone; &all=<id> is all the replies to one; and
-// a POST with the form token is a heart pressed there.
+// a POST with the form token is a heart pressed there. Since maintenance task 97 the page says what it was told each of its posts is like
+// (&told=<letters>), and one that hasn't changed is left out; and the feed's page (feed.php) asks by a POST, which names the tab (feed=<tab>).
 // It is not a page: outside forced navigation, no saveuser(), and not a hit (common.php leaves the last hit, the
 // counter and the restore page as they were). A signed-out or timed-out session gets the redirect every page gives.
 // The answer is resurrection_commentary_feed()'s (lib/commentary.php).

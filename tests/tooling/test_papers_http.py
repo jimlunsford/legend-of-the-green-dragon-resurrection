@@ -119,7 +119,7 @@ def letters(body):
 def bare(page):
     """A page without what is another each time: its tokens, its counters, its times and its two marks."""
     page = MARK.sub('[mark]', page)
-    page = re.sub(r"(?s)<a href='(?:mail|motd)\.php' class='rz-control .*?</a>", '[mark]', page)
+    page = re.sub(r"(?s)<a href='(?:mail|motd|feed)\.php' class='rz-control .*?</a>|<a class=\"rz-tab\" href=\"feed\.php\">.*?</a>", '[mark]', page)
     page = re.sub(r'rz-kept-csrf|rz-kept-action-[a-f0-9]+|\b[a-f0-9]{64}\b', '[token]', page)
     page = re.sub(r'<p class="rz-donenote"[^>]*>[^<]*</p>\n?', '', page)
     page = re.sub(r'([?&]|&amp;|\\u0026)c=[0-9]+-[0-9]{6}', '', page)
@@ -386,12 +386,12 @@ class PapersHttpTests(unittest.TestCase):
         unread = (('Ye Olde Mail: 1 new, 0 old', '1'), ('MoTD (unread)', True))
         self.assertEqual(unread, self.marks(village))
         kept = self.left(client)['kept']
-        # The copy says neither, but in its markers, for the staff's view of the page as it was.
+        # The copy says neither, but in its markers, for the staff's view of the page as it was; the feed's two have their words without the number (maintenance task 97).
         self.assertNotIn('Ye Olde Mail', kept)
         self.assertNotIn('MoTD (unread)', kept)
         marks = MARK.findall(kept)
-        self.assertEqual({'mail', 'motd'}, {name for name, _ in marks})
-        self.assertTrue(all('rz-control' in base64.b64decode(held).decode() for _, held in marks))
+        self.assertEqual({'feed', 'feedtab', 'mail', 'motd'}, {name for name, _ in marks})
+        self.assertTrue(all(('rz-tab' if name == 'feedtab' else 'rz-control') in base64.b64decode(held).decode() for name, held in marks))
         self.assertEqual(unread, self.marks(self.back(client)))
         self.open(client, f'mail.php?op=read&id={number}')
         again = self.back(client)

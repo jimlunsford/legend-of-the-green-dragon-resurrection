@@ -33,8 +33,8 @@ final class AutoloadTest extends TestCase
             if ($statements !== [EntryGuardTest::define($file), $expected]) $wrong[$file] = $statements;
         }
         self::assertSame([], $wrong, 'Each entry point: the constant, then the class loader');
-        // The same 68 entry points EntryGuardTest counts, the commands among them (chatfeed.php since maintenance task 37).
-        self::assertCount(68, $entries);
+        // The same 69 entry points EntryGuardTest counts, the commands among them (chatfeed.php since maintenance task 37, feed.php since task 97).
+        self::assertCount(69, $entries);
         foreach (['village.php', 'forest.php', 'runmodule.php', 'setup.php', 'installer.php', 'webcron.php', 'account.php',
                   'robots.php', 'sitemap.php', 'cron.php', 'scripts/install.php', 'scripts/upgrade.php'] as $entry) {
             self::assertContains($entry, $entries);

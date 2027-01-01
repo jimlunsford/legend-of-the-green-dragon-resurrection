@@ -35,7 +35,7 @@ final class Art
         // The warriors are the village's (maintenance task 57; the fallback until then).
         'pvp.php' => 'fields', 'list.php' => 'village',
         // The news hang on the board (maintenance task 71; the fallback until then).
-        'news.php' => 'board',
+        'news.php' => 'board', 'feed.php' => 'board',
         // Inviting friends is the lodge's (maintenance task 66; what an invited friend sees has no picture).
         'referral.php' => 'lodge',
     ];

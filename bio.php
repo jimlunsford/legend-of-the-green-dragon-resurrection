@@ -4,6 +4,10 @@ require_once __DIR__ . '/src/autoload.php';
 // addnews ready
 // translator ready
 // mail ready
+// Opened from the feed (maintenance task 97, lib/feed.php) a player's page is a paper, as the feed is: outside forced navigation, and it changes nothing of the
+// page the player left. Opened from anywhere else it is the game's page it was.
+$resurrection_bio_paper = ($_GET['from'] ?? null) === 'feed';
+if ($resurrection_bio_paper) define("OVERRIDE_FORCED_NAV",true);
 require_once("common.php");
 require_once("lib/sanitize.php");
 require_once("lib/player_row.php");
@@ -12,13 +16,20 @@ require_once("lib/news_line.php");
 
 tlschema("bio");
 
-checkday();
+// A new day that is due begins on a page of the game, never on a paper.
+if (!$resurrection_bio_paper) checkday();
 
 require_once("lib/return_links.php");
 $ret = httpget('ret');
 $return = resurrection_bio_return($ret);
+if ($resurrection_bio_paper) {
+	// The way back is the feed, at the tab and the page the player left: the session has them, and no address names them.
+	require_once("lib/feed.php");
+	$return = resurrection_feed_left();
+	resurrection_way_out($return, "The Crier's Board");
+}
 // Unblock, pressed here (maintenance task 96).
-resurrection_bio_unblock();
+resurrection_bio_unblock($resurrection_bio_paper ? $return : null);
 
 $char = httpget('char');
 // The value is bound as plain text: 1.1.2 pasted it into the SQL. A missing or non-text char finds nobody, as 1.1.2's
@@ -43,7 +54,8 @@ if ($target = db_fetch_assoc($result)) {
   $mine = resurrection_player_is_me((int)$id);
   // On their own page their portrait and name in the frame are no link (maintenance task 94).
   $GLOBALS['resurrection_on_own_page'] = $mine;
-  page_header("%s", $name);
+  if ($resurrection_bio_paper) paper_header("%s", $name);
+  else page_header("%s", $name);
   resurrection_page_without_picture();
 
   tlschema("nav");
@@ -55,7 +67,14 @@ if ($target = db_fetch_assoc($result)) {
 	  addnav("Edit User","user.php?op=edit&userid=$id");
   }
 
-  modulehook("biotop", $target);
+  // What a module prints here leads into the game where the game allows it: a paper has its words, without its links and its buttons to a page of the game's.
+  $heard = static function (callable $hook) use ($resurrection_bio_paper): string {
+	  $html = resurrection_village_heard($hook);
+	  return $resurrection_bio_paper ? resurrection_paper_words($html) : $html;
+  };
+  $top = static function () use ($target): void { modulehook("biotop", $target); };
+  if ($resurrection_bio_paper) rawoutput($heard($top));
+  else $top();
 
   $clan = "";
   if ($target['clanname']>"" && getsetting("allowclans",false)){
@@ -70,7 +89,8 @@ if ($target = db_fetch_assoc($result)) {
 	  // it: the module blocks the halls away from the capital and home as villagenav() asks it, which this page does not call.
 	  $link = "clan.php?detail=".(int)$target['clanid'];
 	  modulehook("villagenav", array(), false, "cities");
-	  if ($session['user']['alive'] && !is_blocked("clan.php") && !is_blocked($link)) {
+	  // On a paper, which allows no link of the game's, the clan's name is text.
+	  if (!$resurrection_bio_paper && $session['user']['alive'] && !is_blocked("clan.php") && !is_blocked($link)) {
 		  addnav("", $link);
 		  $clan = "<a href='".htmlspecialchars($link, ENT_QUOTES, 'UTF-8')."'>$clan</a>";
 	  }
@@ -109,10 +129,10 @@ if ($target = db_fetch_assoc($result)) {
   // A module gives its numbers to the page (resurrection_bio_number()); what one prints stands under them as it is, and what
   // bioinfo prints under the player's own words.
   $GLOBALS['resurrection_bio_numbers'] = array();
-  $lines = resurrection_village_heard(static function () use ($target): void { modulehook("biostat", $target); });
+  $lines = $heard(static function () use ($target): void { modulehook("biostat", $target); });
   $numbers = $GLOBALS['resurrection_bio_numbers'];
   $GLOBALS['resurrection_bio_numbers'] = null;
-  $more = resurrection_village_heard(static function () use ($target): void { modulehook("bioinfo", $target); });
+  $more = $heard(static function () use ($target): void { modulehook("bioinfo", $target); });
 
   $art = resurrection_comment_portrait((int)$id, (string)$target['race']);
   // Without a race the unknown portrait, as the character panel has it.
@@ -124,10 +144,10 @@ if ($target = db_fetch_assoc($result)) {
 
   // What to do: a letter, then what a module offers (the Crier's Board's Follow and Block). Nothing of the game's own on one's own page.
   $send = $mine ? "" : "<a href='mail.php?op=write&amp;to={$target['login']}' class='".resurrection_button_class(true)."'>".resurrection_plain_text(translate_inline("Send Mail"))."</a>";
-  $acts = resurrection_village_heard(static function () use ($target): void { modulehook("bioactions", $target); });
+  $acts = $heard(static function () use ($target): void { modulehook("bioactions", $target); });
   if ($send.$acts !== "") rawoutput("<div class='rz-person-acts'>$send$acts</div>");
   // That the player blocks them, with Unblock: theirs alone, and there, with nothing in it, on every page but their own (maintenance task 96).
-  if (!$mine) resurrection_bio_block($target, $return);
+  if (!$mine) resurrection_bio_block($target, $return, $resurrection_bio_paper);
 
   // The numbers: the game's, a module's, then the rest of the game's. The title is one only when the name does not begin with it.
   $facts = array(array(translate_inline("Dragon kills"), number_format((int)$target['dragonkills'])));
@@ -173,10 +193,16 @@ if ($target = db_fetch_assoc($result)) {
   }
   tlschema();
 
-  modulehook("bioend", $target);
+  $end = static function () use ($target): void { modulehook("bioend", $target); };
+  if ($resurrection_bio_paper) {
+	  rawoutput($heard($end));
+	  paper_footer();
+  }
+  $end();
   page_footer();
 } else {
-	page_header("Character has been deleted");
+	if ($resurrection_bio_paper) paper_header("Character has been deleted");
+	else page_header("Character has been deleted");
 	resurrection_small_page();
 	output("This character is already deleted.");
   tlschema("nav");
@@ -187,6 +213,7 @@ if ($target = db_fetch_assoc($result)) {
 	  addnav("Return whence you came",$return);
   }
   tlschema();
+	if ($resurrection_bio_paper) paper_footer();
 	page_footer();
 }
 ?>

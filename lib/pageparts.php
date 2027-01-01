@@ -502,8 +502,10 @@ function page_footer($saveuser=true){
 	$footer = str_replace("{motd}", ($operator || $shell) ? "" : motdlink(), $footer);
 	//output the mail link
 	if (!$operator && isset($session['user']['acctid']) && $session['user']['acctid']>0 && $session['user']['loggedin']) {
-		$header=str_replace("{mail}",maillink(),$header);
-		$footer=str_replace("{mail}",maillink(),$footer);
+		// The feed's button stands before it (Maintenance task 97), wherever Mail's is: a template without a place for it has both where Mail's was.
+		$feedplace = strpos($header, "{feed}") !== false || strpos($footer, "{feed}") !== false;
+		$header=str_replace(array("{feed}", "{mail}"),array(feedlink(), ($feedplace ? "" : feedlink()).maillink()),$header);
+		$footer=str_replace(array("{feed}", "{mail}"),array(feedlink(), ($feedplace ? "" : feedlink()).maillink()),$footer);
 	}else{
 		$header=str_replace("{mail}","",$header);
 		$footer=str_replace("{mail}","",$footer);
@@ -609,7 +611,8 @@ function page_footer($saveuser=true){
 	// never this session's form tokens, only markers badnav.php fills from the session that shows it (Phase 6 task 9).
 	$session['output']=resurrection_secret_kept_copy($output);
 	// The setup page's frame has no session before a grant (Phase 6 task 5b): nothing to replace then.
-	// Nor Mail's count and the MoTD's dot, which are the moment's (Maintenance task 70): a marker stands for each.
+	// Nor Mail's count and the MoTD's dot, which are the moment's (Maintenance task 70), nor the feed's number, which is the player's alone (task 97): a
+	// marker stands for each.
 	$session['output']=\Resurrection\Security\KeptPage::keep($session['output'], $_SESSION ?? [], resurrection_marks_shown());
 	// Nor a done note (Maintenance task 48): what it says was done once.
 	$session['output']=resurrection_done_note_strip($session['output']);
@@ -681,6 +684,11 @@ function resurrection_page_scene(string $scene, string $alt): void {
 /** This page has no picture (Maintenance task 48): the small page, and logging out. */
 function resurrection_page_without_picture(){
 	$GLOBALS['resurrection_no_picture'] = true;
+}
+
+/** A paper that has its place's picture all the same (Maintenance task 97): the feed, which is The Crier's Board. Called after paper_header(). */
+function resurrection_paper_picture(): void {
+	$GLOBALS['resurrection_no_picture'] = false;
 }
 
 /** Whether this page is the small page. */
@@ -1037,7 +1045,12 @@ function popup_footer($saveuser=true){
  * one is drawn in the papers' frame.
  */
 function resurrection_paper_address(string $link): bool {
-	if (preg_match('/\A(?:\.\/)?(?:mail|motd|petition)\.php(?=[?#]|\z)/', $link) === 1) return true;
+	if (preg_match('/\A(?:\.\/)?(?:mail|motd|petition|feed)\.php(?=[?#]|\z)/', $link) === 1) return true;
+	// A player's page, where the feed leads to it (Maintenance task 97, bio.php).
+	if (preg_match('/\A(?:\.\/)?bio\.php\?([^#]*)/', $link, $found) === 1) {
+		parse_str($found[1], $query);
+		return ($query['from'] ?? null) === 'feed';
+	}
 	if (preg_match('/\A(?:\.\/)?runmodule\.php\?([^#]*)/', $link, $found) !== 1) return false;
 	// Multiple Cities' part of the help.
 	parse_str($found[1], $query);
@@ -1092,6 +1105,17 @@ function resurrection_paper_end(string $output, bool $saveuser): never {
 	session_write_close();
 	echo $output;
 	exit();
+}
+
+/**
+ * What a module printed for a page of the game, on a paper (Maintenance task 97: a player's page opened from the feed): a paper allows no link of its own, so a form and a
+ * button that lead into the game are left out, and a link in the words is its words. One to another paper, to a place on the page and out of the game stays.
+ */
+function resurrection_paper_words(string $html): string {
+	$leads = static fn (string $link): bool => preg_match('/\A(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i', $link = html_entity_decode($link, ENT_QUOTES, 'UTF-8')) !== 1 && !resurrection_paper_address($link);
+	$html = (string)preg_replace_callback('/<form\b[^>]*\baction=(["\'])(.*?)\1[^>]*>.*?<\/form>/is', static fn (array $form): string => $leads($form[2]) ? '' : $form[0], $html);
+	return (string)preg_replace_callback('/<a\b[^>]*\bhref=(["\'])(.*?)\1[^>]*>(.*?)<\/a>/is',
+		static fn (array $link): string => !$leads($link[2]) ? $link[0] : (preg_match('/\bclass=(["\'])(?:[^"\']*\s)?button\b/i', substr($link[0], 0, (int)strpos($link[0], '>'))) === 1 ? '' : '<span>' . $link[3] . '</span>'), $html);
 }
 
 /** Whether the page the player left allows both links of the staff's petition counts, so that a paper may show them. */
@@ -1520,17 +1544,69 @@ function maillink(){
 		$counts['new'] > 0 ? (string)$counts['new'] : null, $counts['new'] > 0));
 }
 
-/** A header control that says something of the moment, remembered as this request showed it, for the kept copy's marker. */
-function resurrection_mark_shown(string $mark, string $html): string {
-	resurrection_marks_shown(array($html=>$mark));
+/** The feed's icon, two speech bubbles, on a field of 24 by 24. */
+const RESURRECTION_FEED_ICON = "<path d='M3.5 4.5h12v8.5H9l-3.5 3V13h-2z'/><path d='M18.5 8.5h2V17h-2v3L15 17h-4.5'/>";
+
+/** What the feed's button and tab say of the replies a player has not seen, for a screen reader: "Feed: 2 new replies", or "Feed" with none. */
+function resurrection_feed_label(int $new): string {
+	if ($new < 1) return (string)translate_inline("Feed", 'common');
+	return (string)($new === 1 ? translate_inline("Feed: 1 new reply", 'common') : sprintf(translate_inline("Feed: %s new replies", 'common'), $new));
+}
+
+/**
+ * Returns the header's button to the feed (Maintenance task 97, feed.php), before Mail's: how many new replies the player has in Mail's circle, gold while
+ * there are any (resurrection_replies_new(), lib/posts.php). On the feed itself it is the marked one.
+ *
+ * The number is the player's alone, since a block changes it: the kept page and the last page staff see have the button without it.
+ *
+ * @return string The formatted feed link
+ */
+function feedlink(){
+	require_once __DIR__ . '/posts.php';
+	$new = resurrection_replies_new();
+	$here = !empty($GLOBALS['resurrection_feed_page']);
+	$made = static fn (int $new): string => str_replace("<a href='feed.php'", "<a href='feed.php'".($here ? " aria-current='page'" : ""),
+		resurrection_header_control('feed.php', 'feed', translate_inline("Feed", 'common'), resurrection_feed_label($new), $new > 0 ? (string)$new : null, $new > 0));
+	return resurrection_mark_shown('feed', $made($new), $made(0));
+}
+
+/**
+ * The feed's tab at the bottom of a phone (Maintenance task 97), where Talk was: a link to the page, where the other tabs jump on this one. Its number is in
+ * the kept page no more than the button's. A template from before it (a host's own) has its tab made from the part that jumps.
+ */
+function resurrection_feed_tab(): string {
+	require_once __DIR__ . '/posts.php';
+	$new = resurrection_replies_new();
+	$here = !empty($GLOBALS['resurrection_feed_page']);
+	$made = static function (int $new) use ($here): string {
+		global $template;
+		$escape = static fn (string $text): string => htmlspecialchars(trim((string)full_sanitize($text)), ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8");
+		$icon = strpos($template['tab'] ?? '', '{icon}') !== false;
+		$number = $new > 0 ? "<span class='rz-tabmark' aria-hidden='true'>".$new."</span>" : "";
+		$label = $escape((string)translate_inline("Feed", 'common'));
+		// The number stands at the icon; what it says is for a screen reader, in the tab's words.
+		if ($new > 0) $label = "<span aria-hidden='true'>".$label."</span><span class='rz-sr'>".$escape(resurrection_feed_label($new))."</span>".($icon ? "" : " ".$number);
+		$parts = array("target"=>"rz-feed-page", "link"=>"feed.php", "current"=>$here ? " aria-current=\"page\"" : "", "label"=>$label);
+		if ($icon) $parts["icon"] = resurrection_tab_icon("rz-feed-page").$number;
+		return str_replace('href="#rz-feed-page"', 'href="feed.php"'.($here ? " aria-current=\"page\"" : ""), resurrection_template_part("tab", $parts));
+	};
+	return resurrection_mark_shown('feedtab', $made($new), $made(0));
+}
+
+/**
+ * A header control that says something of the moment, remembered as this request showed it, for the kept copy's marker. $keep is what the copy has of it,
+ * where that is another thing.
+ */
+function resurrection_mark_shown(string $mark, string $html, ?string $keep = null): string {
+	resurrection_marks_shown(array($html=>$keep === null ? $mark : array($mark, $keep)));
 	return $html;
 }
 
 /**
- * The marks this request's page shows: Mail's control and the MoTD's, each by its HTML. With $add, adds to them.
+ * The marks this request's page shows: Mail's control, the MoTD's and the feed's two, each by its HTML. With $add, adds to them.
  *
- * @param array<string, string> $add
- * @return array<string, string>
+ * @param array<string, string|array{0: string, 1: string}> $add
+ * @return array<string, string|array{0: string, 1: string}>
  */
 function resurrection_marks_shown(array $add = array()): array {
 	static $shown = array();
@@ -1539,7 +1615,7 @@ function resurrection_marks_shown(array $add = array()): array {
 
 /**
  * The marks as they are now, for a kept page that is shown again (\Resurrection\Security\KeptPage::replay(), Maintenance task
- * 70): the same two controls, asked as page_footer() asks them.
+ * 70): the same controls, asked as page_footer() asks them.
  *
  * @return array<string, string>
  */
@@ -1549,7 +1625,7 @@ function resurrection_marks_now(): array {
 	resurrection_motd_mark(db_fetch_assoc($result));
 	db_free_result($result);
 	tlschema("common");
-	$marks = array('mail'=>maillink(), 'motd'=>motdlink());
+	$marks = array('feed'=>feedlink(), 'feedtab'=>resurrection_feed_tab(), 'mail'=>maillink(), 'motd'=>motdlink());
 	tlschema();
 	return $marks;
 }
@@ -1590,12 +1666,12 @@ function petitionlink(){
 }
 
 /**
- * One header control: an ordinary link to a paper (mail.php, motd.php or petition.php) that opens in the same tab
+ * One header control: an ordinary link to a paper (feed.php, mail.php, motd.php or petition.php) that opens in the same tab
  * (Maintenance task 70; until then a new tab, and on a desktop 1.1.2's small window). The game page and the navigation it
  * allows stay as they were: a paper is outside forced navigation, and its "Back to the Game" shows that page again.
  *
  * @param string $page The paper's address
- * @param string $kind mail, motd or petition: the icon and the CSS class
+ * @param string $kind feed, mail, motd or petition: the icon and the CSS class
  * @param string $text The visible label (hidden on a phone)
  * @param string $label The accessible name: aria-label and title
  * @param string|null $badge The badge: a count, '' for a dot, null for none
@@ -1604,6 +1680,7 @@ function petitionlink(){
  */
 function resurrection_header_control($page, $kind, $text, $label, $badge, $hot){
 	static $icons = array(
+		'feed'=>RESURRECTION_FEED_ICON,
 		'mail'=>'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/>',
 		'motd'=>'<path d="M7 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6"/><path d="M7 4a2 2 0 0 0-2 2v12a2 2 0 0 1-2 2h3"/><path d="M9 9h7M9 13h7M9 17h4"/>',
 		'petition'=>'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17.2v.1"/>',
@@ -2493,49 +2570,55 @@ function resurrection_wayout_press(string $title, array $made, bool $alone): str
 
 /**
  * The phone's bottom tab bar (Phase 5 task 8), through the template's tabbar and tab parts, or nothing: on operator
- * pages, and on popups (their parts have no {tabbar}). Every tab is an anchor on this
- * page, never a link to another page, so it can never break forced navigation: Go jumps to the page's navs (only when
- * the page shows the nav column), Talk to the page's commentary (only when commentary was rendered:
- * resurrection_talk_anchor()), Character to the character panel (signed in), More to the section with MoTD, Petition
- * for Help and, where allowed, Credits: the order of the page (Maintenance task 47; until then Character came before
- * Talk). In the village Go jumps to the map its navs are (Maintenance task 56, lib/village_map.php). Each has an icon over
+ * pages, and on popups (their parts have no {tabbar}). Every tab but one is an anchor on this
+ * page: Go jumps to the page's navs (only when the page shows the nav column), Character to the character panel (signed in), More to the section with MoTD, Petition
+ * for Help and, where allowed, Credits. The one is Feed (signed in), a link to the feed (Maintenance task 97; until then Talk stood there, which jumped to the
+ * page's talk): a paper, outside forced navigation, so it leads there from every page. In the village Go jumps to the map its navs are (Maintenance task 56, lib/village_map.php). Each has an icon over
  * its word, drawn as the header controls' are.
  *
  * @param bool $navs whether the page shows its nav column
  * @return string
  */
 function resurrection_tabbar_html($navs){
-	global $session, $template, $resurrection_talk, $resurrection_nav_map;
+	global $session, $template, $resurrection_nav_map;
 	if (resurrection_page_kind() === \Resurrection\Ui\Art::OPERATOR) return "";
 	$tabs = array();
+	$signed = !empty($session['loggedin']) && !empty($session['user']['loggedin']);
 	if (!empty($resurrection_nav_map)) $tabs["rz-map"] = "Go";
 	elseif ($navs) $tabs["rz-nav"] = "Go";
-	if (!empty($resurrection_talk)) $tabs["rz-talk"] = "Talk";
-	if (!empty($session['loggedin']) && !empty($session['user']['loggedin'])) $tabs["rz-character"] = "Character";
+	if ($signed) {
+		$tabs["rz-feed-page"] = "Feed";
+		$tabs["rz-character"] = "Character";
+	}
 	$tabs["rz-more"] = "More";
 	$out = "";
 	foreach ($tabs as $target=>$label) {
-		$parts = array("target"=>$target,
+		if ($target === "rz-feed-page") {
+			$out .= resurrection_feed_tab()."\n";
+			continue;
+		}
+		$parts = array("target"=>$target, "link"=>"#".$target, "current"=>"",
 			"label"=>htmlspecialchars(trim(full_sanitize(translate_inline($label, "common"))), ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"));
 		// A template from before the icons (a host's own copy) has no {icon}: its tabs keep their words alone.
 		if (strpos($template['tab'] ?? '', '{icon}') !== false) $parts["icon"] = resurrection_tab_icon($target);
-		$out .= templatereplace("tab", $parts);
+		// A template's tab has the link or, a host's from before Maintenance task 97, the place it jumps to.
+		$out .= resurrection_template_part("tab", $parts)."\n";
 	}
 	// The static script that marks the tab whose section is in view; every tab works without it.
 	return templatereplace("tabbar", array("tabs"=>$out))."<script src=\"".\Resurrection\Ui\AssetUrl::versioned('assets/ui/tabs.js')."\" defer></script>";
 }
 
 /**
- * A tab's icon (Maintenance task 47), 22px, in the header controls' line style: a signpost for Go, a speech bubble for
- * Talk, a person for Character, three lines for More. Decorative: the tab's word stays under it.
+ * A tab's icon (Maintenance task 47), 22px, in the header controls' line style: a signpost for Go, two speech bubbles for
+ * Feed, as its button has (Maintenance task 97), a person for Character, three lines for More. Decorative: the tab's word stays under it.
  *
- * @param string $target the id the tab jumps to
+ * @param string $target the id the tab jumps to, or rz-feed-page
  * @return string
  */
 function resurrection_tab_icon($target){
 	$shapes = array(
 		"rz-nav" => "<path d='M12 21V4'/><path d='M12 5h6l2.5 2.5L18 10h-6z'/><path d='M12 11H6l-2.5 2.5L6 16h6z'/>",
-		"rz-talk" => "<path d='M4 5h16v11H10l-5 4v-4H4z'/>",
+		"rz-feed-page" => RESURRECTION_FEED_ICON,
 		"rz-character" => "<circle cx='12' cy='8' r='4'/><path d='M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6'/>",
 		"rz-more" => "<path d='M5 7h14M5 12h14M5 17h14'/>",
 	);
@@ -2546,8 +2629,8 @@ function resurrection_tab_icon($target){
 }
 
 /**
- * The anchor the Talk tab jumps to, printed by viewcommentary() before the page's first commentary (Phase 5 task 8):
- * once a page.
+ * The anchor a press of a talk opens the page at (Maintenance task 96), printed by viewcommentary() before the page's first commentary: once a page. Until
+ * Maintenance task 97 a phone's Talk tab jumped there too (Phase 5 task 8).
  *
  * @return string
  */

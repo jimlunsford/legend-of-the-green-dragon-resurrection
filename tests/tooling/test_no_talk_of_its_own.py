@@ -2,7 +2,8 @@
 
 Every page that shows what players say, or takes it, is found in the code, and each goes through viewcommentary() and talkform(): a page that draws
 lines itself, reads their words itself, has a box of its own or stores a line itself fails here. Two lists are another thing and are named below:
-Moderation's, and The Crier's Board's, whose notices aren't lines of the talk.
+Moderation's, and The Crier's Board's, whose notices aren't lines of the talk. Since maintenance task 97 there is the feed too (lib/feed.php), which shows what was said at
+every public place: its posts are drawn by the same functions and its box is the same box, and it takes no line and stores none itself.
 """
 from pathlib import Path
 import re
@@ -21,9 +22,12 @@ TABLE = re.compile(r"""db_prefix\(\s*['"]commentary['"]\s*\)|\bresurrection_post
 STORES = re.compile(r"""INSERT INTO\s*(?:['"]\s*\.\s*db_prefix\(\s*['"]commentary['"]\s*\)|`?commentary`?\b)|\binject(?:raw|)comment(?:ary|)\(""")
 TALK = {'lib/commentary.php', 'lib/post_view.php'}
 LISTS = {'lib/moderation_list.php', 'modules/criersboard.php'}
+# The feed: it may draw posts, by these functions alone, and its list has their class.
+FEED = 'lib/feed.php'
+FEED_DRAWS = {'resurrection_post_item', 'resurrection_posts_built', 'resurrection_post_view', 'resurrection_talk_foot', 'resurrection_talk_form'}
 # What else names the table, and why: none of them shows a line to anybody.
 NAMES_THE_TABLE = {
-    'lib/posts.php': 'the one rule and the actions', 'lib/commentary_security.php': 'the moderator deletes and puts back', 'lib/moderation_list.php': "the moderator's lists",
+    'lib/posts.php': 'the one rule and the actions', 'lib/feed.php': "the feed's lists, by the one rule and the public places", 'lib/commentary_security.php': 'the moderator deletes and puts back', 'lib/moderation_list.php': "the moderator's lists",
     'lib/abuse_limits.php': 'the limit over time counts', 'lib/charcleanup.php': "a deleted player's petitions go", 'lib/petition_admin.php': 'a deleted petition goes', 'lib/petition_pages.php': 'counts the notes',
     'lib/staff_home.php': 'counts, and the time of the last line', 'lib/game_settings.php': 'counts what daily maintenance would take', 'lib/newday/newday_runonce.php': 'daily maintenance',
 }
@@ -37,7 +41,7 @@ PLACES = {
     'superuser.php': ['"superuser"'], 'lib/petition_pages.php': ['"pet-$id"'],
 }
 # Each page that takes a line, a press or a deletion does it in addcommentary(), and shows its talk with these.
-TAKES = {'village.php', 'inn.php', 'gardens.php', 'modules/darkhorse.php', 'motd.php', 'clan.php', 'rock.php', 'lodge.php', 'shades.php', 'gypsy.php', 'superuser.php', 'viewpetition.php', 'moderate.php'}
+TAKES = {'feed.php', 'village.php', 'inn.php', 'gardens.php', 'modules/darkhorse.php', 'motd.php', 'clan.php', 'rock.php', 'lodge.php', 'shades.php', 'gypsy.php', 'superuser.php', 'viewpetition.php', 'moderate.php'}
 
 
 def code(source):
@@ -49,9 +53,9 @@ def own_talk(name, source):
     """What a file has of a talk of its own."""
     source, found = code(source), []
     if name not in TALK:
-        if DRAWS.search(source):
+        if {call[1] for call in DRAWS.finditer(source)} - (FEED_DRAWS if name == FEED else set()):
             found.append('draws posts')
-        if name not in LISTS and (ROW.search(source) or MARKUP.search(source)):
+        if name not in LISTS and (ROW.search(source) or [markup for markup in MARKUP.findall(source) if name != FEED or markup != "class='rz-comments "]):
             found.append('draws lines')
         if BOX.search(source):
             found.append('has a box')
@@ -107,9 +111,9 @@ class NoTalkOfItsOwnTests(unittest.TestCase):
                 headed[name] = (call[1] or call[3]) == 'resurrection_talk_place'
         self.assertEqual(PLACES, shown)
         self.assertEqual(WITHOUT_A_HEADING, {name for name, heading in headed.items() if not heading})
-        self.assertEqual({*PLACES, 'moderate.php'} - {'lib/clan/waiting.php', 'lib/clan_view.php', 'lib/lodge_view.php', 'lib/petition_pages.php'} | {'clan.php', 'viewpetition.php'}, TAKES)
+        self.assertEqual({*PLACES, 'moderate.php', 'feed.php'} - {'lib/clan/waiting.php', 'lib/clan_view.php', 'lib/lodge_view.php', 'lib/petition_pages.php'} | {'clan.php', 'viewpetition.php'}, TAKES)
         self.assertEqual(TAKES, {name for name, source in self.code.items() if name not in TALK and re.search(r'\baddcommentary\(', source)})
-        self.assertEqual({'lib/moderation_list.php'}, {name for name, source in self.code.items() if name not in TALK and re.search(r'\btalkform\(', source)}, "Moderation's own box is the same box")
+        self.assertEqual({'lib/moderation_list.php', FEED}, {name for name, source in self.code.items() if name not in TALK and re.search(r'\btalkform\(', source)}, "Moderation's own box and the feed's are the same box")
 
     def test_the_one_way_is_one(self):
         source = self.code['lib/commentary.php']
@@ -118,11 +122,18 @@ class NoTalkOfItsOwnTests(unittest.TestCase):
         drawn = function(source, 'viewcommentary')
         for part in ('resurrection_post_item', 'talkform', 'resurrection_talk_foot', 'resurrection_talk_form', 'resurrection_talk_said'):
             self.assertEqual(1, len(re.findall(rf'\b{part}\(', drawn)), part)
-        # A post drawn for the chat feed is the page's own, and its box is talkform()'s alone.
-        self.assertIn('resurrection_post_whole(', function(source, 'resurrection_commentary_feed'))
+        # A post drawn for the chat feed is the page's own, and its box is talkform()'s alone. The feed's answer draws by the same two functions.
+        self.assertIn('resurrection_post_whole(', function(source, 'resurrection_commentary_feed_row'))
+        for name, text in (('resurrection_commentary_feed', source), ('resurrection_feed_answer', self.code[FEED])):
+            for part in ('resurrection_commentary_feed_row', 'resurrection_commentary_feed_standing'):
+                self.assertEqual(1, len(re.findall(rf'\b{part}\(', function(text, name))), (name, part))
         self.assertIn('resurrection_post_whole(', function(self.code['lib/post_view.php'], 'resurrection_post_item'))
         self.assertEqual(1, len(BOX.findall(source)))
         self.assertRegex(function(source, 'talkform'), BOX)
+        # The feed's page draws each post once, and its queries go by the one rule and the public places.
+        feed = self.code[FEED]
+        self.assertEqual(1, len(re.findall(r'\bresurrection_post_item\(', feed)))
+        self.assertEqual(feed.count('resurrection_posts_from()'), feed.count('resurrection_posts_shown()'))
         # Every press is taken in addcommentary(), before anything else is.
         self.assertRegex(function(source, 'addcommentary'), r'(?s)resurrection_talk_press\(.*insertcommentary')
 

@@ -596,7 +596,7 @@ on), by an administrator in Accounts, or by character expiration. All three take
 transaction:
 
 - **Deleted:** the account and what exists only about the player: its saved page, comments with every answer to them, its
-  likes, reports, follows and blocks, mail sent and received,
+  likes, reports, follows and blocks, which replies they had seen, mail sent and received,
   news lines, module preferences, account mail links, debug log lines, poll votes, its petitions with the staff's
   discussion of them, and its account mail log rows older than a day. The rows from the last day lose the account but
   still count toward the sign-up and account mail limits, and daily maintenance deletes them at 30 days.
@@ -1138,6 +1138,7 @@ days), shows no privacy notice and has no export of a player's data.
 | When a player posted a comment they took down since, for the limit on comments | `commentary_taken` | an hour, until the next daily maintenance | daily maintenance; deleting the character |
 | Who follows whom, and since when | `account_follows` | until the player stops, either blocks the other, or either character is deleted | the player; deleting either character |
 | Who blocks whom, and since when | `account_blocks` | until the player stops, or either character is deleted | the player; deleting either character |
+| The last reply to their posts a player has seen in the feed (a comment's number, no date) | `account_feed` | until the character is deleted | deleting the character; daily maintenance, once the account is gone |
 | Comments staff deleted, kept so staff can see and restore them, and comments their author took down while they were reported, kept so staff can see them, with the author's name and sign-in name | `moderatedcomments` | 180 days (`expirecontent`) | daily maintenance; restoring the comment; deleting the character replaces the author with "Deleted character" |
 | Player mail, sent and received | `mail` | 14 days (`oldmail`) | daily maintenance; deleting the character deletes what it sent and received |
 | Petitions: the text, the name and email typed into the form, the account, the network address, the page the player was on, and the staff's discussion | `petitions`, and `commentary` for the discussion | an open petition until staff close it; a closed one 7 days | daily maintenance (closed for 7 days); deleting the character deletes the petitions it filed |

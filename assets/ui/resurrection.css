@@ -94,7 +94,7 @@ pre { max-width: 100%; overflow-x: auto; }
 .rz-header-actions:empty { display: none; }
 
 /*
-  Mail, MoTD and petition (Phase 5 task 4): real links, each a 44px outlined control on the header fill (never on
+  Feed (Maintenance task 97), Mail, MoTD and petition (Phase 5 task 4): real links, each a 44px outlined control on the header fill (never on
   --raised) with a line icon, its label and, for mail, the unread count as a badge (MoTD: a dot while unread). The
   full text ("Ye Olde Mail: 2 new, 3 old") is the link's aria-label. lib/pageparts.php writes them.
 */
@@ -114,7 +114,7 @@ pre { max-width: 100%; overflow-x: auto; }
   white-space: nowrap;
 }
 .rz-control:hover { border-color: var(--accent); color: var(--accent-hover); }
-.rz-control.hotmotd { border-color: var(--accent); color: var(--accent); }
+.rz-control.hotmotd, .rz-control[aria-current="page"] { border-color: var(--accent); color: var(--accent); }
 .rz-icon { width: var(--icon-size); height: var(--icon-size); flex: none; }
 
 .rz-badge {
@@ -1486,6 +1486,26 @@ a.hotmotd { color: var(--accent); }
 /* What a press did stands over the box, 16px clear of it; a player's page has it under the buttons. */
 .rz-content .rz-person-acts ~ .rz-boardline, .rz-content .rz-person ~ .rz-boardline { margin-top: 16px; }
 .rz-comment-waiting + .rz-talkfoot { margin-top: 8px; }
+/*
+  The feed (Maintenance task 97, approved by Jim on 2027-01-01; lib/feed.php): the box, the four tabs, the posts and the foot. A post there has its place and its time in a
+  line under the name, and its portrait is a link beside the name's.
+*/
+.rz-content .rz-post-from { margin: 0 0 3px; color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); line-height: 1.35; }
+.rz-post-from .rz-comment-time { margin: 0; }
+.rz-post-face { display: block; flex: none; }
+.rz-feedbox { margin: 0 0 18px; }
+.rz-content .rz-feedbox > label[for="inputinsertcommentary"] { margin: 0 0 7px; font-size: 15px; line-height: 1.3; }
+.rz-feedbox > label > b { color: var(--text); font-weight: var(--weight-ui-medium); }
+.rz-content .rz-feed-dead { margin: 0 0 16px; }
+.rz-feedtabs + .rz-posts { margin-top: 0; }
+.rz-feedtabs + .rz-posts:empty + .rz-feed-none { margin-top: 16px; }
+.rz-posts:not(:empty) + .rz-feed-none { display: none; }
+.rz-feed-none > p { margin: 0; }
+.rz-content .rz-feed-head { margin: 28px 0 10px; }
+.rz-feed-said { padding: 12px 0 0; border-top: 1px solid var(--border); list-style: none; }
+.rz-feed-said > .rz-boardline { margin: 0 0 12px; }
+#rz-feed-at { scroll-margin-top: 12px; }
+.rz-content button.rz-post-all { margin: 0; border: 0; background: none; cursor: pointer; }
 
 /*
   A place to talk (maintenance task 55; resurrection_talk_place(), lib/commentary.php): its heading, the talk, and a short
@@ -2705,6 +2725,9 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-post-act { min-width: var(--touch-target); min-height: var(--touch-target); margin: 0 0 -10px; }
   .rz-content .rz-post-all { min-height: var(--touch-target); min-width: var(--touch-target); padding: 0; margin: -6px 0; }
   .rz-content .rz-poweredby { margin: -8px 0 -8px auto; }
+  /* The portrait's link (Maintenance task 97) is a tap target too, and takes no more room than the portrait. */
+  .rz-content a.rz-post-face { box-sizing: border-box; min-width: 0; min-height: 0; margin: -2px -6px; padding: 2px 6px; }
+  .rz-content .rz-post-replies a.rz-post-face { margin: -7px -9px; padding: 7px 9px; }
   .rz-poweredby a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
   /* A form's buttons (a shop's item buttons among them) are at least a tap target wide. */
   .rz-content button, .rz-content input[type=submit], .rz-content input[type=button] { min-width: var(--touch-target); min-height: var(--touch-target); }
@@ -2867,8 +2890,8 @@ a.hotmotd { color: var(--accent); }
   .rz-more .rz-footer-sep { display: none; }
 
   /*
-    The bottom tab bar: fixed, four equal tabs (fewer when a page has no navs, no commentary or no character), each an
-    anchor on this page, an icon over its word (Maintenance task 47). The page is padded so the footer is never under the bar, the safe area included.
+    The bottom tab bar: fixed, four equal tabs (fewer when a page has no navs or no character), an icon over its word
+    (Maintenance task 47): Feed is a link to the feed (Maintenance task 97), each of the others an anchor on this page. The page is padded so the footer is never under the bar, the safe area included.
   */
   .rz-tabbar {
     display: flex;
@@ -2896,7 +2919,15 @@ a.hotmotd { color: var(--accent); }
     text-decoration: none;
   }
   .rz-tab-icon { width: var(--icon-size-tab); height: var(--icon-size-tab); flex: none; }
-  .rz-tab:hover, .rz-tab-current { color: var(--accent); }
+  .rz-tab:hover, .rz-tab-current, .rz-tab[aria-current="page"] { color: var(--accent); }
+  /* How many new replies, at the feed's icon (Maintenance task 97). */
+  .rz-tab { position: relative; }
+  .rz-tabmark {
+    position: absolute; top: 2px; left: calc(50% + 9px); box-sizing: border-box; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+    background: var(--accent); color: var(--ground); font-family: var(--font-ui); font-size: 11px; font-weight: var(--weight-ui-bold); line-height: 17px; text-align: center;
+  }
+  /* Where the bar has the feed's tab, the header has Mail alone. */
+  .rz-page:has(.rz-tabbar) .rz-header-actions .rz-control-feed { display: none; }
   .rz-page:has(.rz-tabbar) { padding-bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom)); }
   #rz-nav, #rz-map, #rz-character, #rz-more, #rz-talk { scroll-margin-top: 12px; }
   /*

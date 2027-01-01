@@ -419,7 +419,7 @@ class PublicHostingListsTests(unittest.TestCase):
         for table in ['accounts', 'accounts_output', 'commentary', 'moderatedcomments', 'mail', 'petitions', 'debuglog',
                       'gamelog', 'faillog', 'account_mail_log', 'account_tokens', 'referers', 'news', 'bans',
                       'pollresults', 'module_userprefs', 'commentary_likes', 'commentary_reports', 'commentary_taken', 'account_follows',
-                      'account_blocks']:
+                      'account_blocks', 'account_feed']:
             self.assertIn(table, named)
         self.assertIn('section 7, "What deleting a character removes"', flat(data))
         self.assertIn('not legal advice', flat(data))

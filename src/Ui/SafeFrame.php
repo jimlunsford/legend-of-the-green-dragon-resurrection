@@ -12,7 +12,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  *
  * It has every part the code fills, with the same keys, so no page prints a missing-part warning; its four frame parts
  * are the template's, less the phone's pieces (the compact header, the tab bar and the More section, which only the
- * stylesheet keeps hidden on a desktop). It links the stylesheet; when that file is missing the page is plain markup
+ * stylesheet keeps hidden on a desktop) and the feed's place in the header (Maintenance task 97): its button stands beside Mail's. It links the stylesheet; when that file is missing the page is plain markup
  * that still reads, the credit line, the license block and the attribution line included, and its own small
  * stylesheet, assets/ui/safeframe.css, linked before the stylesheet so the stylesheet wins, keeps the art from growing
  * past the page. (Until Phase 6 task 3 that rule was a <style> element here, which the Content Security Policy refuses.)
@@ -187,7 +187,7 @@ final class SafeFrame
 <!--!stripportrait--><img class="rz-strip-img" src="{src}" alt="{alt}" width="{width}" height="{height}">
 <!--!stripcount--><li class="rz-strip-count">{icon}{text}</li>
 <!--!tabbar--><nav class="rz-tabbar" aria-label="Sections">{tabs}</nav>
-<!--!tab--><a class="rz-tab" href="#{target}">{icon}<span class="rz-tab-label">{label}</span></a>
+<!--!tab--><a class="rz-tab" href="{link}"{current}>{icon}<span class="rz-tab-label">{label}</span></a>
 <!--!battle--><div class="rz-battle">{screen}</div>
 <!--!fightsides--><div class="rz-fighters"><div class="rz-fighters-side">{yours}</div><div class="rz-fighters-side">{theirs}</div></div>
 <!--!fightcard--><section class="rz-fighter rz-fighter-{kind}{state}">{portrait}<div class="rz-fighter-text"><div class="rz-fighter-top"><h2 class="rz-fighter-name">{name}</h2>{mark}</div>{sub}{hp}</div>{pick}</section>

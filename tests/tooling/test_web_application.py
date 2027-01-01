@@ -8291,8 +8291,8 @@ function MODULE_dohook($hook,$args) {
         def controls(body,signed_in):
             hrefs=re.findall(r"<a href='([^']+)' class='rz-control ",body)
             # The header's controls, then (Phase 5 task 8) the phone header's mail control when signed in and the More
-            # section's MoTD and Petition, the same links shown below 600px.
-            header=(['mail.php'] if signed_in else [])+['motd.php','petition.php']
+            # section's MoTD and Petition, the same links shown below 600px. The feed's is the header's first since maintenance task 97.
+            header=(['feed.php','mail.php'] if signed_in else [])+['motd.php','petition.php']
             self.assertEqual(header+(['mail.php'] if signed_in else [])+['motd.php','petition.php'],hrefs)
             self.assertNotIn("window.open('motd.php'",body.split('</head>')[0]);self.assertNotIn('data-rz-popup',body)
         def credits(body): return [html.unescape(h) for h in re.findall(r'<a href="([^"]+)" class="rz-credits">Credits</a>',body)]
@@ -8322,7 +8322,7 @@ function MODULE_dohook($hook,$args) {
             self._security_allow(player,'village.php');status,body=client('village.php')
             self.assertEqual(200,status,body[:2000]);footer(body);controls(body,True)
             self.assertEqual([],credits(body));self.assertNotIn('href="about.php',body)
-            # A forest fight: no Credits link; Mail, MoTD and Petition change nothing the fight page allows.
+            # A forest fight: no Credits link; the feed, Mail, MoTD and Petition change nothing the fight page allows.
             enemy=q('SELECT * FROM creatures ORDER BY creatureid LIMIT 1')[0]
             enemy.update(creaturename='Header Link Target',creaturehealth=100000,creatureattack=1,creaturedefense=1,creaturelevel=1,playerstarthp=500,diddamage=0)
             q('UPDATE accounts SET badguy=? WHERE acctid=?',[encode({'enemies':[enemy],'options':{'type':'forest'}}),player])
@@ -8330,7 +8330,7 @@ function MODULE_dohook($hook,$args) {
             self.assertEqual(200,status,fight[:2000]);self.assertIn('Header Link Target',fight);footer(fight);controls(fight,True)
             self.assertEqual([],credits(fight));self.assertNotIn('href="about.php',fight)
             before=state()
-            for page in ['mail.php','motd.php','petition.php']:
+            for page in ['feed.php','mail.php','motd.php','petition.php']:
                 with self.subTest(page=page):
                     status,body=client(page);self.assertEqual(200,status,body[:2000]);self.assertNotIn('Your Navs Are Corrupted',body)
                     footer(body);self.assertEqual(before,state())

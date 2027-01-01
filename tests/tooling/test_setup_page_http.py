@@ -72,6 +72,9 @@ class SetupScreenTests(SetupFixture, unittest.TestCase):
         self.assertEqual(heading, title(body))
         self.assertEqual(1, body.count(STYLES))
         self.assertNotIn('staff.css', body)
+        # Nobody is signed in here: none of the game's header, the feed's button and its tab among it (maintenance task 97).
+        for absent in ('feed.php', 'rz-control', 'rz-tabbar'):
+            self.assertNotIn(absent, body)
 
     def screen(self, answer, names, at, heading, status=200):
         self.assertScreen(*answer, status)

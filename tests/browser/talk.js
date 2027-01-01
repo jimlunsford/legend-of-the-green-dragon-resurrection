@@ -169,9 +169,11 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     const [phone, tabs] = [await box(page, send), await box(page, '.rz-tabbar')];
     check(`390 x 844, ${address}: Post ends at ${phone[1]}, the tabs begin at ${tabs[0]}`, phone[1] <= tabs[0], true);
     check(`390, ${address}: every target is 44px or more, and a tap at a name's edge is the name's`, await small(page), []);
-    await page.click('.rz-tabbar a[href="#rz-talk"]');
+    // No tab leads to the talk since maintenance task 97, where Feed stands; its anchor is there still.
+    check(`390, ${address}: Feed stands where Talk did`, await page.$$eval('.rz-tabbar a', (all) => all.map((a) => a.getAttribute('href')).filter((href) => href !== '#rz-nav' && href !== '#rz-map')), ['feed.php', '#rz-character', '#rz-more']);
+    await page.evaluate(() => { location.hash = 'rz-talk'; });
     await page.waitForTimeout(150);
-    check(`390, ${address}: the Talk tab leads to the heading, whole and with nothing over it`, await page.$eval('.rz-talkplace h2', (h) => { const r = h.getBoundingClientRect(); return [r.top >= 0 && r.bottom <= innerHeight, document.elementFromPoint(r.left + 5, r.top + r.height / 2) === h]; }), [true, true]);
+    check(`390, ${address}: the talk's anchor leads to the heading, whole and with nothing over it`, await page.$eval('.rz-talkplace h2', (h) => { const r = h.getBoundingClientRect(); return [r.top >= 0 && r.bottom <= innerHeight, document.elementFromPoint(r.left + 5, r.top + r.height / 2) === h]; }), [true, true]);
     await page.locator('#inputinsertcommentary').pressSequentially('Well `%met`0 all');
     check(`${address}: the preview has the words in the text color, a typed color as typed`,
       [await page.$eval('#previewtextinsertcommentary, [id^=previewtext]:not(:empty)', (e) => e.textContent.replace(/\s+/g, ' ').trim()), await color(page, '.rz-preview-words') === await token(page, '--text')],

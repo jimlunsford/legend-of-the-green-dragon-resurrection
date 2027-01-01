@@ -356,7 +356,7 @@ class VillagePageHttpTests(unittest.TestCase):
             self.assertNotIn(gone, body)
         # The map is the first thing in the card, where "Skip to content" lands, under the picture; the panel and the tabs know.
         self.assertRegex(re.sub(r'(?s)<!--.*?-->', '', body), r'<div class="rz-scene">.*?</div>\s*<div class="rz-card rz-content" id="rz-content">\s*<nav class="rz-map"')
-        self.assertEqual(['#rz-map', '#rz-talk', '#rz-character', '#rz-more'], re.findall(r'<a class="rz-tab" href="([^"]*)"', body))
+        self.assertEqual(['#rz-map', 'feed.php', '#rz-character', '#rz-more'], re.findall(r'<a class="rz-tab" href="([^"]*)"', body))
         self.assertIn('<a class="rz-skip" href="#rz-content">', body)
         # Nothing on it has a style or a handler of its own, and every address is the page's to give.
         allowed = {bare(link) for link in self.read(self.row(me)['allowednavs'])}
@@ -805,7 +805,7 @@ class VillagePageHttpTests(unittest.TestCase):
         with self.template(older):
             body = self.whole('FrameOlder')
             self.assertNotIn('rz-main-player', body)
-            self.assertEqual(['#rz-map', '#rz-talk', '#rz-character', '#rz-more'], re.findall(r'<a class="rz-tab" href="([^"]*)"', body))
+            self.assertEqual(['#rz-map', 'feed.php', '#rz-character', '#rz-more'], re.findall(r'<a class="rz-tab" href="([^"]*)"', body))
 
     def test_the_safe_frame(self):
         with self.template('<!--!header--><html><!--!footer--></html>'):

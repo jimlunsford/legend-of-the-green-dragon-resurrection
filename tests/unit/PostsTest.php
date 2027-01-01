@@ -16,7 +16,7 @@ use Resurrection\Security\Csrf;
  */
 final class PostsTest extends TestCase
 {
-    private const array TABLES = ['commentary_likes', 'commentary_reports', 'commentary_taken', 'account_follows', 'account_blocks'];
+    private const array TABLES = ['commentary_likes', 'commentary_reports', 'commentary_taken', 'account_follows', 'account_blocks', 'account_feed'];
     /** The game's own closed places; the Shades' section is the gypsy's tent's too. */
     private const array CLOSED = ['clan-3', 'veterans', 'hunterlodge', 'shade', 'superuser', 'pet-5'];
     private const array VILLAGES = ['village-Human', 'village-Elf', 'village-Dwarf', 'village-Troll'];
@@ -308,14 +308,15 @@ final class PostsTest extends TestCase
     {
         self::signIn($this->account('PostsMe'));
         $places = static function (): array { $GLOBALS['comsecs'] = $GLOBALS['modulehook_queries'] = []; return resurrection_public_places(); };
-        $own = ['village' => getsetting('villagename', LOCATION_FIELDS) . ' Square', 'inn' => getsetting('innname', LOCATION_INN), 'gardens' => 'Gardens', 'motd' => 'MotD', 'waiting' => 'Clan Hall Waiting Area'];
-        // As an install has it.
+        $own = ['village' => getsetting('villagename', LOCATION_FIELDS) . ' Square', 'inn' => getsetting('innname', LOCATION_INN), 'gardens' => 'Gardens', 'motd' => 'MotD', 'waiting' => 'Clan Hall Waiting Area',
+            'at-forest' => 'The Forest', 'at-healer' => "Healer's Hut", 'at-bank' => 'Ye Olde Bank', 'at-weapons' => "MightyE's Weaponry", 'at-armor' => 'Pegasus Armor', 'at-stables' => "Merick's Stables", 'at-training' => "Bluspring's Warrior Training", 'at-mercenaries' => 'Mercenary Camp'];
+        // As an install has it: the five with a talk, the eight without one since maintenance task 97, and the tavern's.
         self::assertSame([...array_keys($own), 'darkhorse'], array_keys($places()));
         self::cities(1);
         $all = $places();
         self::assertSame([], array_diff([...array_keys($own), 'darkhorse', ...self::VILLAGES], array_keys($all)));
-        self::assertCount(10, $all);
-        self::assertSame($own, array_slice($all, 0, 5, true));
+        self::assertCount(18, $all);
+        self::assertSame($own, array_slice($all, 0, 13, true));
         foreach ($all as $section => $name) self::assertDoesNotMatchRegularExpression('/`|<|\A\z/', $name, "$section, as plain text");
         self::assertStringStartsWith('City of ', $all['village-Elf']);
         // Each bundled module's only while it is on.
@@ -331,9 +332,9 @@ final class PostsTest extends TestCase
         // their names, and takes none of the game's own away.
         $GLOBALS['rzplaces'] = static function (array $args): array {
             self::assertArrayHasKey('gardens', $args);
-            unset($args['inn']);
-            $args['gardens'] = 'Mine now';
-            foreach (['superuser', 'shade', 'veterans', 'hunterlodge', 'clan-3', 'pet-7', 'Superuser', 'SHADE', 'Clan-3', 'PET-7', 'clan-3-board', 'clan-', 'not a place', 'way-too-long-for-a-section', ''] as $closed) $args[$closed] = 'Opened';
+            unset($args['inn'], $args['at-bank']);
+            $args['gardens'] = $args['at-forest'] = $args['AT-FOREST'] = 'Mine now';
+            foreach (['superuser', 'shade', 'veterans', 'hunterlodge', 'clan-3', 'pet-7', '__feed__', 'Superuser', 'SHADE', 'Clan-3', 'PET-7', 'clan-3-board', 'clan-', 'not a place', 'way-too-long-for-a-section', ''] as $closed) $args[$closed] = 'Opened';
             return $args + ['quay' => '`4The `bQuay`b <i>`0', 'mill' => '`0', '42' => 'The Answer', 'odd' => ['x']];
         };
         $this->placesModule('publicplaces');
@@ -343,6 +344,18 @@ final class PostsTest extends TestCase
         }
         db_query("UPDATE modules SET active=0 WHERE modulename='rzplaces'");
         self::assertSame($own, $places());
+        // Nor does the hook of Moderation's names take, name or get one of the eight, and Moderation has each (maintenance task 97).
+        $eight = array_slice($own, 5, 8, true);
+        $GLOBALS['rzplaces'] = static function (array $args): array {
+            self::assertSame([], array_intersect_key($args, RESURRECTION_STANDING_PLACES), 'the hook gets what it got');
+            return ['at-forest' => 'Mine now', 'at-nowhere' => 'x'] + $args;
+        };
+        db_query("UPDATE modules SET active=1 WHERE modulename='rzplaces'");
+        db_query("UPDATE module_hooks SET location='moderate' WHERE modulename='rzplaces'");
+        self::assertSame($own, $places());
+        self::assertSame($eight, array_intersect_key(commentarylocs(), RESURRECTION_STANDING_PLACES));
+        self::assertSame($eight, array_intersect_key(resurrection_comment_places(), RESURRECTION_STANDING_PLACES));
+        self::assertSame([], array_diff(array_keys($eight), resurrection_kept_places()), 'what is said there stays');
     }
 
     /** The test's own module on a hook, which $GLOBALS['rzplaces'] answers; never shipped. */
@@ -886,7 +899,7 @@ final class PostsTest extends TestCase
         }
         ksort($takes);
         self::assertSame(['resurrection_block' => ['id', 'block'], 'resurrection_blocks' => ['id'], 'resurrection_follow' => ['id', 'follow'], 'resurrection_follow_counts' => ['acctid'], 'resurrection_post_report' => ['id', 'reason'], 'resurrection_post_take_down' => ['id'], 'resurrection_post_unreportable' => ['line', 'uid'],
-            'resurrection_posts_of_deleted' => ['acctid'], 'resurrection_posts_remove' => ['ids'], 'resurrection_posts_shown' => []], $takes);
+            'resurrection_posts_of_deleted' => ['acctid'], 'resurrection_posts_remove' => ['ids'], 'resurrection_posts_shown' => [], 'resurrection_replies_new' => []], $takes);
     }
 
     // Two sessions at once.
@@ -1023,6 +1036,97 @@ final class PostsTest extends TestCase
 
     private function seen(int $line): ?array { self::visitor(); return resurrection_post_seen($line); }
 
+    /** A reply as the game stores one: it says whose words it answers (maintenance task 97). */
+    private static function replies(int $author, int $post): int
+    {
+        $line = self::line($author, 'x', $post, (string)db_query('SELECT section FROM commentary WHERE commentid=?', true, [$post])[0]['section']);
+        db_query('UPDATE commentary SET answered=? WHERE commentid=?', true, [resurrection_comment_answered($post), $line]);
+        return $line;
+    }
+
+    public function testTheNumberOfNewRepliesIsWhatThePlayerMaySeeAndHasNotSeen(): void
+    {
+        // Maintenance task 97: the number on the feed's button. By somebody else, by the one rule, to a post of theirs, at a public place, later than the last they saw.
+        [$me, $other, $blocked, $blocks, $locked] = [$this->account('PostsMe'), $this->account('PostsOther'), $this->account('PostsBlocked'), $this->account('PostsBlocks'), $this->account('PostsLocked', ['locked' => 1])];
+        self::blocks($me, $blocked);
+        self::blocks($blocks, $me);
+        $post = self::line($me, 'x');
+        $closed = [self::line($me, 'x', 0, 'shade'), self::line($me, 'x', 0, 'clan-3'), self::line($me, 'x', 0, 'rz-nowhere')];
+        $theirs = self::line($other, 'x');
+        self::signIn($me);
+        self::assertSame([0, 0], [resurrection_replies_new(), resurrection_replies_seen()]);
+        self::replies($me, $post);
+        foreach ([$blocked, $blocks, $locked] as $who) self::replies($who, $post);
+        foreach ($closed as $line) self::replies($other, $line);
+        self::replies($me, $theirs);
+        self::replies($other, $theirs);
+        self::assertSame(0, resurrection_replies_new());
+        $first = self::replies($other, $post);
+        $second = self::replies($other, self::line($me, 'x', 0, 'at-forest'));
+        self::assertSame(2, resurrection_replies_new());
+        // The rule shows what an account that is gone said, and so it counts.
+        $gone = self::replies(4294967000, $post);
+        self::assertSame(3, resurrection_replies_new());
+        db_query('DELETE FROM commentary WHERE commentid=?', true, [$gone]);
+        // For whom it is not, it isn't there: another player, and a visitor, who can't mark anything as read either.
+        self::signIn($blocked);
+        self::assertSame(0, resurrection_replies_new());
+        self::visitor();
+        resurrection_replies_read($second);
+        self::assertSame([0, 0, []], [resurrection_replies_new(), resurrection_replies_seen(), db_query('SELECT * FROM account_feed')]);
+        // Read up to one of them, and never back.
+        self::signIn($me);
+        resurrection_replies_read($first);
+        self::assertSame([1, $first], [resurrection_replies_new(), resurrection_replies_seen()]);
+        resurrection_replies_read($second);
+        resurrection_replies_read($first);
+        resurrection_replies_read(0);
+        self::assertSame([0, $second], [resurrection_replies_new(), resurrection_replies_seen()]);
+        self::assertSame([[$me, $second]], self::pairs('account_feed', 'acctid', 'repliesseen'));
+        // What is taken down, or whose author is blocked, counts no more.
+        $third = self::replies($other, $post);
+        self::assertSame(1, resurrection_replies_new());
+        self::blocks($me, $other);
+        self::assertSame(0, resurrection_replies_new());
+        db_query('DELETE FROM account_blocks WHERE blocker=? AND blocked=?', true, [$me, $other]);
+        self::assertSame(1, resurrection_replies_new());
+        db_query('DELETE FROM commentary WHERE commentid=?', true, [$third]);
+        self::assertSame(0, resurrection_replies_new());
+    }
+
+    public function testTheNumberIsKeptAndCountedAgainWhenSomethingChanged(): void
+    {
+        [$me, $other] = [$this->account('PostsMe'), $this->account('PostsOther')];
+        $post = self::line($me, 'x');
+        self::signIn($me);
+        self::assertSame(0, resurrection_replies_new());
+        self::assertArrayNotHasKey('replies_new', $_SESSION, 'nothing is kept of none');
+        $last = self::replies($other, $post);
+        self::replies($other, $post);
+        self::assertSame(2, resurrection_replies_new());
+        self::assertSame(2, $_SESSION['replies_new']['new']);
+        // An account locked since is seen within a minute; a reply more, one less, one read or a block at once.
+        self::set($other, 'locked', 1);
+        self::assertSame(2, resurrection_replies_new());
+        $_SESSION['replies_new']['at'] -= 60;
+        self::assertSame(0, resurrection_replies_new());
+        self::set($other, 'locked', 0);
+        $more = self::replies($other, $post);
+        self::assertSame(3, resurrection_replies_new());
+        db_query('DELETE FROM commentary WHERE commentid=?', true, [$last]);
+        self::assertSame(2, resurrection_replies_new());
+        self::blocks($other, $me);
+        self::assertSame(0, resurrection_replies_new());
+        db_query('DELETE FROM account_blocks');
+        self::assertSame(2, resurrection_replies_new());
+        // Another account in the same session has its own.
+        self::signIn($other, true);
+        self::assertSame(0, resurrection_replies_new());
+        self::signIn($me, true);
+        resurrection_replies_read($more);
+        self::assertSame(0, resurrection_replies_new());
+    }
+
     public function testADeletedCharacterTakesWhatTheySaidAndDidInTheDeletionsTransaction(): void
     {
         [$gone, $other, $third] = [$this->account('PostsGone'), $this->account('PostsOther'), $this->account('PostsThird')];
@@ -1033,7 +1137,10 @@ final class PostsTest extends TestCase
         $beside = self::line($third, 'x', $otherPost);
         foreach ([$post, $onTheirs, $otherPost, $reply, $beside] as $line) foreach ([$gone, $other, $third] as $who) { self::like($line, $who); self::report($line, $who); }
         foreach ([[$gone, $other], [$other, $gone], [$other, $third]] as [$one, $two]) { self::follows($one, $two); self::blocks($one, $two); }
-        foreach ([$gone, $other] as $who) db_query('INSERT INTO commentary_taken (author,postdate) VALUES (?,NOW())', true, [$who]);
+        foreach ([$gone, $other] as $who) {
+            db_query('INSERT INTO commentary_taken (author,postdate) VALUES (?,NOW())', true, [$who]);
+            db_query('INSERT INTO account_feed (acctid,repliesseen) VALUES (?,7)', true, [$who]);
+        }
         $record = $this->kept(['commentid' => 77, 'author' => $gone]);
         $was = $this->everything();
         $connection = $GLOBALS['dbinfo']['connection'];
@@ -1050,6 +1157,7 @@ final class PostsTest extends TestCase
         self::assertSame([[$other, $third]], self::pairs('account_follows', 'follower', 'followed'));
         self::assertSame([[$other, $third]], self::pairs('account_blocks', 'blocker', 'blocked'));
         self::assertSame([(string)$other], array_map('strval', array_column(db_query('SELECT author FROM commentary_taken'), 'author')));
+        self::assertSame([[$other, 7]], self::pairs('account_feed', 'acctid', 'repliesseen'));
         $kept = db_query('SELECT commentid,author,comment FROM moderatedcomments WHERE modid=?', true, [$record])[0];
         self::assertSame([77, $gone, 'Deleted character'], [(int)$kept['commentid'], (int)$kept['author'], CommentSnapshot::read($kept['comment'])['name']]);
     }
@@ -1070,6 +1178,7 @@ final class PostsTest extends TestCase
         self::like($post, $nobody);
         self::report($post, $nobody);
         foreach ([[$one, $two], [$one, $nobody], [$nobody, $one]] as [$a, $b]) { self::follows($a, $b); self::blocks($a, $b); }
+        foreach ([$one, $nobody] as $who) db_query('INSERT INTO account_feed (acctid,repliesseen) VALUES (?,7)', true, [$who]);
         foreach ([0, 3599, 3600, 7200] as $ago) db_query('INSERT INTO commentary_taken (author,postdate) VALUES (?,?)', true, [$ago + 1, date('Y-m-d H:i:s', $now - $ago)]);
         $logs = array_slice($this->everything(), -3);
         foreach (['once', 'twice'] as $time) {
@@ -1079,6 +1188,7 @@ final class PostsTest extends TestCase
             self::assertSame([[$post, $two], [$reply, $two], [$waits, $two], [$base + 1, $two]], self::pairs('commentary_reports', 'commentid', 'reporter'), $time);
             self::assertSame([[$one, $two]], self::pairs('account_follows', 'follower', 'followed'), $time);
             self::assertSame([[$one, $two]], self::pairs('account_blocks', 'blocker', 'blocked'), $time);
+            self::assertSame([[$one, 7]], self::pairs('account_feed', 'acctid', 'repliesseen'), $time);
             self::assertSame([1, 3600], array_map('intval', array_column(db_query('SELECT author FROM commentary_taken ORDER BY author'), 'author')), $time);
         }
         self::assertSame($logs, array_slice($this->everything(), -3), 'no line in any log');
