@@ -1060,7 +1060,8 @@ class EventPagesHttpTests(unittest.TestCase):
                 self.assertEqual(('Forest', 'forest.php'), (wayout(body)[0].replace('The ', ''), wayout(body)[1]))
                 self.assertNotIn('Hold it', shown(body))
                 self.assertNotIn('class="rz-nav-panel', content(body))
-                self.assertEqual({OUTHOUSE + '&op=free', 'forest.php', *([OUTHOUSE + '&op=pay'] if private[1] else [])}, self.allowed(me) - {'village.php'})
+                # The player's own page too, by their portrait and name (maintenance task 94).
+                self.assertEqual({OUTHOUSE + '&op=free', 'forest.php', f'bio.php?char={me.acctid}&ret=forest.php', *([OUTHOUSE + '&op=pay'] if private[1] else [])}, self.allowed(me) - {'village.php'})
 
     INSIDE = {'pay': ('Private Toilet', 'You pay your 5 gold to the Toilet Gnome for the privilege of using the paid outhouse. This is the cleanest outhouse in the land! The Toilet Paper Gnome tells you if you need '
                       'anything, just ask. He politely turns his back to you and finishes cleaning the wash stand.', 'washpay'),

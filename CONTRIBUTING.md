@@ -72,4 +72,6 @@ local run is supporting evidence.
 
 Jim Lunsford decides what is done. Claude (Anthropic) writes the code from his briefs, as it has since 2026-10-14
 (ChatGPT (OpenAI) did before; [how it was built](docs/HOW-IT-WAS-BUILT.md)), in sessions that follow
-[CLAUDE.md](CLAUDE.md), the project's standing rules; those rules hold for every change, whoever makes it.
+[CLAUDE.md](CLAUDE.md), the project's standing rules; those rules hold for every change, whoever makes it. One commit
+since then is not Claude's: ChatGPT (OpenAI) through Codex wrote maintenance task 25's first commit, `67b32bc`, as
+[README.md](README.md) says.

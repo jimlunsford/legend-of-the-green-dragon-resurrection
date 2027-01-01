@@ -118,12 +118,13 @@ answer them only while the Cities module is active, as they answer `validlocatio
 villages places; a module that adds a place should do the same. A mount or companion stored with a place no hook gives
 shows in the editors as available nowhere, with the place named, and a save keeps it until staff choose another.
 
-A module's settings for one mount, one companion or one drink, declared as `prefs-mounts`, `prefs-companions` and `prefs-drinks` in its
-info, stand on that thing's own page (maintenance task 81): a line that opens, named as Modules names your module, with what it holds, for
-as long as your module is on. They are saved with the thing, in one press and one transaction, checked by the types you declare; a value
+A module's settings for one mount, one companion, one drink or one creature, declared as `prefs-mounts`, `prefs-companions`, `prefs-drinks`
+and `prefs-creatures` in its info, stand on that thing's own page (maintenance task 81; a creature's since task 94, before which they had a
+page of their own that the creature's page led to): a line that opens, named as Modules names your module, with what it holds. While your
+module is off, staff who manage modules still see and set it there, with a note, and other staff are told it is off. They are saved with the thing, in one press and one transaction, checked by the types you declare; a value
 nobody changed is not written, so your declared default stays what an untouched one is. Read one with `get_module_objpref()`. Drinks have
 them again, as in 1.1.2 (from the port until this task their address answered "No supported drink object preferences."): `modules/racedwarf.php`
-and `modules/cities.php` are the examples. A creature's (`prefs-creatures`) are a page of their own, which the creature's page leads to.
+and `modules/cities.php` are the examples.
 
 ### Names in the character panel
 
@@ -801,11 +802,17 @@ function mymodule_run(){
 
 ### A staff list: the admin table
 
-From maintenance task 15 on the game's staff lists are built with `lib/admin_table.php` (the design is in
-`docs/UI-DESIGN-SPEC.md`, "Admin tables"), and a module's admin page uses the same helpers, so its list reads as the
-game's do: a caption, header cells, one Actions column of named buttons and links, and a card a row on a phone. Each
-helper returns markup for `rawoutput()`; a value from the database goes through `output_notl()` (colour codes) or
+`lib/admin_table.php` makes a staff list that is a table (the design is in `docs/UI-DESIGN-SPEC.md`, "Admin tables"): a
+caption, header cells, one Actions column of named buttons and links, and a card a row on a phone. From maintenance task 15
+the game's own staff lists were made with these helpers. No page of the game's own is built with the table's helpers since the
+staff's pages were rebuilt (maintenance tasks 74 to 82b), but they still work for a module's admin page. Each helper returns
+markup for `rawoutput()`; a value from the database goes through `output_notl()` (colour codes) or
 `resurrection_admin_text()` (escaped once), as before.
+
+The game's own lists are rows now, made with `lib/staff_parts.php`: `resurrection_staff_find()` for the find over a list,
+`resurrection_staff_rows()` of `resurrection_staff_row()` for the list, each row with its button and what else is done under
+"More" (`resurrection_staff_button()` for a link, `resurrection_staff_press()` for a POST), `resurrection_staff_note()` for a
+line over or under it, and `resurrection_admin_pager()` for a long one. What each takes is said over it in the file.
 
 - `resurrection_admin_summary()`: the line over the list, its count in words.
 - `resurrection_admin_filter()`: a filter on the page, a row of chips, each a link to an address the page always
@@ -893,7 +900,9 @@ hook that fires (above):
   you add is a line of its own that opens, after the page's ten, with your fields under it; add read-only fields alone
   (`viewonly`, `viewlist`), since the save refuses a field it does not know.
 - The `validateprefs` hook: when staff save a module's preferences for a player in Accounts; set `validation_error` to
-  refuse the save with that text.
+  refuse the save with that text. Since maintenance task 94 a refused save answers 400 with the page again and everything
+  typed still in it: your text stands at the top, and a value your declaration's type doesn't take never reaches the hook,
+  the page saying why beside its box.
 - The `delete_character` hook: when an account is deleted, by staff in Accounts, by the player or by expiry, inside
   the deletion's transaction; set `dodel` to false to stop it, and nothing is deleted.
 - The `specialtynames` hook and the `clanranks` hook: Accounts' edit form, for the names it shows.

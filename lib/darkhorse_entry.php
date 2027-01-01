@@ -10,6 +10,15 @@ require_once __DIR__.'/player_mutation.php';
 const RESURRECTION_DARKHORSE_RETURNS = ['forest.php', 'runmodule.php?module=cities'];
 
 /**
+ * Where the waiting tavern is (maintenance task 94): the road's page where the session says it was met there and the road
+ * still answers, else the forest's. A new sign-in's session says nothing, and the answer is the forest.
+ */
+function resurrection_darkhorse_place(): string {
+    return ($_SESSION['darkhorse_return'] ?? '') === 'runmodule.php?module=cities' && is_module_active('cities')
+        ? 'runmodule.php?module=cities' : 'forest.php';
+}
+
+/**
  * A Dark Horse Tavern refusal in the game's frame (Phase 6 task 27, no dead ends): the same status and message, with one
  * way out: the tavern's main room while the player is in it (its GET only shows it, through the forest's event or the
  * road's), else the road for a tavern met there (maintenance task 65), else the forest; the village for the dead.

@@ -18,6 +18,7 @@ import html
 import json
 import re
 import threading
+import time
 import unittest
 import urllib.parse
 
@@ -28,6 +29,13 @@ from test_account_mail_http import Client, text
 
 ROOT, PASSWORD, FIGHT = fights.ROOT, fights.PASSWORD, fights.FIGHT['player']
 said, plain = fights.said, fights.plain
+
+
+def ahead():
+    """A day from now, as the game stores a time: somebody who is still here, or still engaged, whatever the year."""
+    return time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(time.time() + 86400))
+
+
 BEFORE = ROOT / 'tests' / 'fixtures' / 'player-pages-b1fae45.json'
 FIXTURE = 'resurrectionplayersfixture'
 BOARD = 'runmodule.php?module=criersboard'
@@ -468,7 +476,7 @@ class PlayerPagesHttpTests(unittest.TestCase):
 
     def test_the_list_says_who_sleeps_here(self):
         clan = self.clan()
-        for login, fields in (('SleepsHere', dict(level=10, race='Dwarf', clanid=clan, clanrank=20)), ('SleepsRecent', dict(level=9, pvpflag='2037-01-01 00:00:00')), ('SleepsStruck', dict(level=8)), ('SleepsInn', dict(location=INN)),
+        for login, fields in (('SleepsHere', dict(level=10, race='Dwarf', clanid=clan, clanrank=20)), ('SleepsRecent', dict(level=9, pvpflag=ahead())), ('SleepsStruck', dict(level=8)), ('SleepsInn', dict(location=INN)),
                               ('SleepsInnToo', dict(location=INN)), ('SleepsRomar', dict(location='Romar')), ('SleepsFar', dict(level=14))):
             self.victim(login, **fields)
         client = self.player('FindsThem', playerfights=3)
@@ -592,7 +600,7 @@ class PlayerPagesHttpTests(unittest.TestCase):
         elif why == 'tired':
             self.put(client.acctid, playerfights=0)
         else:
-            self.put(who, **{'out of range': dict(level=11), 'engaged': dict(pvpflag='2037-01-01 00:00:00'), 'dead': dict(alive=0, hitpoints=0)}[why])
+            self.put(who, **{'out of range': dict(level=11), 'engaged': dict(pvpflag=ahead()), 'dead': dict(alive=0, hitpoints=0)}[why])
 
     def test_an_attack_that_cannot_be_made_says_why(self):
         """Each reason, true before the page with the button was drawn, or only after the list was; in the fields and in the inn."""
@@ -619,7 +627,10 @@ class PlayerPagesHttpTests(unittest.TestCase):
                         way, back = (UPSTAIRS, 'Return to Listing') if inn else ('pvp.php', 'Return to the fields')
                         self.assertEqual([back], [plain(link) for link in re.findall(r'<div class="rz-next">(.*?)</div>', body, re.S)])
                         # A form whose token was good is spent: sent twice, it gets this same page, and its address stays for that.
-                        self.assertEqual(sorted([way] + ([address] if when == 'before' else [])), self.allowed(client))
+                        # And the player's own page, by their portrait and name (maintenance task 94), back to the fields; the
+                        # bartender's list has words of its own after its address, so none there.
+                        own = [] if inn else [f'bio.php?char={client.acctid}&ret=pvp.php']
+                        self.assertEqual(sorted([way] + own + ([address] if when == 'before' else [])), self.allowed(client))
                         if when == 'before':
                             self.assertEqual(body[:body.index('</html>')], self.page(self.unchanged(client, who, lambda: client.request(*request)), 409).split('</html>')[0])
                         self.assertEqual(('', way), (self.row(client)['badguy'], self.row(client)['restorepage']))
@@ -930,6 +941,14 @@ class PlayerPagesHttpTests(unittest.TestCase):
         for name, was in before.items():
             found = now[name]
             with self.subTest(case=name):
+                # One link more since maintenance task 94: the player's own page, back to where the page's way out leads. None on
+                # one's own page, nor at the bartender's, whose way out has words of its own after it.
+                back = None if name in ('bio, oneself', 'inn') else 'pvp.php' if name == 'bio, from the fields' else 'list.php' if name.startswith('bio') \
+                    else 'shades.php' if name.endswith(', dead') else 'village.php'
+                if back is not None:
+                    own = f'bio.php?char={"STAFF" if name == "bio, staff" else "ME"}&ret={back}'
+                    self.assertIn(own, found['allowed'])
+                    found['allowed'].remove(own)
                 # The one hook more stands after bioinfo; every other runs as often, in its place, with the same.
                 self.assertEqual([hook for hook in was['hooks'] if hook[0] != 'pvpmodifytargets'], [hook for hook in found['hooks'] if hook[0] not in ('bioactions', 'pvpmodifytargets')])
                 order = [hook for hook, _ in found['hooks']]

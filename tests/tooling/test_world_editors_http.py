@@ -15,15 +15,19 @@ and declares settings for creatures.
 """
 import html
 import json
+import os
 import re
+import tempfile
 import threading
 import unittest
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
+from pathlib import Path
 
 import test_modules_and_mail_http as staff
 import test_staff_shell_http as shell
+from loopback_server import start_php_server
 from test_account_mail_http import text
 from test_anonymous_sessions_http import Forms
 
@@ -173,7 +177,7 @@ class WorldEditorsHttpTests(staff.StaffPages, unittest.TestCase):
                 out.write(CODE.replace('NAME', FIXTURE))
             cls.extra = extra
             cls.query("INSERT INTO modules (modulename,formalname,moduleauthor,category,description,filename,installdate,installedby,filemoddate,infokeys,active,version)"
-                      " VALUES (?,'`$World`0 <i>Fixture</i>','Tests','Tests','',?,NOW(),'Tests',NOW(),'|name|prefs-creatures|',0,'1')", [FIXTURE, FIXTURE + '.php'])
+                      " VALUES (?,'`$World`0 <i>Fixture</i>','Tests','Tests','',?,NOW(),'Tests',NOW(),'|name|',0,'1')", [FIXTURE, FIXTURE + '.php'])
             for hook in ('creatureportrait', 'everyhit'):
                 cls.query("INSERT INTO module_hooks (modulename,location,`function`,priority,whenactive) VALUES (?,?,?,50,'')", [FIXTURE, hook, FIXTURE + '_dohook'])
             cls.shipped = {table: cls.table(table) for table in TABLES}
@@ -214,7 +218,9 @@ class WorldEditorsHttpTests(staff.StaffPages, unittest.TestCase):
                 for ident in [i for i, row in was.items() if now.get(i) != row]:
                     row = was[ident]
                     self.query(f"INSERT INTO {table} ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))
-            self.query('UPDATE modules SET active=0 WHERE modulename=?', [FIXTURE])
+            # The fixture says it has settings for creatures only while a test is about them (maintenance task 94): since then they are boxes
+            # of every creature's page.
+            self.query("UPDATE modules SET active=0,infokeys='|name|' WHERE modulename=?", [FIXTURE])
         finally:
             with self.error_log.open(errors='replace') as log:
                 log.seek(self.log_start)
@@ -1268,31 +1274,155 @@ class WorldEditorsHttpTests(staff.StaffPages, unittest.TestCase):
         self.assertEqual([u(code) for code in re.findall(r'<code>([^<]*)</code>', taunts)], [u(code) for code in re.findall(r'<code>([^<]*)</code>', codes)])
         self.assertEqual(taunts.replace('monster', 'master').replace('are supported (case', 'are supported in both speeches (case'), codes)
 
-    def test_a_hosts_module_names_a_portraits_type_and_has_settings_for_a_creature(self):
-        """A creature and a master without a portrait of their own have the one of the type a module names, else the unknown one, as in the fight; and a module with
-        settings for creatures has a row at the foot of a creature's page, whose page leads back to the creature."""
+    def test_a_hosts_module_names_a_portraits_type(self):
+        """A creature and a master without a portrait of their own have the one of the type a module names, else the unknown one, as in the fight."""
         self.query("INSERT INTO creatures (creatureid,creaturename,creatureweapon,creaturelevel,forest,graveyard) VALUES (900,'Host Thing','Claws',1,1,0),(901,'Grave Thing','Claws',1,0,1)")
         self.query("INSERT INTO masters (creatureid,creaturename,creatureweapon,creaturelevel,creaturehealth,creatureattack,creaturedefense) VALUES (90,'Host Master','Chalk',1,12,2,2)")
         browser = self.sign_in()
         picture = lambda address, name: next(row['picture'] for row in listed(self.at(browser, address)) if row['name'] == name)
         self.assertEqual(('assets/portraits/creature/fallback/unknown.svg', 'assets/portraits/creature/fallback/unknown.svg'), (picture('creatures.php', 'Host Thing'), picture('masters.php', 'Host Master')))
-        body = self.at(browser, 'creatures.php?op=edit&creatureid=900')
-        self.assertEqual([{'name': '<i>', 'line': 'Turned off'}], [{'name': '<i>', 'line': line} for line in re.findall(r"<b>World &lt;i&gt;Fixture&lt;/i&gt;</b><small>([^<]*)</small>", main(body))])
         self.query('UPDATE modules SET active=1 WHERE modulename=?', [FIXTURE])
         for address, name, asked in (('creatures.php', 'Host Thing', None), ('creatures.php', 'Grave Thing', None), ('masters.php', 'Host Master', 'train 90'), ('creatures.php?op=edit&creatureid=900', None, 'forest 900'), ('creatures.php?op=edit&creatureid=901', None, 'graveyard 901')):
             shown = picture(address, name) if name else u(WHO.search(self.at(browser, address))[1])
             self.assertEqual('assets/portraits/creature/fallback/undead.svg', shown)
             if asked:
                 self.assertEqual(asked, self.query("SELECT value FROM settings WHERE setting='fixture_portrait'")[0]['value'])
-        body = self.at(browser, 'creatures.php?op=edit&creatureid=900')
-        self.assertIn("<h2>The Modules&#039; Settings</h2>", body)
-        address = f'creatures.php?op=edit&subop=module&creatureid=900&module={FIXTURE}'
-        self.assertEqual([f'<a class=\'rz-srow-text\' href="{html.escape(address)}"><b>World &lt;i&gt;Fixture&lt;/i&gt;</b></a>'], re.findall(r"<a class='rz-srow-text'[^>]*subop=module[^>]*>.*?</a>", body))
-        self.assertGreater(body.index('subop=module'), body.index("<div class='rz-ssave'>"))
-        page = self.at(browser, address)
-        self.assertEqual(('Creatures', ('creatures.php?op=edit&creatureid=900', 'Host Thing')), (title(page), way(page)))
-        self.assertIn('How it tastes', page)
-        self.assertNotIn('subop=module', self.at(browser, 'creatures.php?op=add&level=1'))
+
+    # A module's settings for a creature -----------------------------------------------------------------------------
+
+    def fold(self, body):
+        """The fixture's line on a creature's page: (open, what it holds, what is in it); None without one."""
+        found = re.search(r"<details class='rz-fold rz-sline' id=\"module-" + FIXTURE + r"\"( open)?><summary><b>([^<]*)</b>(?: <span>([^<]*)</span>)?</summary><div class='rz-sline-in'>(.*?)</div></details>", body, re.S)
+        if not found:
+            return None
+        self.assertEqual('World <i>Fixture</i>', u(found[2]))
+        return bool(found[1]), u(found[3]), found[4]
+
+    def declare(self, on=True):
+        """The fixture as a module with settings for creatures, on or off."""
+        self.query("UPDATE modules SET active=?,infokeys='|name|prefs-creatures|' WHERE modulename=?", [int(on), FIXTURE])
+
+    def tastes(self):
+        return {int(row['objid']): row['value'] for row in self.query("SELECT objid,value FROM module_objprefs WHERE modulename=? AND objtype='creatures' AND setting='taste'", [FIXTURE])}
+
+    def test_a_modules_settings_for_a_creature_stand_on_its_page(self):
+        """Maintenance task 94: they had a page of their own, the old form, with two refusals in plain text. They are a line of the creature's page,
+        saved with it in one press, as a mount's are: a value nobody changed is not written, a refusal keeps what was typed beside its box, and what
+        somebody else changed meanwhile is told."""
+        self.addCleanup(self.query, 'DELETE FROM module_objprefs WHERE modulename=?', [FIXTURE])
+        browser = self.sign_in()
+        box = f'{FIXTURE}-taste'
+        page = f'creatures.php?op=edit&creatureid={SPIDER}'
+        self.declare(False)
+        # Off, only staff who manage modules may change it, as on a mount's page.
+        closed = self.fold(self.at(self.sign_in(KEEPER), page))
+        self.assertEqual((False, 'Turned off'), closed[:2])
+        self.assertIn("only staff who manage modules", u(closed[2]))
+        self.assertIn("What you set here counts once it's on.", u(self.fold(self.at(browser, page))[2]))
+        self.declare()
+        body = self.at(browser, page)
+        self.assertNotIn('subop=module', body)
+        self.assertEqual((False, 'How it tastes: salty'), self.fold(body)[:2])
+        self.assertEqual(('salty', 'How it tastes'), (self.sent(body)[1][box], boxes(body)[box]['label']))
+        # Unchanged, nothing is written; changed, the module's setting alone, and the creature's row stays as it is.
+        self.saved(self.save(browser, body), NOTHING, 'creatures.php?level=1')
+        self.assertEqual({}, self.tastes())
+        self.saved(self.save(browser, self.at(browser, page), **{box: 'sweet'}), 'Saved: Big Hairy Spider.', 'creatures.php?level=1')
+        self.assertEqual({SPIDER: 'sweet'}, self.tastes())
+        self.assertEqual(self.shipped['creatures'], self.table('creatures'))
+        self.assertEqual([f'Changed {FIXTURE} preferences for creatures {SPIDER}'],
+                         [row['message'] for row in self.query("SELECT message FROM gamelog WHERE category='settings' AND message LIKE ?", [f'%{FIXTURE}%'])])
+        # Refused beside its box, with everything typed, and nothing written.
+        body = self.at(browser, page)
+        hops = self.save(browser, body, creaturename='Typed', **{box: 'x' * 41})
+        body = self.refused(hops, {box: 'Too long. It holds 40 bytes, and this has 41.'}, 'Big Hairy Spider')
+        self.assertEqual(('Typed', 'x' * 41), (self.sent(body)[1]['creaturename'], self.sent(body)[1][box]))
+        self.assertTrue(self.fold(body)[0], 'the refused box stands in an open line')
+        self.assertEqual(({SPIDER: 'sweet'}, self.shipped['creatures']), (self.tastes(), self.table('creatures')))
+        # Changed by somebody else since the page was opened: nothing is saved.
+        body = self.at(browser, page)
+        self.query("UPDATE module_objprefs SET value='bitter' WHERE modulename=? AND objid=?", [FIXTURE, SPIDER])
+        hops = self.save(browser, body, **{box: 'sour'})
+        self.assertEqual([409], [hop[1] for hop in hops])
+        self.assertEqual(MEANWHILE, refusal(hops[-1][3])[0])
+        self.assertEqual({SPIDER: 'bitter'}, self.tastes())
+        # A new creature's page has it too, and what is typed there is stored for the creature that is added.
+        body = self.at(browser, 'creatures.php?op=add&level=1')
+        self.assertEqual('salty', self.sent(body)[1][box])
+        self.save(browser, body, creaturename='Tasty Thing', **{box: 'spicy'})
+        added = [ident for ident, row in self.table('creatures').items() if row['creaturename'] == 'Tasty Thing']
+        self.assertEqual({SPIDER: 'bitter', added[0]: 'spicy'}, self.tastes())
+
+    def test_deleting_a_creature_takes_its_modules_settings_with_it(self):
+        """Maintenance task 94: they stayed stored. They go in the delete's own transaction, as a mount's do, and their cached values with
+        them; another creature's stay, and another kind's with the same number."""
+        self.addCleanup(self.query, 'DELETE FROM module_objprefs WHERE modulename=?', [FIXTURE])
+        self.declare()
+        for kind, ident in (('creatures', SPIDER), ('creatures', LONELINESS), ('mounts', SPIDER)):
+            self.query("INSERT INTO module_objprefs (modulename,objtype,setting,objid,value) VALUES (?,?,'taste',?,'sweet')", [FIXTURE, kind, ident])
+        stored = lambda: sorted((row['objtype'], int(row['objid'])) for row in self.query('SELECT objtype,objid FROM module_objprefs WHERE modulename=?', [FIXTURE]))
+        # The data cache on, with a value of each creature cached. A second server on a tree of its own, whose configuration file is written once: the
+        # class's server may go on with its compiled copy of a rewritten one for two seconds.
+        work = tempfile.TemporaryDirectory(prefix='resurrection-cached-')
+        self.addCleanup(work.cleanup)
+        cache = tempfile.TemporaryDirectory(prefix='resurrection-cache-')
+        self.addCleanup(cache.cleanup)
+        os.chmod(cache.name, 0o777)
+        config, tree = Path(work.name) / 'dbconnect.php', Path(work.name) / 'tree'
+        now = (self.config.read_text().replace('$DB_USEDATACACHE = 0;', '$DB_USEDATACACHE = 1;')
+               .replace("$DB_DATACACHEPATH = '';", '$DB_DATACACHEPATH = ' + json.dumps(cache.name) + ';'))
+        self.assertIn('$DB_USEDATACACHE = 1;', now)
+        config.write_text(now)
+        tree.mkdir()
+        for entry in self.tree.iterdir():
+            if entry.name != 'dbconnect.php':
+                os.symlink(entry, tree / entry.name)
+        os.symlink(config, tree / 'dbconnect.php')
+        os.chmod(work.name, 0o755)
+        os.chmod(tree, 0o755)
+        arguments = [self.php, '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' + str(self.error_log), '-d', 'error_reporting=-1',
+                     '-d', 'session.save_path=' + str(self.sessions), '-d', 'session.gc_probability=0', *self.mail.args()]
+        environment = {k: v for k, v in os.environ.items() if k != 'LOGD_DBCONNECT'}
+        server, self.port = start_php_server(arguments, tree, tree, environment, Path(work.name) / 'server.out')
+        self.addCleanup(server.wait, 10)
+        self.addCleanup(server.terminate)
+        kept, gone = (Path(cache.name) / f'datacache_objpref-creatures-{ident}-taste-{FIXTURE}' for ident in (LONELINESS, SPIDER))
+        for entry in (kept, gone):
+            entry.write_text('s:5:"sweet";')
+        browser = self.sign_in()
+        body = self.press_delete(browser, 'creatures', SPIDER, 'creatures.php?level=1')
+        self.assertEqual([('creatures', LONELINESS), ('creatures', SPIDER), ('mounts', SPIDER)], stored(), 'the question deletes nothing')
+        self.assertTrue(gone.exists())
+        action, fields = self.sent(body, 'op=del')
+        self.saved(self.follow(browser, action, fields), 'Deleted: Big Hairy Spider.', 'creatures.php?level=1')
+        self.assertNotIn(SPIDER, self.table('creatures'))
+        self.assertEqual([('creatures', LONELINESS), ('mounts', SPIDER)], stored())
+        self.assertEqual((False, True), (gone.exists(), kept.exists()))
+
+    def test_the_old_address_of_a_creatures_settings_leads_to_their_line(self):
+        """As a mount's (maintenance task 81): a GET leads to the creature's page, open at the module's line; a form sent there is refused with
+        the way back, and writes nothing. What is no address of it is the editor's own refusal, in the frame."""
+        self.declare()
+        browser = self.sign_in()
+        there = f'creatures.php?op=edit&creatureid={SPIDER}&open={FIXTURE}#module-{FIXTURE}'
+        for op in ('edit', 'save'):
+            old = f'creatures.php?op={op}&subop=module&creatureid={SPIDER}&module={FIXTURE}'
+            with self.subTest(op=op):
+                hops = self.open(browser, old)
+                self.assertEqual([(old, 303), (there, 200)], [hop[:2] for hop in hops])
+                self.assertTrue(self.fold(hops[-1][3])[0])
+                fields = self.sent(hops[-1][3])[1]
+                with self.lock:
+                    self.allow(old)
+                self.small(self.follow(browser, old, {'csrf_token': fields['csrf_token'], 'action_token': 'f' * 64, 'taste': 'forged'}), 409, EXPIRED, 'creatures', 'creatures.php?level=1')
+                with self.lock:
+                    self.allow(old)
+                self.assertEqual(403, browser.request(old, {'taste': 'forged'})[0])
+                self.assertEqual({}, self.tastes())
+        for address in (f'creatures.php?op=edit&subop=module&module={FIXTURE}', f'creatures.php?op=del&subop=module&creatureid={SPIDER}&module={FIXTURE}',
+                        f'creatures.php?op=edit&subop=other&creatureid={SPIDER}', f'creatures.php?op=edit&subop=module&creatureid={SPIDER}&module={FIXTURE}&objtype=mounts'):
+            with self.subTest(address=address):
+                self.small(self.open(browser, address), 400, ADDRESS, 'creatures', 'creatures.php?level=1')
 
     def test_who_may_open_and_press_what(self):
         """Each flag alone: the pages it opens and the presses it may make are the ones it had; everything else is the staff gate's answer, a page or a press."""

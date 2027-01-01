@@ -292,8 +292,12 @@ function resurrection_account_kept_page(int $userid): ?string {
     return $title === '' ? translate_inline('A page with no title') : $title;
 }
 
-/** A module's preferences for the player: the form and its save are what they were. $done and $refused are a save's answer (resurrection_user_module_save()). */
-function resurrection_account_module_page(int $userid, string $module, string $returnpetition, string $done = '', string $refused = ''): void {
+/**
+ * A module's preferences for the player: the form and its save are what they were. $done and $refused are a save's answer
+ * (resurrection_user_module_save()); a refused one shows what was typed, and why beside each refused box.
+ * @param array{refused: string, wrong: array<string, string>, typed: array<string, string>}|null $refused
+ */
+function resurrection_account_module_page(int $userid, string $module, string $returnpetition, string $done = '', ?array $refused = null): void {
     require_once __DIR__ . '/showform.php';
     require_once __DIR__ . '/what_happened.php';
     $row = resurrection_account_row_or_refuse($userid);
@@ -304,7 +308,14 @@ function resurrection_account_module_page(int $userid, string $module, string $r
     resurrection_staff_name_header('%s', $title === '' ? $module : $title);
     resurrection_staff_way_out("user.php?op=edit&userid=$userid$returnpetition", $name);
     if ($done !== '') resurrection_done_note($done);
-    if ($refused !== '') rawoutput(resurrection_staff_refused($refused));
+    if ($refused !== null) {
+        // Each box by the label the module's own settings page would give it: what it fills in, and no color code.
+        require_once __DIR__ . '/module_settings_page.php';
+        $named = $refused['wrong'] === [] ? [] : resurrection_module_settings_items($info['prefs'], \Resurrection\Http\SettingDescriptor::declare($info['prefs']), $title)['schema'];
+        $boxes = [];
+        foreach (array_keys($refused['wrong']) as $key) $boxes[] = [(string)($named[$key]['label'] ?? $key), showform_control_id('module', $key)];
+        rawoutput(resurrection_staff_refused($refused['refused'], $boxes));
+    }
     if (count($info['prefs'] ?? []) === 0) {
         rawoutput(resurrection_staff_note(sprintf_translate('This module has nothing to set for %s.', $name)));
         return;
@@ -319,11 +330,13 @@ function resurrection_account_module_page(int $userid, string $module, string $r
         $layout[$key] = is_array($value) ? [$parts[0]] + $value : $parts[0];
     }
     foreach (db_query('SELECT setting,value FROM ' . db_prefix('module_userprefs') . ' WHERE modulename=? AND userid=?', true, [$module, $userid]) as $stored) $data[$stored['setting']] = $stored['value'];
+    // What was typed stands in place of what is stored, scrubbed so that the page shows every box.
+    foreach ($refused['typed'] ?? [] as $key => $value) $data[$key] = mb_scrub($value, 'UTF-8');
     $save = "user.php?op=savemodule&module=$module&userid=$userid$returnpetition";
     addnav('', $save);
     rawoutput("<form action=\"" . resurrection_admin_text($save) . "\" method='POST'>" . resurrection_user_module_fields($module, $userid));
     tlschema("module-$module");
-    showform($layout, $data);
+    showform($layout, $data, false, false, false, $refused === null ? null : ['ids' => 'module', 'wrong' => $refused['wrong']]);
     tlschema();
     rawoutput('</form>');
 }

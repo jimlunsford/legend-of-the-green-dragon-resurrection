@@ -1333,7 +1333,8 @@ class ModulesAndMailHttpTests(StaffPages, unittest.TestCase):
         self.assertEqual('1205', self.values(theirs, 'crazyaudrey')['profit'])
         self.done(self.press(other, theirs, self.saves('crazyaudrey'), sound='purr', cost='9'), self.to('crazyaudrey'), 'Saved: Cost to pet and 1 more.')
         marker, before = self.log_marker(), self.snapshot()
-        body = self.done(self.press(browser, body, self.saves('crazyaudrey'), cost='7', villagepercent='25'), self.to('crazyaudrey'), 'Saved: Cost to pet and 1 more.')
+        # The later save wins and says what it replaced (maintenance task 94).
+        body = self.done(self.press(browser, body, self.saves('crazyaudrey'), cost='7', villagepercent='25'), self.to('crazyaudrey'), 'Saved: Cost to pet and 1 more. Cost to pet had changed to 9 since you opened this page.')
         self.assertEqual({'module_settings': [['~', 'cost', {'value': ['9', '7']}], ['~', 'villagepercent', {'value': ['20', '25']}]]}, short('crazyaudrey', self.difference(before, self.snapshot())))
         self.assertEqual(['`@Changed module(`5crazyaudrey`@) setting `^cost`@ from `#9`@ to `&7`0', '`@Changed module(`5crazyaudrey`@) setting `^villagepercent`@ from `#20`@ to `&25`0'], self.logged(marker))
         self.assertEqual([{'module': 'crazyaudrey', 'setting': 'cost', 'old': '9', 'new': '7'}, {'module': 'crazyaudrey', 'setting': 'villagepercent', 'old': '20', 'new': '25'}], self.told(marker))
@@ -1344,8 +1345,11 @@ class ModulesAndMailHttpTests(StaffPages, unittest.TestCase):
         body = self.done(self.press(browser, body, self.saves('crazyaudrey')), self.to('crazyaudrey'), 'Nothing was changed.')
         self.assertEqual(({}, [], []), (self.difference(before, self.snapshot()), self.logged(marker), self.told(marker)))
         self.give('crazyaudrey', cost='11')
-        self.done(self.press(browser, body, self.saves('crazyaudrey'), cost='11'), self.to('crazyaudrey'), 'Nothing was changed.')
+        body = self.done(self.press(browser, body, self.saves('crazyaudrey'), cost='11'), self.to('crazyaudrey'), 'Nothing was changed.')
         self.assertEqual([], self.logged(marker))
+        # One setting saved over somebody else's: the line says the value it replaced.
+        self.give('crazyaudrey', cost='12')
+        self.done(self.press(browser, body, self.saves('crazyaudrey'), cost='6'), self.to('crazyaudrey'), 'Saved: Cost to pet. It had changed to 12 since you opened this page.')
         # A pair broken meanwhile.
         self.defaults('findgold')
         self.turn(1, 'findgold')

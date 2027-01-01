@@ -74,7 +74,11 @@ function showform_line(string $title, $key, array $layout, array $folds): string
  * - 'form': the form's name in its ids: showform_control_id() of it and a field is the control's, or the row's of a field with
  *   more than one.
  *
- * @param array{form: string, sections: array<array-key, array{said?: string, open?: bool, before?: string}>, wrong: array<string, string>}|null $folds
+ * Without 'form' the sections stay the tabs and the table they are, and $folds holds only what is wrong (maintenance task 94,
+ * a module's preferences for one player, lib/account_page.php): 'wrong', said under the control as above, and 'ids', the
+ * form's name in its ids. The tab that opens then holds a refused box.
+ *
+ * @param array{form: string, sections: array<array-key, array{said?: string, open?: bool, before?: string}>, wrong: array<string, string>}|array{ids: string, wrong: array<string, string>}|null $folds
  */
 function showform($layout,$row,$nosave=false,$keypref=false,$primary=false,$folds=null){
 	global $session, $output;
@@ -91,8 +95,10 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false,$fold
 	$tabbed = !(isset($session['user']['prefs']['tabconfig']) && $session['user']['prefs']['tabconfig'] == 0);
 	$startIndex = (int)httppost("showFormTabIndex");
 	if ($startIndex == 0) $startIndex = 1;
-	$drawn = is_array($folds);
+	$drawn = isset($folds['form']);
 	$lineOpen = null;
+	// The sections that hold a refused box, where the form has tabs.
+	$wrongAt = array();
 	if ($drawn) {
 		$tabbed = false;
 		rawoutput("<div class='rz-folds rz-sfolds'>");
@@ -106,6 +112,7 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false,$fold
 	$i = 0;
 	while(list($key,$val)=resurrection_array_next($layout)){
 		$pretrans = 0;
+		$wrong = null;
 		if ($keypref !== false) $keyout = sprintf($keypref, $key);
 		else $keyout = $key;
 		if (is_array($val)) {
@@ -159,7 +166,7 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false,$fold
 			$single = !in_array($info[1], array("checklist", "checkpretrans", "radio", "radiopretrans", "bitfield", "bitfieldpretrans", "hidden", "viewonly", "viewlist"), true)
 				&& !($info[1] == "bool" && trim((string)($info[2] ?? "")) == "radio")
 				&& !array_key_exists($info[1], $extensions);
-			$id = $info[1] == "textarearesizeable" ? "textarea$key" : showform_control_id($drawn ? $folds['form'] : $showform_id, $keyout);
+			$id = $info[1] == "textarearesizeable" ? "textarea$key" : showform_control_id($folds['form'] ?? $folds['ids'] ?? $showform_id, $keyout);
 			// Maintenance task 21: a label may end in its line of help (<span class='rz-form-help'>, escaped text, the account
 			// editor's labels), shown under the label and outside it, so the control is named by the label alone.
 			$help = "";
@@ -167,7 +174,7 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false,$fold
 				$info[0] = $parts[1];
 				$help = $parts[2];
 			}
-			$wrong = $drawn ? ($folds['wrong'][$keyout] ?? null) : null;
+			$wrong = $folds['wrong'][$keyout] ?? null;
 			if ($drawn) {
 				// What has many boxes, or a list, has the width of the line.
 				$wide = in_array($info[1], array("bitfield", "bitfieldpretrans", "checklist", "checkpretrans", "textarea", "textarearesizeable"), true);
@@ -177,7 +184,9 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false,$fold
 			}
 			output_notl("%s", $info[0],true);
 			if ($drawn) rawoutput(($single ? "</label>" : "</b>").$help."</div><div class='rz-sfield-set'>");
-			else rawoutput(($single ? "</label>" : "").$help."</td><td valign='top'>");
+			else rawoutput(($single ? "</label>" : "").$help."</td><td valign='top'>"
+				.($wrong === null ? "" : "<div class='rz-badfield'".($single ? "" : sprintf(" id='%s'", $id)).">"));
+			if (!$drawn && $wrong !== null) $wrongAt[] = $title_id;
 			$controlAt = strlen((string)$output);
 			$i++;
 		}
@@ -490,7 +499,7 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false,$fold
 				rawoutput("<input size='50' name='$keyout' id='$id' value=\"".HTMLEntities($val, ENT_COMPAT, getsetting("charset", "ISO-8859-1"))."\">");
 			}
 		}
-		if ($drawn) {
+		if ($drawn || $wrong !== null) {
 			if ($wrong !== null) {
 				// A screen reader hears what is wrong with the control: one box, or the group a Yes and a No stand in.
 				$control = substr((string)$output, $controlAt);
@@ -499,8 +508,11 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false,$fold
 				$output = substr((string)$output, 0, $controlAt) . $control;
 				rawoutput("<p class='rz-set-refused' id='$id-wrong'>" . htmlspecialchars($wrong, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</p>");
 			}
-			rawoutput("</div></div>");
-			continue;
+			if ($drawn) {
+				rawoutput("</div></div>");
+				continue;
+			}
+			rawoutput("</div>");
 		}
 		rawoutput("</td></tr>",true);
 	}
@@ -512,6 +524,7 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false,$fold
 	rawoutput("</table><br>",true);
 	$sections = array();
 	foreach ($formSections as $x=>$title) $sections[(int)$x] = (string)$title;
+	if ($wrongAt !== array() && !in_array($startIndex, $wrongAt, true)) $startIndex = $wrongAt[0];
 	if ($tabbed && $sections !== array()) {
 		$output = substr_replace((string)$output, showform_tabs($showform_id, $sections, $startIndex), $tabsAt, 0);
 	}

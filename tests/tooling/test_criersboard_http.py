@@ -726,7 +726,8 @@ class CriersBoardHttpTests(unittest.TestCase):
         page, links = self.kept(me)
         for told in (OTHER, 'Heard by those who listen', 'Unfollow', 'rz-secret-->'):
             self.assertNotIn(told, page)
-        self.assertNotIn('bio.php', links)
+        # The one player's page it allows is the player's own, by their portrait and name (maintenance task 94): a tab leaves by op=leave.
+        self.assertEqual([f'bio.php?char={me}&ret=runmodule.php%3Fmodule%3Dcriersboard'], re.findall(r'bio\.php[^"]*', links))
         self.assertNotIn('id=', links)
         # A reply comes back to Everyone, opened at the reply; a foreign value in the field that names a tab is ignored.
         self.assertNotIn('from', self.form(body, 'reply', ('notice', str(notice)))[1])

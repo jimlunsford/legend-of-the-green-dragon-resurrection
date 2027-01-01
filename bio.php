@@ -39,6 +39,8 @@ if ($target = db_fetch_assoc($result)) {
   // their name is its title, and their portrait leads it, so it has no picture.
   $name = full_sanitize($target['name']);
   $mine = resurrection_player_is_me((int)$id);
+  // On their own page their portrait and name in the frame are no link (maintenance task 94).
+  $GLOBALS['resurrection_on_own_page'] = $mine;
   page_header("%s", $name);
   resurrection_page_without_picture();
 

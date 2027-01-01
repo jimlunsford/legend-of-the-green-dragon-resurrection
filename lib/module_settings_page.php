@@ -174,7 +174,7 @@ function resurrection_module_settings_save(array $page): never {
     // Without the form it was made from, a save cannot tell what changed: it is refused as an expired action.
     $shown = resurrection_game_settings_snapshot($group);
     if ($shown === []) resurrection_refuse_action(409, 'Expired or repeated action.', $way);
-    $saved = [];
+    $saved = $replaced = [];
     try {
         $changes = resurrection_game_settings_submitted($schema, $shown, $_POST);
         // Looked at before anything is done with it, and spent when something is saved.
@@ -184,7 +184,7 @@ function resurrection_module_settings_save(array $page): never {
     } catch (Throwable $error) { resurrection_admin_failure($error, 'the module\'s settings', $way); }
     $wrong = [];
     if ($changes !== []) {
-        try { ['saved' => $saved, 'wrong' => $wrong] = resurrection_game_settings_save($schema, $changes, $module); }
+        try { ['saved' => $saved, 'wrong' => $wrong, 'replaced' => $replaced] = resurrection_game_settings_save($schema, $changes, $module, $shown); }
         catch (Throwable $error) {
             // A form whose save failed is spent too, as before maintenance task 78b.
             unset($_SESSION['actions']['settings-' . $group]);
@@ -193,7 +193,7 @@ function resurrection_module_settings_save(array $page): never {
     }
     if ($wrong === []) {
         if ($changes !== []) unset($_SESSION['actions']['settings-' . $group]);
-        resurrection_done_note_keep(resurrection_settings_saved($schema, $saved));
+        resurrection_done_note_keep(resurrection_settings_saved($schema, $saved, $replaced));
         // The save's own address stays allowed, so that a second press is refused in the frame.
         addnav('', $REQUEST_URI);
         resurrection_done_go($address);

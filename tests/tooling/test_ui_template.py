@@ -568,8 +568,14 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(1, css.count('.rz-navout { display: none; }'))
         self.assertEqual(1, css.count('.rz-wayout { display: none; }'))
         control = re.search(r'\n\.rz-wayout \{([^}]*)\}', css).group(1)
-        for value in ('min-height: var(--touch-target);', 'border: 1px solid var(--input-border);', 'border-radius: var(--radius-control);'):
+        # Its color is the main button's (maintenance task 94, Jim; until then outlined: a 1px --input-border and --text).
+        for value in ('min-height: var(--touch-target);', 'border: 1px solid var(--accent);', 'background: var(--accent);', 'color: var(--ground);',
+                      'font-weight: var(--weight-ui-bold);', 'border-radius: var(--radius-control);'):
             self.assertIn(value, control)
+        self.assertIn('\n.rz-wayout:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--ground); }\n', css)
+        press = re.search(r'\nbutton\.rz-wayout \{([^}]*)\}', css).group(1)
+        for property_ in ('background', 'font-weight', 'color', 'border'):
+            self.assertNotIn(property_ + ':', press)
         # The strip: from 601 to 900px on every page that has one, from 901 to 1151px on a page with a menu, never on a phone.
         self.assertRegex(css, r'\n\.rz-strip \{ display: none;')
         self.assertIn('@media (min-width: 901px) and (max-width: 1151px) { .rz-strip-menu { display: block; } }', css)

@@ -104,8 +104,9 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('hidden data-rz-scripted><button type="button" class="\' . resurrection_button_class() . \'" data-rz-checkall="msg[]">', inbox)
         self.assertIn("each('[data-rz-scripted]', function (part) { part.hidden = false; });", (ROOT / 'assets/ui/behaviors.js').read_text())
         self.assertNotIn('onClick', inbox)
-        editor = (ROOT / 'lib' / 'typed_editor.php').read_text()
-        self.assertIn('data-rz-tabs-noindex', editor)
+        # The settings editors' own form, which alone asked for no index field, went with the last page that drew it, a creature's
+        # module settings (maintenance task 94).
+        self.assertNotIn('function resurrection_editor_form(', (ROOT / 'lib' / 'typed_editor.php').read_text())
 
 
 class PopupAdminStyleTests(unittest.TestCase):

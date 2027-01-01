@@ -96,7 +96,7 @@ class ShippedLinkTests(unittest.TestCase):
         # path or attribute value); comments that tell their history may still name them.
         removed = re.compile(r'''(?<=["'/=])(?:rawsql|logdnet|payment|source|paylog)\.php\b|(?<=["'/=])paypal[123]\.gif\b''', re.I)
         shipped = [p for p in ROOT.rglob('*') if p.is_file() and p.suffix.lower() in {'.php', '.htm', '.html', '.css', '.js'}
-                   and not set(p.relative_to(ROOT).parts[:1]) & {'tests', 'lab', 'docs', 'vendor', 'scripts', '.git'}]
+                   and not set(p.relative_to(ROOT).parts[:1]) & {'tests', 'lab', 'docs', 'vendor', 'scripts', '.git', '.phpstan-cache'}]
         self.assertGreater(len(shipped), 300)
         # Phase 5 task 15: the one template is the only template file the scan reads (the 1.1.2 skins and their
         # stylesheets are gone).

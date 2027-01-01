@@ -348,7 +348,7 @@ class NewsAndHelpHttpTests(unittest.TestCase):
     def test_who_reads_the_news(self):
         self.line(0, 'A good line.')
         self.query("INSERT INTO news (newstext,newsdate,accountid,arguments,tlschema) VALUES ('`%%s`5 Hidden words %s.',?,0,?,'news')", [str(self.date(0)), 'O:1:"x":0:{}'])
-        self.message('`^Which night`0 for <the> hunt?', 'Pick one.', poll=['Friday', 'Saturday'])
+        self.message('`^Which night`0 for <the> hunt?', 'Pick one.', poll=['Lanterns', 'Crossbows'])
         # A visitor: Home, and no question of theirs.
         body = self.page(Client(self.port).request('news.php'), 200, NEWS)
         self.assertEqual((HOME, ['A good line.']), (wayout(body), [line for line, _, _ in lines(body)]))
@@ -359,7 +359,7 @@ class NewsAndHelpHttpTests(unittest.TestCase):
         self.assertIn('assets/scenes/board.svg', body)
         self.assertNotIn('id="rz-nav"', body)
         self.assertRegex(body, r"<p class='rz-motdline'>From the staff: <a href='motd\.php'>Which night for &lt;the&gt; hunt\?</a></p>")
-        for gone in ('Hidden', 'newsdelete', 'Friday', 'Pick one', 'LoGD News', 'dead', 'Previous News', '-=-'):
+        for gone in ('Hidden', 'newsdelete', 'Lanterns', 'Crossbows', 'Pick one', 'LoGD News', 'dead', 'Previous News', '-=-'):
             self.assertNotIn(gone, main(body))
         self.assertEqual(['Preferences', 'About This Game'], re.findall(r'<a [^>]*>([^<]*)</a>', re.search(r"(?s)<div class='rz-newsfoot'>(.*?)</div>", body)[1]))
         # The dead: why the Shades stand beside the title, over the news, and the graveyard and logging out in the page.

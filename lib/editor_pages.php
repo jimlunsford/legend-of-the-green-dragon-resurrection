@@ -606,7 +606,12 @@ abstract class ResurrectionEditor {
             . ($this->hidden === '' ? '' : '<input type="hidden" name="' . resurrection_admin_text($this->hidden) . '" value="' . $id . '">');
         foreach ($this->besides() as $name => $value) $out .= '<input type="hidden" name="' . resurrection_admin_text($name) . '" value="' . resurrection_admin_text($value) . '">';
         $line = fn (string $name): string => $this->line($name, $boxes[$name], $values[$name], $wrong[$name] ?? '', isset($meanwhile[$name]) ? (string)sprintf_translate('Stored now: %s', $this->words($boxes[$name], $meanwhile[$name])) : '');
-        if (!isset($page['parts'])) foreach ($boxes as $name => $box) if (!isset($box['set'])) $out .= $line($name);
+        if (!isset($page['parts'])) {
+            foreach ($boxes as $name => $box) if (!isset($box['set'])) $out .= $line($name);
+            // What is told under the thing's own boxes stands under them, before the modules' lines.
+            $out .= $page['under'] ?? '';
+            unset($page['under']);
+        }
         $first = isset($page['parts'][0]) ? $page['parts'][0]['id'] : '';
         foreach ([...($page['parts'] ?? []), ...$this->folds($values)] as $part) {
             $names = array_filter($part['in'], 'is_string');

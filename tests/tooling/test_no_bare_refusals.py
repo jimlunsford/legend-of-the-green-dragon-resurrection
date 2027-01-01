@@ -48,8 +48,6 @@ EXCEPTIONS = {
     'local/update-check-off.php': (1, GROUP_TWO + ': local play\'s command (maintenance task 18), 404 to the web'),
     # Group three. Until maintenance task 78b Modules (modules.php, lib/module_manager.php) and a module's settings (configuration.php) were
     # among them.
-    # A module's page for a creature: the editor's own refusals are framed since maintenance task 80.
-    'creatures.php': (2, GROUP_THREE + ": a module's settings for a creature"),
     'gamelog.php': (1, GROUP_THREE),
     # Five until maintenance task 76, which framed the bios' one: what is left is resurrection_admin_failure() for a caller that names no
     # way back (the pages later tasks make).

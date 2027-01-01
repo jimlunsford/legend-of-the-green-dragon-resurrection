@@ -15,6 +15,7 @@ import json
 import re
 import subprocess
 import threading
+import time
 import unittest
 
 import test_fight_page_http as fights
@@ -25,6 +26,13 @@ from php_runtime import PHP_STRICT, php_output
 ROOT = fights.ROOT
 said, plain = fights.said, fights.plain
 answer = shops.answer
+
+
+def ahead():
+    """A day from now, as the game stores a time: somebody who is still here, or still engaged, whatever the year."""
+    return time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(time.time() + 86400))
+
+
 FIXTURE = 'resurrectionbankfixture'
 MODULE = r"""<?php
 function NAME_getmoduleinfo(){return ['name'=>'Bank Fixture','version'=>'1','author'=>'Tests','category'=>'Tests'];}
@@ -833,7 +841,7 @@ class BankPagesHttpTests(unittest.TestCase):
         self.assertNotIn('By Bounty', body)
         self.assertEqual('"Ye don\'t have no bounty on ya. I suggest ye be keepin\' it that way."', block(body, 'rz-lead'))
         corwin = self.neighbour('Wanted', 'Yeoman Zqorwin', level=9)
-        maren = self.neighbour('Maren', 'Page Zqmaren', level=12, loggedin=1, laston='2030-01-01 00:00:00')
+        maren = self.neighbour('Maren', 'Page Zqmaren', level=12, loggedin=1, laston=ahead())
         dead = self.neighbour('Dead', 'Farmboy Zqdead', level=5, alive=0)
         later = self.neighbour('Later', 'Farmboy Zqlater', level=14)
         gone = self.neighbour('Gone', 'Farmboy Zqgone')
@@ -1045,30 +1053,33 @@ class BankPagesHttpTests(unittest.TestCase):
 
     def test_the_addresses_each_page_allows(self):
         client = self.customer('Walker', gold=1000, goldinbank=200)
+        # Each page allows the player's own page too, by their portrait and name, back to where its way out leads (maintenance task 94).
+        own = lambda back: f'bio.php?char={client.acctid}&ret={back}'
+        dags = own('runmodule.php%3Fmodule%3Ddag')
         self.bank(client)
-        self.assertEqual(['bank.php?op=borrow', 'bank.php?op=depositall', 'bank.php?op=depositfinish', 'bank.php?op=transfer', 'bank.php?op=withdrawfinish', 'village.php'], self.allowed(client))
+        self.assertEqual(['bank.php?op=borrow', 'bank.php?op=depositall', 'bank.php?op=depositfinish', 'bank.php?op=transfer', 'bank.php?op=withdrawfinish', own('village.php'), 'village.php'], self.allowed(client))
         self.put(client.acctid, gold=0, goldinbank=-10)
         self.bank(client)
-        self.assertEqual(['bank.php?op=borrow', 'bank.php?op=depositfinish', 'bank.php?op=transfer', 'village.php'], self.allowed(client))
+        self.assertEqual(['bank.php?op=borrow', 'bank.php?op=depositfinish', 'bank.php?op=transfer', own('village.php'), 'village.php'], self.allowed(client))
         self.put(client.acctid, gold=1000, goldinbank=200)
         self.show(client, 'bank.php?op=transfer')
-        self.assertEqual(['bank.php', 'bank.php?op=transfer2'], self.allowed(client))
+        self.assertEqual(['bank.php', 'bank.php?op=transfer2', own('bank.php')], self.allowed(client))
         self.show(client, 'bank.php?op=borrow')
-        self.assertEqual(['bank.php', 'bank.php?op=withdrawfinish'], self.allowed(client))
+        self.assertEqual(['bank.php', 'bank.php?op=withdrawfinish', own('bank.php')], self.allowed(client))
         corwin = self.neighbour('Corwin', 'Yeoman Zqorwin')
         self.neighbour('Coswin', 'Farmboy Zqoswin')
         self.search(client, 'Zqo', '20')
-        self.assertEqual(['bank.php', 'bank.php?op=transfer3'], self.allowed(client))
+        self.assertEqual(['bank.php', 'bank.php?op=transfer3', own('bank.php')], self.allowed(client))
         self.table(client)
-        self.assertEqual(['inn.php', 'runmodule.php?module=dag&op=finalize'], self.allowed(client))
+        self.assertEqual([own('inn.php'), 'inn.php', 'runmodule.php?module=dag&op=finalize'], self.allowed(client))
         self.bounty(corwin, 500)
         self.bounty(client.acctid, 100)
         self.table(client)
         self.assertEqual(sorted(['inn.php', 'runmodule.php?module=dag&op=finalize', 'runmodule.php?module=dag&op=list&sort=bounty', 'runmodule.php?module=dag&op=list&sort=level',
-                                 f'bio.php?char={corwin}&ret=runmodule.php%3Fmodule%3Ddag', f'bio.php?char={client.acctid}&ret=runmodule.php%3Fmodule%3Ddag']), self.allowed(client))
+                                 f'bio.php?char={corwin}&ret=runmodule.php%3Fmodule%3Ddag', f'bio.php?char={client.acctid}&ret=runmodule.php%3Fmodule%3Ddag', own('inn.php')]), self.allowed(client))
         # A page that answers a press also keeps that press's own address, for the same form sent again.
         self.set_bounty(client, 'Zqo', '450')
-        self.assertEqual(['runmodule.php?module=dag', 'runmodule.php?module=dag&op=finalize', 'runmodule.php?module=dag&op=finalize&subfinal=1'], self.allowed(client))
+        self.assertEqual([dags, 'runmodule.php?module=dag', 'runmodule.php?module=dag&op=finalize', 'runmodule.php?module=dag&op=finalize&subfinal=1'], self.allowed(client))
         # The one asking, among several: their row says so and has no button.
         self.put(client.acctid, name='Yeoman Zqowalker')
         found = {row['name']: row for row in people(self.set_bounty(client, 'Zqo', '450'))}
