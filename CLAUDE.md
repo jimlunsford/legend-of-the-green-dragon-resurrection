@@ -173,6 +173,18 @@ Account mail (S11; Phase 6 task 13a, `docs/history/phase-6/PHASE6-TASK12-ACCOUNT
   `start_php_server()` refuses one without); PHPUnit runs with `sendmail_path=/bin/false` (CI's `ini-values`;
   `MailCaptureGuardTest` and `test_mail_capture.py` fail otherwise). A test that needs a message uses a capture.
 
+## The one feed
+
+Jim's decision of 2026-12-31: everything players say in the open becomes one feed (maintenance task 95 is its ground, `lib/posts.php`; `docs/history/maintenance/MAINT95-20270101.md`). A line is a row of `commentary`, a post is a line that answers nothing, a reply is a line that answers a post. What is said at a place shows there and in the feed, and every line can be liked and answered and its author followed, the same everywhere. His rules:
+
+- **Public, and so in the feed:** the village and the races' villages, the inn, the gardens, the Dark Horse's tables, the talk under the Message of the Day and the clans' waiting area. A closed place stays closed: a clan's hall, the Rock, the Hunter's Lodge, the Shades with the gypsy's tent, Staff Chat and a petition's notes. They get the same posts, on their own page alone. A place that isn't on the public list is closed, and no module opens one of the game's closed ones.
+- **Anyone can post, from level 1.** 280 characters everywhere. A public post stays until its author takes it down, staff remove it or the character is deleted; a closed place's lines go after 180 days. The dead read the feed and can like, and can't post or answer there; they speak in the Shades and under the Message of the Day.
+- **Replies are one level deep**, at most 50 to a post. Follows are one-way, at most 500, and whom somebody follows is theirs alone: in no log, no cache and no answer but their own, and so are blocks and reports. Blocking tells nobody. A report hides nothing by itself. Nobody gets game mail for a reply.
+- **It is part of the game**, built on what The Crier's Board took from Bonumark Stream, and not a module.
+- **Seven tasks, in this order** (Jim, 2027-01-01): the ground (task 95); the same post in every chat; the feed and its button; a player's page; the staff's side; @Name; and the board's module goes, its data moved. Until each comes, what it changes is as it was: the 200 letters a line holds, `postinglimit` and the 180 days for every line stay until the second.
+
+Every query that shows a player what players say, or counts it for one, uses the one rule, `resurrection_posts_shown()` on `resurrection_posts_from()`. The staff's lists show every line. Who may act on a line and who may speak at a place are `resurrection_may_act()` and `resurrection_may_speak()`, and nothing else decides it.
+
 ## Tests
 
 - Never remove, skip, or weaken an existing test to get a pass.

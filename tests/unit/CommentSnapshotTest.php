@@ -30,7 +30,7 @@ final class CommentSnapshotTest extends TestCase
         $bad = [];
         foreach (array_keys($row) as $key) { $missing = $row; unset($missing[$key]); $bad[] = $missing; }
         foreach ([['commentid'=>'0'], ['commentid'=>'1 OR 1'], ['commentid'=>[]], ['author'=>'-1'], ['author'=>'4294967296'], ['author'=>1.0],
-            ['section'=>str_repeat('x', 21)], ['section'=>5], ['comment'=>str_repeat('x', 201)], ['comment'=>"\xff"], ['comment'=>null],
+            ['section'=>str_repeat('x', 21)], ['section'=>5], ['comment'=>str_repeat('x', 401)], ['comment'=>"\xff"], ['comment'=>null],
             ['postdate'=>'yesterday'], ['postdate'=>5], ['name'=>['x']], ['login'=>str_repeat('x', 256)], ['clanrank'=>'256'],
             ['clanrank'=>'x'], ['acctid'=>'-5'], ['clanshort'=>5], ['extra'=>'x']] as $change) {
             $bad[] = array_replace($row, $change);

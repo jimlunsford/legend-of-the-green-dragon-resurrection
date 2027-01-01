@@ -3,9 +3,16 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 require_once __DIR__ . '/../src/Security/CommentSnapshot.php';
 require_once __DIR__ . '/../src/Http/Input.php';
 require_once __DIR__ . '/../src/Security/Csrf.php';
+require_once __DIR__ . '/posts.php';
 
 /** A line said in a place that isn't this staff member's to moderate: nothing is changed, and nobody is banned. */
 final class ResurrectionCommentNotTheirs extends DomainException {}
+
+/** "Put Back" of a reply whose post is neither in the talk nor in the record, from which it could come back (maintenance task 95). */
+final class ResurrectionCommentPostGone extends DomainException {}
+
+/** "Put Back" of a line its author took down (maintenance task 95). */
+final class ResurrectionCommentTakenDown extends DomainException {}
 
 /**
  * Deleting a line asks for the place it was said in. This is the rule, for a line said in $section, of every press that
@@ -70,17 +77,29 @@ function resurrection_delete_comment(array $actor, array $csrfState, string $met
 }
 
 /**
+ * The record's copy of one line, a row of commentary, inside the caller's transaction: the line with its author's name, login, clan rank and
+ * clan as they are now, and its number and its author's in columns of their own (maintenance task 95). $byauthor is for a line its author
+ * took down while it had an open report (resurrection_post_take_down(), lib/posts.php): $moderator is who took it down, and it can't be put back.
+ *
+ * @param array<string, mixed> $comment
+ */
+function resurrection_comment_record(int $moderator, array $comment, bool $byauthor): void {
+    $authors = db_query('SELECT a.name,a.login,a.clanrank,c.clanshort FROM ' . db_prefix('accounts') . ' a LEFT JOIN ' . db_prefix('clans') . ' c ON c.clanid=a.clanid WHERE a.acctid=?', true, [(int)$comment['author']]);
+    $comment += db_fetch_assoc($authors) ?: ['name' => 'System', 'login' => '', 'clanrank' => 0, 'clanshort' => ''];
+    db_query('INSERT INTO ' . db_prefix('moderatedcomments') . ' (moderator,moddate,comment,commentid,author,byauthor) VALUES (?,?,?,?,?,?)', true,
+        [$moderator, date('Y-m-d H:i:s'), \Resurrection\Security\CommentSnapshot::encode($comment), (int)$comment['commentid'], (int)$comment['author'], (int)$byauthor]);
+}
+
+/**
  * Snapshot one comment for the audit and delete it, inside the caller's transaction. The section, or null
- * when the comment is already gone.
+ * when the comment is already gone. Its likes, its reports and its replies stay where they are: the rule for what a player sees hides them
+ * with it, and they come back with it (maintenance task 95, lib/posts.php).
  */
 function resurrection_archive_comment(int $moderator, int $id): ?string {
     $rows = db_query('SELECT * FROM ' . db_prefix('commentary') . ' WHERE commentid=? FOR UPDATE', true, [$id]);
     $comment = db_fetch_assoc($rows);
     if (!$comment) { return null; }
-    $authors = db_query('SELECT a.name,a.login,a.clanrank,c.clanshort FROM ' . db_prefix('accounts') . ' a LEFT JOIN ' . db_prefix('clans') . ' c ON c.clanid=a.clanid WHERE a.acctid=?', true, [(int)$comment['author']]);
-    $comment += db_fetch_assoc($authors) ?: ['name' => 'System', 'login' => '', 'clanrank' => 0, 'clanshort' => ''];
-    db_query('INSERT INTO ' . db_prefix('moderatedcomments') . ' (moderator,moddate,comment) VALUES (?,?,?)', true,
-        [$moderator, date('Y-m-d H:i:s'), \Resurrection\Security\CommentSnapshot::encode($comment)]);
+    resurrection_comment_record($moderator, $comment, false);
     db_query('DELETE FROM ' . db_prefix('commentary') . ' WHERE commentid=?', true, [$id]);
     return (string)$comment['section'];
 }
@@ -109,6 +128,10 @@ function resurrection_moderate_comments(array $actor, array $ids, ?string $reaso
         throw new DomainException('Comment moderation is not authorized.');
     }
     $db = $GLOBALS['dbinfo']['connection'];
+    // Whom a ban may meet, read before the locks: their accounts are locked before the lines, as the players' own actions lock them (maintenance
+    // task 95, lib/posts.php), so that the two can't wait for each other.
+    $authors = $reason === null || $ids === [] ? [] : array_map(static fn (array $row): int => (int)$row['author'],
+        db_query('SELECT DISTINCT author FROM ' . db_prefix('commentary') . ' WHERE author<>0 AND commentid IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', true, $ids));
     // Each author by the first answer they got, and the lines without one.
     $names = ['banned' => [], 'longer' => [], 'nobrowser' => []];
     $told = [];
@@ -116,6 +139,7 @@ function resurrection_moderate_comments(array $actor, array $ids, ?string $reaso
     $done = ['deleted' => 0, 'gone' => 0, 'nobody' => 0];
     $db->beginTransaction();
     try {
+        resurrection_posts_lock_accounts($authors);
         if ($ids !== []) { resurrection_comments_theirs($actor['user'], $ids, $shown); }
         if ($reason !== null) {
             require_once __DIR__ . '/ban_admin.php';
@@ -187,12 +211,20 @@ function resurrection_restore_comment(array $actor, array $csrfState, string $me
     $db = $GLOBALS['dbinfo']['connection'];
     $db->beginTransaction();
     try {
-        $rows = db_query('SELECT comment FROM ' . db_prefix('moderatedcomments') . ' WHERE modid=? FOR UPDATE', true, [$id]);
+        $rows = db_query('SELECT comment,byauthor FROM ' . db_prefix('moderatedcomments') . ' WHERE modid=? FOR UPDATE', true, [$id]);
         $row = db_fetch_assoc($rows);
         if (!$row) { $db->commit(); return false; }
+        if ((int)$row['byauthor'] !== 0) { throw new ResurrectionCommentTakenDown('The author took it down.'); }
         $comment = \Resurrection\Security\CommentSnapshot::read($row['comment']);
-        db_query('INSERT INTO ' . db_prefix('commentary') . ' (commentid,postdate,section,author,comment) VALUES (?,?,?,?,?)', true,
-            [(int)$comment['commentid'], $comment['postdate'], $comment['section'], (int)$comment['author'], $comment['comment']]);
+        // A copy from before maintenance task 95 says nothing of a post: it is one.
+        $post = (int)($comment['parent'] ?? 0);
+        // A post that staff deleted can come back, and the reply waits for it, hidden. One its author took down can't, and its copy says so.
+        if ($post !== 0 && db_query('SELECT commentid FROM ' . db_prefix('commentary') . ' WHERE commentid=? FOR UPDATE', true, [$post]) === []
+            && db_query('SELECT modid FROM ' . db_prefix('moderatedcomments') . ' WHERE commentid=? AND byauthor=0 LIMIT 1', true, [$post]) === []) {
+            throw new ResurrectionCommentPostGone('The post it answers is gone.');
+        }
+        db_query('INSERT INTO ' . db_prefix('commentary') . ' (commentid,postdate,section,author,comment,parent) VALUES (?,?,?,?,?,?)', true,
+            [(int)$comment['commentid'], $comment['postdate'], $comment['section'], (int)$comment['author'], $comment['comment'], $post]);
         db_query('DELETE FROM ' . db_prefix('moderatedcomments') . ' WHERE modid=?', true, [$id]);
         $db->commit();
         invalidatedatacache('comments-' . $comment['section']);
@@ -206,22 +238,26 @@ function resurrection_restore_comment(array $actor, array $csrfState, string $me
 /**
  * The record's "Put Back" (maintenance task 76): each line on its own (resurrection_restore_comment()), so that one that cannot
  * be put back no longer stops the rest. How many are 'back', how many were 'gone' from the record already, how many 'broken'
- * ones cannot be read, how many found their place 'taken' (a line with the same number stands there), and how many the
- * database 'refused', which the error log explains.
+ * ones cannot be read, how many found their place 'taken' (a line with the same number stands there), how many are 'replies' to a post that
+ * is gone, how many their author took 'down' (maintenance task 95), and how many the database 'refused', which the error log explains.
  * @param array<string, mixed> $actor
  * @param array<string, mixed> $csrfState
  * @param list<int> $ids
- * @return array{back: int, gone: int, broken: int, taken: int, refused: int}
+ * @return array{back: int, gone: int, broken: int, taken: int, replies: int, down: int, refused: int}
  */
 function resurrection_restore_comments(array $actor, array $csrfState, string $method, array $ids, mixed $token): array {
     if (empty($actor['loggedin']) || (((int)($actor['user']['superuser'] ?? 0) & SU_AUDIT_MODERATION) === 0)) {
         throw new DomainException('Comment auditing is not authorized.');
     }
     \Resurrection\Security\Csrf::requirePost($csrfState, $method, $token);
-    $done = ['back' => 0, 'gone' => 0, 'broken' => 0, 'taken' => 0, 'refused' => 0];
+    $done = ['back' => 0, 'gone' => 0, 'broken' => 0, 'taken' => 0, 'replies' => 0, 'down' => 0, 'refused' => 0];
     foreach ($ids as $id) {
         try {
             $done[resurrection_restore_comment($actor, $csrfState, $method, ['modid' => (string)$id, 'csrf_token' => $token]) ? 'back' : 'gone']++;
+        } catch (ResurrectionCommentPostGone) {
+            $done['replies']++;
+        } catch (ResurrectionCommentTakenDown) {
+            $done['down']++;
         } catch (DomainException) {
             $done['broken']++;
         } catch (RuntimeException $error) {

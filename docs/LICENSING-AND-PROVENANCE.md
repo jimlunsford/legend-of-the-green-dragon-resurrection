@@ -409,3 +409,18 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 - **Source.** Jim Lunsford's own art, supplied and approved by him for this task.
 - **Files.** Committed byte for byte as supplied, with its SHA-256 checksum in `assets/README.md` and `tests/tooling/test_art.py`.
 - **License.** Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0, under `assets/LICENSE`, as the rest of `assets/brand/`.
+
+## 2027-01-01: the one feed, from The Crier's Board (maintenance task 95)
+
+`MAINT95-20270101.md`. An engineering record, not a legal ruling.
+
+- **What.** `lib/posts.php`, the one rule for what a player sees of the talk and the actions on a line: answer, like, take down, report,
+  follow and block; and five tables, of which `commentary_reports`, `account_follows` and `account_blocks` have the shape of the board's.
+- **Source.** Made for the core from `modules/criersboard.php`, Jim Lunsford's own work: `criersboard_pin()` for an answer,
+  `criersboard_delete()`, `criersboard_follow()`, `criersboard_block()`, `criersboard_report()`, `criersboard_counts()`,
+  `criersboard_delete_author()`, `criersboard_sweep()` and the rule `CRIERSBOARD_SHOWN`. Two of them came from Bonumark Stream 0.8.11 (`3e97e35`),
+  Jim's own too ("2026-12-21: The Crier's Board", above), and the file names in Bonumark Stream stand in their comments.
+- **License.** Jim's decision of 2026-12-31: the one feed is part of the game and not a module. What came from the board is offered here by
+  its copyright holder under the core's license, CC BY-NC-SA 2.0. No AGPL code is added to the core, and the open question of
+  `CLAUDE.md`, "Licensing", stands as it is.
+- **The module.** `modules/criersboard.php` keeps its header, its tables and its choice of license. Nothing of it changed.

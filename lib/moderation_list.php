@@ -110,13 +110,15 @@ function resurrection_moderation_deleted(array $done, bool $ban): string {
 
 /**
  * What "Put Back" did (resurrection_restore_comments()), in one line.
- * @param array{back: int, gone: int, broken: int, taken: int, refused: int} $done
+ * @param array{back: int, gone: int, broken: int, taken: int, replies: int, down: int, refused: int} $done
  */
 function resurrection_moderation_returned(array $done): string {
     $said = [$done['back'] === 0 ? (string)translate_inline('Nothing was put back.') : resurrection_moderation_count($done['back'], '1 line is back in its place.', '%s lines are back in their places.')];
     foreach (['gone' => ["1 isn't in the record any more.", "%s aren't in the record any more."],
         'broken' => ["1 can't be read, so it can't be put back.", "%s can't be read, so they can't be put back."],
         'taken' => ["1 can't be put back: another line has its number now.", "%s can't be put back: other lines have their numbers now."],
+        'replies' => ["1 is a reply to a post that's gone, so it can't be put back.", "%s are replies to posts that are gone, so they can't be put back."],
+        'down' => ["1 was taken down by its author, so it can't be put back.", "%s were taken down by their authors, so they can't be put back."],
         'refused' => ["1 couldn't be put back. The PHP error log says why.", "%s couldn't be put back. The PHP error log says why."]] as $which => [$one, $many]) {
         if ($done[$which] > 0) $said[] = resurrection_moderation_count($done[$which], $one, $many);
     }

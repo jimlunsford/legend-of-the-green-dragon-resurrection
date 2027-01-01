@@ -96,6 +96,56 @@ function resurrection_account_mail_schema(): array {
     ];
 }
 
+/**
+ * The one feed's five tables (maintenance task 95; lib/posts.php): who likes which line, who reported which and why, the times of the
+ * lines their authors took down, and who follows and who blocks whom. The reports', the follows' and the blocks' are The Crier's Board's
+ * (modules/criersboard.php), made for the core. upgrades/0018-one-feed-ground.php holds its own literal copy, because a step on main never
+ * changes; the columns the talk's own two tables have since then are in lib/all_tables.php.
+ * @return array<string, array<string, array<string, mixed>>>
+ */
+function resurrection_posts_schema(): array {
+    return [
+        'commentary_likes' => [
+            'commentid' => ['name' => 'commentid', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'acctid' => ['name' => 'acctid', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'likedate' => ['name' => 'likedate', 'type' => 'datetime'],
+            'key-PRIMARY' => ['name' => 'PRIMARY', 'type' => 'primary key', 'unique' => '1', 'columns' => 'commentid,acctid'],
+            'key-acctid' => ['name' => 'acctid', 'type' => 'key', 'columns' => 'acctid'],
+        ],
+        'commentary_reports' => [
+            'commentid' => ['name' => 'commentid', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'reporter' => ['name' => 'reporter', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'reason' => ['name' => 'reason', 'type' => 'varchar(100)', 'default' => ''],
+            'reportdate' => ['name' => 'reportdate', 'type' => 'datetime'],
+            'closed' => ['name' => 'closed', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'key-PRIMARY' => ['name' => 'PRIMARY', 'type' => 'primary key', 'unique' => '1', 'columns' => 'commentid,reporter'],
+            'key-open' => ['name' => 'open', 'type' => 'key', 'columns' => 'closed,commentid'],
+            'key-reporter' => ['name' => 'reporter', 'type' => 'key', 'columns' => 'reporter,closed'],
+        ],
+        'commentary_taken' => [
+            'takenid' => ['name' => 'takenid', 'type' => 'int(11) unsigned', 'extra' => 'auto_increment'],
+            'author' => ['name' => 'author', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'postdate' => ['name' => 'postdate', 'type' => 'datetime'],
+            'key-PRIMARY' => ['name' => 'PRIMARY', 'type' => 'primary key', 'unique' => '1', 'columns' => 'takenid'],
+            'key-author' => ['name' => 'author', 'type' => 'key', 'columns' => 'author,postdate'],
+        ],
+        'account_follows' => [
+            'follower' => ['name' => 'follower', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'followed' => ['name' => 'followed', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'followdate' => ['name' => 'followdate', 'type' => 'datetime'],
+            'key-PRIMARY' => ['name' => 'PRIMARY', 'type' => 'primary key', 'unique' => '1', 'columns' => 'follower,followed'],
+            'key-followed' => ['name' => 'followed', 'type' => 'key', 'columns' => 'followed,follower'],
+        ],
+        'account_blocks' => [
+            'blocker' => ['name' => 'blocker', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'blocked' => ['name' => 'blocked', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'blockdate' => ['name' => 'blockdate', 'type' => 'datetime'],
+            'key-PRIMARY' => ['name' => 'PRIMARY', 'type' => 'primary key', 'unique' => '1', 'columns' => 'blocker,blocked'],
+            'key-blocked' => ['name' => 'blocked', 'type' => 'key', 'columns' => 'blocked,blocker'],
+        ],
+    ];
+}
+
 /** @return array<string, array<string, array<string, mixed>>> */
 function resurrection_fresh_schema(): array {
     $tables = get_all_tables();
@@ -131,6 +181,8 @@ function resurrection_fresh_schema(): array {
     // The mail limit (Maintenance task 4, J3; lib/abuse_limits.php) counts one sender's recent mail by this index, the
     // same one upgrades/0005-abuse-limits.php adds, which a fresh install records as applied.
     $tables['mail']['key-originator'] = ['name' => 'originator', 'type' => 'key', 'columns' => 'originator,sent'];
+    // The one feed (maintenance task 95): the same tables as upgrades/0018-one-feed-ground.php, which a fresh install records as applied.
+    foreach (resurrection_posts_schema() as $table => $descriptor) { $tables[$table] = $descriptor; }
     // Resurrection's applied upgrade steps (lib/upgrade.php).
     $tables['upgrade_steps'] = resurrection_upgrade_ledger_descriptor();
     return $tables;

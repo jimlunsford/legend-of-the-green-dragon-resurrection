@@ -401,10 +401,11 @@ class PublicHostingListsTests(unittest.TestCase):
 
     def test_the_personal_data_list_names_the_game_s_own_tables(self):
         tables = set(re.findall(r"^\t'(\w+)'=>array\(", read('lib/all_tables.php'), re.M))
-        # The account mail tables are made from their own schema (lib/installer/fresh_install.php).
-        mail = read('lib/installer/fresh_install.php')
-        mail = mail[mail.index('function resurrection_account_mail_schema()'):]
-        tables |= set(re.findall(r"^        '(\w+)' => \[", mail[:mail.index('\n}\n')], re.M))
+        # The account mail tables and the one feed's (maintenance task 95) are made from their own schema (lib/installer/fresh_install.php).
+        for schema in ('resurrection_account_mail_schema', 'resurrection_posts_schema'):
+            made = read('lib/installer/fresh_install.php')
+            made = made[made.index(f'function {schema}()'):]
+            tables |= set(re.findall(r"^        '(\w+)' => \[", made[:made.index('\n}\n')], re.M))
         self.assertIn('accounts', tables)
         data = section(GUIDE.read_text(encoding='utf-8'), '## 15. Personal data the game keeps')
         named = set()
@@ -417,7 +418,8 @@ class PublicHostingListsTests(unittest.TestCase):
         self.assertEqual([], sorted(named - tables))
         for table in ['accounts', 'accounts_output', 'commentary', 'moderatedcomments', 'mail', 'petitions', 'debuglog',
                       'gamelog', 'faillog', 'account_mail_log', 'account_tokens', 'referers', 'news', 'bans',
-                      'pollresults', 'module_userprefs']:
+                      'pollresults', 'module_userprefs', 'commentary_likes', 'commentary_reports', 'commentary_taken', 'account_follows',
+                      'account_blocks']:
             self.assertIn(table, named)
         self.assertIn('section 7, "What deleting a character removes"', flat(data))
         self.assertIn('not legal advice', flat(data))

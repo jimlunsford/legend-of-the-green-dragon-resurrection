@@ -581,12 +581,17 @@ return array(
 			'name'=>'author', 'type'=>'int(11) unsigned', 'default'=>'0'
 			),
 		'comment'=>array(
-			'name'=>'comment', 'type'=>'varchar(200)'
+			// Room for 280 letters and a place's verb round them (maintenance task 95, upgrades/0018-one-feed-ground.php).
+			'name'=>'comment', 'type'=>'varchar(400)'
 			),
 		'postdate'=>array(
 			'name'=>'postdate',
 			'type'=>'datetime',
 			'default'=>'0000-00-00 00:00:00'
+			),
+		'parent'=>array(
+			// The post a reply answers, 0 for a post (maintenance task 95, lib/posts.php).
+			'name'=>'parent', 'type'=>'int(11) unsigned', 'default'=>'0'
 			),
 		'key-PRIMARY'=>array(
 			'name'=>'PRIMARY',
@@ -599,6 +604,12 @@ return array(
 			),
 		'key-postdate'=>array(
 			'name'=>'postdate', 'type'=>'key', 'columns'=>'postdate'
+			),
+		'key-parent'=>array(
+			'name'=>'parent', 'type'=>'key', 'columns'=>'parent'
+			),
+		'key-author'=>array(
+			'name'=>'author', 'type'=>'key', 'columns'=>'author,parent'
 			)
 		),
 	'creatures'=>array(
@@ -931,11 +942,24 @@ return array(
 		'moddate'=>array(
 			'name'=>'moddate', 'type'=>'datetime', 'default'=>'0000-00-00 00:00:00'
 			),
+		// The line's number and its author's, and whether that author took it down (maintenance task 95); 0 in a record from before.
+		'commentid'=>array(
+			'name'=>'commentid', 'type'=>'int(11) unsigned', 'default'=>'0'
+			),
+		'author'=>array(
+			'name'=>'author', 'type'=>'int(11) unsigned', 'default'=>'0'
+			),
+		'byauthor'=>array(
+			'name'=>'byauthor', 'type'=>'tinyint(4) unsigned', 'default'=>'0'
+			),
 		'key-PRIMARY'=>array(
 			'name'=>'PRIMARY',
 			'type'=>'primary key',
 			'unique'=>'1',
 			'columns'=>'modid'
+			),
+		'key-commentid'=>array(
+			'name'=>'commentid', 'type'=>'key', 'columns'=>'commentid'
 			)
 		),
 	'module_event_hooks'=>array(
