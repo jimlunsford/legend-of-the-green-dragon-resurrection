@@ -22,7 +22,7 @@ in the living documents resolve.
   2026-12-05, the release after `1.0.0` (there is no `1.0.1`): what changed since `1.0.0`, how to upgrade from `1.0.0`
   and from the test builds, the known issues and the public hosting status.
 - [RELEASE-NOTES-1.2.0-rc.1.md](RELEASE-NOTES-1.2.0-rc.1.md): the notes for `1.2.0-rc.1`, the first test build of
-  `1.2.0`, which is what `main` is (its version set on 2026-12-31): what changed since `1.1.0`, what changed in play,
+  `1.2.0`, which is what `main` is (its version set, and the build cut, on 2026-12-31): what changed since `1.1.0`, what changed in play,
   how to upgrade from `1.1.0`, the known issues and the public hosting status.
 - [RELEASE-NOTES-1.2.0.md](RELEASE-NOTES-1.2.0.md): `1.2.0`, in progress. Its notes are written in its own version
   commit, from the test builds' notes.
@@ -734,7 +734,10 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   with why, what was found and left alone, CI's failed runs, the three follow-ups, and the tests (2026-12-31).
 - [MAINT43-20261231.md](history/maintenance/MAINT43-20261231.md): maintenance task 43, the `1.2.0-rc.1` version commit: each line
   of the tag message and of the notes with what it was checked against, the sentences of the living documents that
-  changed, the package and the upgrades from `v1.1.0` with a shell and through `setup.php`, and the tests (2026-12-31).
+  changed, the package and the upgrades from `v1.1.0` with a shell and through `setup.php`, and the tests (2026-12-31); and, under "The
+  cut", the tag, the pre-release and CI's runs (added 2027-01-01).
+- [MAINT92-20270101.md](history/maintenance/MAINT92-20270101.md): maintenance task 92, one CI leg for a pull request and all three at night
+  and before a release: the rule and Jim's decision, what was measured, what was run, and what can only be seen after the merge (2027-01-01).
 - [MAINT93-20261231.md](history/maintenance/MAINT93-20261231.md): maintenance task 93, the Dragon's mark on the Dark Horse: why a slayer
   could not leave the tavern, the versions with the fault, the three parts, the tests on the code before and after, and what was found and left
   alone (2026-12-31).

@@ -22,7 +22,7 @@ DURATION_LINE = re.compile(r'(?m)^(?:\S+Z )?(\d+\.\d+)s +\S+ \(([\w.]+)\)\s*$')
 WEB_MODULE = 'test_web_application'
 # Creates the WebPlayer account that every later web test logs in as.
 ACCOUNT_SETUP = WEB_MODULE + '.WebApplicationTests.test_create_login_rotate_render_logout'
-DEFAULT_SHARDS = 5
+DEFAULT_SHARDS = 10
 
 def discover():
     """Test ids in exactly the order `python3 -m unittest discover -s tests/tooling` runs them."""

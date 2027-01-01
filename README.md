@@ -4,7 +4,7 @@ Resurrection is Legend of the Green Dragon 1.1.2's game, running on today's PHP 
 rebuilt. It has one new interface and original art, account mail for password recovery and address confirmation, and
 rebuilt staff tools. The rules, creatures and text are 1.1.2's, and every deliberate change from 1.1.2 is recorded. It
 installs fresh from a shell or from the browser, upgrades with numbered steps, and is tested on three combinations of
-PHP and database on every change.
+PHP and database before every release.
 
 ## Screenshots
 

@@ -124,7 +124,7 @@ The version is in `src/Version.php`. A change to the installed schema or rows co
 [upgrades/README.md](../upgrades/README.md)). `Resurrection\Upgrade\StepCatalog` lists them, the `upgrade_steps` table
 records which have run, and `resurrection_upgrade()` applies the missing ones in order (`lib/upgrade.php`).
 `scripts/release-upgrade-check.py` installs the earlier releases from their tags, upgrades each to the commit under
-test and compares the result with a fresh install, table by table and row by row; CI runs it on every push. How
+test and compares the result with a fresh install, table by table and row by row; each leg CI runs does this. How
 versions and upgrades work: [VERSIONING.md](VERSIONING.md).
 
 ## Install and setup
@@ -180,7 +180,7 @@ Each control's current state is a row in [SECURITY-STATUS.md](SECURITY-STATUS.md
 - **`tests/tooling/`**: Python tests: HTTP tests that run the game under PHP's built-in server
   (`start_php_server()` in `tests/tooling/loopback_server.py`), each with a mail capture
   (`tests/tooling/mail_capture.py`), and static tests over the code and the documents. `scripts/tooling-shards.py`
-  splits them into five shards by measured time (`tests/tooling/shard-durations.json`), and
+  splits them into ten shards by measured time (`tests/tooling/shard-durations.json`), and
   `tests/tooling/test_tooling_shards.py` checks that each test runs exactly once.
 - **`tests/browser/`**: checks in a real browser, run locally because CI has none: `tests/browser/tap_targets.py`
   (every link and button at least 44 by 44 pixels on a phone) and `tests/browser/staff_shell.py`.
@@ -189,14 +189,19 @@ Each control's current state is a row in [SECURITY-STATUS.md](SECURITY-STATUS.md
 
 ## CI, the release cut and the scripts
 
-- `.github/workflows/modern-core.yml` runs `.github/workflows/modern-core-leg.yml` on three legs, PHP 8.4 with
-  MariaDB 11.4, PHP 8.5 with MySQL 8.4 and PHP 8.4 with MariaDB 10.11: per leg one `checks` job (Composer's validate,
-  install and audit, the PHP lint, the release upgrade check in both modes, PHPUnit, both PHPStan gates, the
-  historical source's check and the project's validator) and five `http` jobs (a fresh install, then one shard).
+- `.github/workflows/modern-core.yml` first asks `scripts/ci-legs.py` which legs to run, in its `legs` job. The script
+  names the three, PHP 8.4 with MariaDB 11.4, PHP 8.5 with MySQL 8.4 and PHP 8.4 with MariaDB 10.11, and decides: PHP
+  8.5 with MySQL 8.4 alone on a pull request or a push to `main`; none on a merge whose files are exactly those of the
+  merged branch's head; all three on a pull request that touches a file on its `ALL_THREE_FILES` list, on a push that
+  changes `src/Version.php`, by hand, each night `main` has moved since the last green night, and whenever it can't
+  tell. Each leg that runs is `.github/workflows/modern-core-leg.yml`: one `checks` job (Composer's validate, install
+  and audit, the PHP lint, the release upgrade check in both modes, PHPUnit, both PHPStan gates, the historical
+  source's check and the project's validator), ten `http` jobs (a fresh install, then one shard) and one `result` job.
 - `.github/workflows/baseline-integrity.yml` checks the historical tag and the 417 files of the 1.1.2 source
   (`scripts/verify-historical-baseline.py`), the project's metadata (`scripts/validate-project.py`), and runs the Python
   tests on the runner's PHP with no database.
-- `.github/workflows/release-cut.yml`, run by hand on the maintainer's word, makes the annotated tag with the message
+- `.github/workflows/release-cut.yml`, run by hand on the maintainer's word, first checks that all three legs and
+  Baseline integrity are green on the commit (`accepted`, in `scripts/ci-legs.py`), makes the annotated tag with the message
   from [RC-CUT-CHECKLIST.md](RC-CUT-CHECKLIST.md), section 3, builds the package twice
   (`scripts/build-release-package.py`) and publishes the GitHub release. It never moves or recreates a tag.
 - Other scripts: `scripts/local-play.py` (the game on your own computer with Docker, `local/compose.yaml`),
