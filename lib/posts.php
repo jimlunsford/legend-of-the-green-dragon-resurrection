@@ -36,6 +36,9 @@ const RESURRECTION_REPORT_REASON = 100;
 // What a player sees.
 // ---------------------------------------------------------------------------------------------------------------------
 
+/** The feed itself (lib/feed.php), where a place's section stands for a place: the name of its form, its grants and its tokens. No line is said there. */
+const RESURRECTION_FEED = '__feed__';
+
 /** Where a block hides lines, a condition on a line (c): everywhere but in Staff Chat and a petition's notes, where the staff work together. */
 const RESURRECTION_POST_BLOCKS = "c.section<>'superuser' AND c.section NOT REGEXP '^pet-[0-9]+$'";
 
@@ -95,16 +98,56 @@ function resurrection_post_seen(int $id): ?array {
 /** The game's own public places, by their sections. */
 const RESURRECTION_PUBLIC_PLACES = ['village', 'inn', 'gardens', 'motd', 'waiting'];
 
+/**
+ * The eight pages without a talk of their own where a player can stand and say something in the feed (maintenance task 97), by their sections: public
+ * places of the game's own. Nothing shows a talk there but the feed.
+ */
+const RESURRECTION_STANDING_PLACES = ['at-forest' => 'forest.php', 'at-healer' => 'healer.php', 'at-bank' => 'bank.php', 'at-weapons' => 'weapons.php', 'at-armor' => 'armor.php',
+    'at-stables' => 'stables.php', 'at-training' => 'train.php', 'at-mercenaries' => 'mercenarycamp.php'];
+
+/**
+ * Their names, as the links of the game's own village have them, the forest "The Forest". A town that gives a shop a name of its own has none here: a
+ * line keeps its place's section, and that is one for all towns. No module names one (commentarylocs()).
+ *
+ * They are the links' own texts, translated as there and without the link's key. A translator's T stands at the link, so there is none here
+ * (as for a letter, translate_mail()).
+ *
+ * @return array<string, string>
+ */
+function resurrection_standing_places(): array {
+    global $session;
+    static $names = [];
+    $kept = $session['tlanguage'] ?? null;
+    $language = $kept ?? (defined('LANGUAGE') ? LANGUAGE : 'en');
+    if (isset($names[$language])) return $names[$language];
+    $session['tlanguage'] = $language;
+    try {
+        foreach (['at-forest' => ['The Forest', 'village'], 'at-healer' => ["H?Healer's Hut", 'forest'], 'at-bank' => ['B?Ye Olde Bank', 'village'], 'at-weapons' => ["W?MightyE's Weaponry", 'village'], 'at-armor' => ['A?Pegasus Armor', 'village'],
+            'at-stables' => ["M?Merick's Stables`0", 'village'], 'at-training' => ["u?Bluspring's Warrior Training", 'village'], 'at-mercenaries' => ['Mercenary Camp', 'village']] as $section => [$text, $page]) {
+            $names[$language][$section] = trim((string)full_sanitize((string)preg_replace('/\A.\?/su', '', (string)translate($text, $page))));
+        }
+    } finally {
+        if ($kept === null) unset($session['tlanguage']);
+        else $session['tlanguage'] = $kept;
+    }
+    return $names[$language];
+}
+
+/** Whether a section is one of the eight, read as the database compares one. */
+function resurrection_standing_place(string $section): bool {
+    return isset(RESURRECTION_STANDING_PLACES[strtolower($section)]);
+}
+
 /** The bundled modules' own: each is one only while an active module names it through the moderate hook. */
 const RESURRECTION_PUBLIC_MODULE_PLACES = ['darkhorse', 'village-Human', 'village-Elf', 'village-Dwarf', 'village-Troll'];
 
 /**
  * Whether a section is one of the game's closed places, which no module can open: Staff Chat, the Shades, the Rock, the Hunter's Lodge, a
- * clan's and a petition's. Read as the database compares a section, in capitals or not; what a module calls by a clan's or a petition's name
+ * clan's and a petition's; and the feed's own name, which is no place. Read as the database compares a section, in capitals or not; what a module calls by a clan's or a petition's name
  * is that one's too, as Moderation has it (resurrection_comment_theirs()).
  */
 function resurrection_closed_place(string $section): bool {
-    return preg_match('/\A(?:superuser|shade|veterans|hunterlodge|(?:clan|pet)-.*)\z/is', $section) === 1;
+    return preg_match('/\A(?:superuser|shade|veterans|hunterlodge|__feed__|(?:clan|pet)-.*)\z/is', $section) === 1;
 }
 
 /**
@@ -120,12 +163,14 @@ function resurrection_public_places(): array {
     $plain = static fn (mixed $name, string $section): string => ($name = trim((string)full_sanitize((string)$name))) === '' ? $section : $name;
     $names = commentarylocs();
     $places = [];
-    foreach ([...RESURRECTION_PUBLIC_PLACES, ...RESURRECTION_PUBLIC_MODULE_PLACES] as $section) {
-        if (isset($names[$section]) || in_array($section, RESURRECTION_PUBLIC_PLACES, true)) $places[$section] = $plain($names[$section] ?? '', $section);
+    foreach ([...RESURRECTION_PUBLIC_PLACES, ...array_keys(RESURRECTION_STANDING_PLACES), ...RESURRECTION_PUBLIC_MODULE_PLACES] as $section) {
+        if (isset($names[$section]) || !in_array($section, RESURRECTION_PUBLIC_MODULE_PLACES, true)) $places[$section] = $plain($names[$section] ?? '', $section);
     }
+    // Read as the database compares a section, in capitals or not.
+    $own = array_change_key_case($places);
     foreach (modulehook('publicplaces', $places) as $section => $name) {
         $section = (string)$section;
-        if (isset($places[$section]) || preg_match('/\A[A-Za-z0-9_-]{1,20}\z/', $section) !== 1 || resurrection_closed_place($section) || !is_scalar($name)) continue;
+        if (isset($own[strtolower($section)]) || preg_match('/\A[A-Za-z0-9_-]{1,20}\z/', $section) !== 1 || resurrection_closed_place($section) || !is_scalar($name)) continue;
         $places[$section] = $plain($name, $section);
     }
     return $places;
@@ -154,7 +199,7 @@ function resurrection_old_talk(string $cutoff): array {
 
 /** Whether a place is public. The modules are asked only for one that is neither the game's own nor one of its closed ones. */
 function resurrection_public_place(string $section): bool {
-    return in_array($section, RESURRECTION_PUBLIC_PLACES, true) || (!resurrection_closed_place($section) && isset(resurrection_public_places()[$section]));
+    return in_array($section, RESURRECTION_PUBLIC_PLACES, true) || resurrection_standing_place($section) || (!resurrection_closed_place($section) && isset(resurrection_public_places()[$section]));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -568,6 +613,59 @@ function resurrection_follow_counts(int $acctid): array {
     ];
 }
 
+/** Whose post a reply answers (commentary.answered, maintenance task 97): the post's author, or, where staff deleted the post and can put it back, the record's; 0 for a post. */
+function resurrection_comment_answered(int $post): int {
+    if ($post === 0) return 0;
+    return (int)(db_query('SELECT author FROM ' . db_prefix('commentary') . ' WHERE commentid=?', true, [$post])[0]['author']
+        ?? db_query('SELECT author FROM ' . db_prefix('moderatedcomments') . ' WHERE commentid=? AND byauthor=0 ORDER BY modid DESC LIMIT 1', true, [$post])[0]['author'] ?? 0);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// What a player has read (maintenance task 97): the replies to their posts.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** The number of new replies is counted again when something changed, and once in this many seconds for what else can hide one. */
+const RESURRECTION_REPLIES_KEPT = 60;
+
+/** The highest reply to one of their posts the signed-in player has seen; 0 for none. */
+function resurrection_replies_seen(): int {
+    return (int)(db_query('SELECT repliesseen FROM ' . db_prefix('account_feed') . ' WHERE acctid=?', true, [resurrection_posts_reader()[0]])[0]['repliesseen'] ?? 0);
+}
+
+/** The signed-in player has seen the replies up to this one. It never goes back: a page that was asked for earlier changes nothing. */
+function resurrection_replies_read(int $reply): void {
+    $uid = resurrection_posts_reader()[0];
+    if ($uid < 1 || $reply < 1) return;
+    db_query('INSERT INTO ' . db_prefix('account_feed') . ' (acctid,repliesseen) VALUES (?,?) ON DUPLICATE KEY UPDATE repliesseen=GREATEST(repliesseen,?)', true, [$uid, $reply, $reply]);
+}
+
+/**
+ * How many new replies the signed-in player has: by somebody else, to a post of their own, seen by the one rule, at a public place, later than the last
+ * they saw (resurrection_replies_read()). Every page of the game asks for it, for the button Feed.
+ *
+ * The first question reads the key on (answered, commentid) alone, and mostly it is the only one. Where there is a reply since, the number is kept in the session and
+ * counted again when a reply, a block or the last one seen changed, and once a minute for what else can hide one (an account locked, a module turned off). The modules are
+ * asked for their places only where a reply stands at one that isn't the game's own.
+ */
+function resurrection_replies_new(): int {
+    $uid = resurrection_posts_reader()[0];
+    if ($uid < 1) return 0;
+    $since = db_query('SELECT COUNT(*) AS n, MAX(c.commentid) AS newest, MAX(s.seen) AS seen FROM (SELECT COALESCE(MAX(repliesseen),0) AS seen FROM ' . db_prefix('account_feed') . ' WHERE acctid=?) AS s JOIN '
+        . db_prefix('commentary') . ' AS c ON c.commentid>s.seen WHERE c.answered=?', true, [$uid, $uid])[0];
+    if ((int)$since['n'] === 0) return 0;
+    $blocks = db_query('SELECT COUNT(*) AS n, COALESCE(SUM(blocker+blocked),0) AS who FROM ' . db_prefix('account_blocks') . ' WHERE blocker=? OR blocked=?', true, [$uid, $uid])[0];
+    $version = [$uid, (int)$since['seen'], (int)$since['newest'], (int)$since['n'], (int)$blocks['n'], (string)$blocks['who']];
+    $kept = $_SESSION['replies_new'] ?? null;
+    if (is_array($kept) && $kept['version'] === $version && $kept['at'] <= time() && time() - $kept['at'] < RESURRECTION_REPLIES_KEPT) return $kept['new'];
+    $new = 0;
+    foreach (db_query('SELECT c.section, COUNT(*) AS n FROM ' . resurrection_posts_from() . ' WHERE ' . resurrection_posts_shown() . ' AND c.answered=? AND c.author<>? AND c.commentid>? GROUP BY c.section', true,
+        [...resurrection_posts_reader(), $uid, $uid, (int)$since['seen']]) as $place) {
+        if (resurrection_public_place((string)$place['section'])) $new += (int)$place['n'];
+    }
+    $_SESSION['replies_new'] = ['version' => $version, 'at' => time(), 'new' => $new];
+    return $new;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // What goes with what.
 // ---------------------------------------------------------------------------------------------------------------------
@@ -594,8 +692,8 @@ function resurrection_posts_remove(array $ids): void {
 
 /**
  * What a deleted character said and did, in the deletion's transaction (char_cleanup(), lib/charcleanup.php): their lines, every reply to a
- * post of theirs, the likes and the reports on all of these, their own likes and reports, their follows and blocks both ways, and the times
- * of what they took down. The record of deleted lines is the staff's and stays. The board's is criersboard_delete_author().
+ * post of theirs, the likes and the reports on all of these, their own likes and reports, their follows and blocks both ways, the times
+ * of what they took down, and the last reply they had seen. The record of deleted lines is the staff's and stays. The board's is criersboard_delete_author().
  */
 function resurrection_posts_of_deleted(int $acctid): void {
     if ($acctid < 1) return;
@@ -609,6 +707,7 @@ function resurrection_posts_of_deleted(int $acctid): void {
     db_query('DELETE FROM ' . db_prefix('commentary_likes') . ' WHERE acctid=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('commentary_reports') . ' WHERE reporter=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('commentary_taken') . ' WHERE author=?', true, [$acctid]);
+    db_query('DELETE FROM ' . db_prefix('account_feed') . ' WHERE acctid=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_follows') . ' WHERE follower=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_follows') . ' WHERE followed=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_blocks') . ' WHERE blocker=?', true, [$acctid]);
@@ -619,7 +718,7 @@ function resurrection_posts_of_deleted(int $acctid): void {
  * Daily maintenance (lib/newday/newday_runonce.php), once what is old has gone: what hangs on nothing goes.
  * - A reply whose post, and a like or a report whose line, is neither in the talk nor in the record (by its commentid): what staff deleted can
  *   still come back, and what hangs on it with it.
- * - A like, a report, a follow or a block of an account that is gone.
+ * - A like, a report, a follow or a block of an account that is gone, and what one had seen of the replies to it.
  * - The times of lines taken down that no window of the limit reaches (resurrection_bounded_settings()).
  * Each is found by a plain read and deleted by its number, so that the talk isn't locked while it is looked through. The board's is criersboard_sweep().
  */
@@ -631,7 +730,7 @@ function resurrection_posts_sweep(?int $now = null): void {
         resurrection_posts_by_number('DELETE FROM ' . db_prefix($table), 'commentid', $numbers('SELECT DISTINCT x.commentid AS n FROM ' . db_prefix($table) . ' AS x LEFT JOIN ' . db_prefix('commentary')
             . ' AS c ON c.commentid=x.commentid LEFT JOIN ' . db_prefix('moderatedcomments') . ' AS d ON d.commentid=x.commentid WHERE c.commentid IS NULL AND d.modid IS NULL ORDER BY n'));
     }
-    foreach ([['commentary_likes', 'acctid'], ['commentary_reports', 'reporter'], ['account_follows', 'follower'], ['account_follows', 'followed'], ['account_blocks', 'blocker'], ['account_blocks', 'blocked']] as [$table, $column]) {
+    foreach ([['commentary_likes', 'acctid'], ['commentary_reports', 'reporter'], ['account_follows', 'follower'], ['account_follows', 'followed'], ['account_blocks', 'blocker'], ['account_blocks', 'blocked'], ['account_feed', 'acctid']] as [$table, $column]) {
         resurrection_posts_by_number('DELETE FROM ' . db_prefix($table), $column, $numbers('SELECT DISTINCT x.' . $column . ' AS n FROM ' . db_prefix($table) . ' AS x LEFT JOIN ' . db_prefix('accounts')
             . ' AS a ON a.acctid=x.' . $column . ' WHERE a.acctid IS NULL ORDER BY n'));
     }

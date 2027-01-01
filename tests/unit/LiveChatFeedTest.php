@@ -274,7 +274,7 @@ final class LiveChatFeedTest extends TestCase
     }
 
     /**
-     * The answer: {"rows": [{"id", "class", "html"}], "posts", "gone", "more", "now"}, oldest first, at most 25, "more" when there are
+     * The answer: {"rows": [{"id", "class", "html", "told"}], "posts", "gone", "more", "now"}, oldest first, at most 25, "more" when there are
      * others, the server's time in "now", no comment of a locked account; each row the page's own post for the same comment,
      * byte for byte, its buttons, its box for a reply and a moderator's Delete too (maintenance task 96; no controls until then), with the
      * name the unlinked span; the own class as on the page. The page's line "Before your last visit" is no row, and no row has a mark
@@ -308,8 +308,12 @@ final class LiveChatFeedTest extends TestCase
                             self::assertSame($shown, array_column($answer['rows'], 'id'), 'oldest first, the locked account\'s comment left out');
                             $items = $this->pageItems($page);
                             self::assertSame(array_reverse($shown), array_keys($items), 'the page has the newest first');
+                            $told = $this->told($page);
+                            self::assertSame(array_keys($items), array_keys($told));
                             foreach ($answer['rows'] as $row) {
-                                self::assertSame(['id', 'class', 'html'], array_keys($row));
+                                self::assertSame(['id', 'class', 'html', 'told'], array_keys($row));
+                                // The page's list says the same of it, so that the next answer leaves it out.
+                                self::assertSame($told[$row['id']], $row['told']);
                                 [$class, $html] = $items[$row['id']];
                                 self::assertSame($class, $row['class'], 'the class of ' . $row['id']);
                                 // The page links the name; the feed doesn't.
@@ -331,6 +335,20 @@ final class LiveChatFeedTest extends TestCase
                             $answer = $this->json($this->request($s, 'chatfeed.php?section=village&after=' . end($ids))[1]);
                             self::assertSame(['rows' => [], 'posts' => [], 'gone' => [], 'more' => false], array_diff_key($answer, ['now' => 0]));
                             self::assertGreaterThanOrEqual($before, $answer['now']);
+                            // The posts it shows, each as the page was told: none is answered, and the answer is small (maintenance task 97).
+                            $asked = 'chatfeed.php?section=village&after=' . end($ids) . '&posts=' . implode(',', array_keys($told)) . '&told=';
+                            $this->editSession($s, 'unset($_SESSION["commentary_feed_answered"]);');
+                            [, $body] = $this->request($s, $asked . implode(',', $told));
+                            self::assertSame(['rows' => [], 'posts' => [], 'gone' => [], 'more' => false], array_diff_key($this->json($body), ['now' => 0]));
+                            self::assertLessThan(200, strlen($body));
+                            // One it was told something else of, and one it was told nothing of.
+                            $this->editSession($s, 'unset($_SESSION["commentary_feed_answered"]);');
+                            $answer = $this->json($this->request($s, $asked . implode(',', array_replace($told, [$ids[0] => '0a1b2c3d4e5f', $ids[1] => ''])))[1]);
+                            self::assertSame([$ids[0] => $told[$ids[0]], $ids[1] => $told[$ids[1]]], array_column($answer['posts'], 'told', 'id'));
+                            // What is no such list is refused, and one that doesn't fit the posts says nothing of any.
+                            foreach (['x', '0a1b2c3d4e5f6'] as $bad) self::assertSame(400, $this->request($s, $asked . $bad)[0], $bad);
+                            $this->editSession($s, 'unset($_SESSION["commentary_feed_answered"]);');
+                            self::assertCount(count($told), $this->json($this->request($s, $asked . reset($told))[1])['posts']);
                         });
                     });
                 });
@@ -412,7 +430,7 @@ final class LiveChatFeedTest extends TestCase
                 $granted = $this->session($s)['commentary_feed']['village'] ?? null;
                 self::assertIsInt($granted);
                 self::assertGreaterThanOrEqual($before, $granted);
-                self::assertSame(["<ul class='rz-comments rz-posts' data-rz-talk='chatfeed.php?section=village' data-rz-feed='chatfeed.php?section=village' data-rz-feed-after='" . end($ids) . "' data-rz-feed-limit='25' data-rz-feed-refresh-word='Refresh'>"],
+                self::assertSame(["<ul class='rz-comments rz-posts' data-rz-talk='chatfeed.php?section=village' data-rz-feed='chatfeed.php?section=village' data-rz-feed-after='" . end($ids) . "' data-rz-feed-limit='25' data-rz-feed-refresh-word='Refresh'" . self::STOPPED . " data-rz-feed-told='" . implode(',', array_reverse(array_slice($ids, 5))) . "'>"],
                     $this->lists($page));
                 foreach (['village.php?comscroll=1&refresh=1' => 'an older page', 'village.php?comscroll=0&refresh=1' => 'the Newer page back'] as $url => $label) {
                     $this->editSession($s, 'unset($_SESSION["commentary_feed"]);');
@@ -460,7 +478,7 @@ final class LiveChatFeedTest extends TestCase
         $this->withPlayer('RzFeedAges', [], function (array $s): void {
             $this->withSection('village', [[$s['acctid'], 'How long ago?']], function (array $ids) use ($s): void {
                 $list = "<ul class='rz-comments rz-posts' data-rz-talk='chatfeed.php?section=village' data-rz-feed='chatfeed.php?section=village' data-rz-feed-after='" . $ids[0] . "' data-rz-feed-limit='25'";
-                $end = " data-rz-feed-refresh-word='Refresh'>";
+                $end = " data-rz-feed-refresh-word='Refresh'" . self::STOPPED . " data-rz-feed-told='" . $ids[0] . "'>";
                 $prefs = fn (string $code) => self::php('$p = unserialize(db_query("SELECT prefs FROM accounts WHERE acctid=?", true, [' . $s['acctid'] . '])[0]["prefs"], ["allowed_classes" => false]); ' . $code
                     . ' db_query("UPDATE accounts SET prefs=? WHERE acctid=?", true, [serialize($p), ' . $s['acctid'] . ']);');
                 $ages = " data-rz-ago-now='just now' data-rz-ago-m='m' data-rz-ago-h='h' data-rz-ago-d='d'";
@@ -485,11 +503,21 @@ final class LiveChatFeedTest extends TestCase
 
     // The pages.
 
-    /** @return list<string> the opening tag of each comment list on the page, but for the address its own Refresh leads to */
+    /** What the list has the script say when it stops for good (maintenance task 97). */
+    private const string STOPPED = " data-rz-feed-stopped='New messages have stopped coming in.'";
+
+    /** @return list<string> the opening tag of each comment list on the page, but for the address its own Refresh leads to and the twelve letters of each post */
     private function lists(string $page): array
     {
         preg_match_all("/<ul class='rz-comments rz-posts'[^>]*>/", $page, $found);
-        return preg_replace("/ data-rz-feed-refresh='[^']*'/", '', $found[0]);
+        return preg_replace(["/ data-rz-feed-refresh='[^']*'/", "/(?<=[',])(\\d+):[a-f0-9]{12}(?=[',])/"], ['', '$1'], $found[0]);
+    }
+
+    /** @return array<int, string> what the page's list was told each post is like, by its number */
+    private function told(string $page): array
+    {
+        self::assertSame(1, preg_match("/ data-rz-feed-told='([^']*)'/", $page, $found));
+        return array_column(array_map(static fn (string $one): array => explode(':', $one), $found[1] === '' ? [] : explode(',', $found[1])), 1, 0);
     }
 
     /**

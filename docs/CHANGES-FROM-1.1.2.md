@@ -3495,3 +3495,32 @@ its own page alone. One upgrade step, `0019-half-of-a-place`, and no new setting
 Gone from the language of a host's translation, under "commentary": the sentences of the older limit ("Sorry, you've exhausted your posts in this section for now.", "You are out of posts for the time being.", "You'd be out
 of posts if you weren't a superuser or moderator." and "You have ... posts left today"), "New since you were here" but on Moderation's list, "Send" and "Del" but there. New: what the buttons, the line over the box, the two pages and the
 refusals say.
+
+### Maintenance task 97: the feed and its button
+
+The third of the one feed's seven tasks (`CLAUDE.md`, "The one feed"; `docs/history/maintenance/MAINT97-20270101.md`), to the drawing Jim approved. What
+players say in the open stands in one page, The Crier's Board, which opens from any other. One upgrade step, `0020-the-feed`, and no new setting, hook or
+module. The version stays `1.2.0-rc.1`.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The button "Feed" | None | None | The first of the header's, before Mail's, on every page that has Mail's for a signed-in player, staff pages and papers among them. It says how many new replies the player has | What is said is one press away | `test_the_button_on_every_page_that_has_mails` |
+| The bar at the bottom of a phone | None | Go, Talk, Character, More; Talk led down to the page's own talk, where there was one | Go, Feed, Character, More. Feed is a link, on every page with the bar; the other three still jump on the page | The feed is where the talk is | `tests/browser/feed.py` |
+| The feed | None | None | `feed.php`, a page of the game outside forced navigation, opened in the same tab, which changes nothing of the page the player left. A box, four tabs (Everyone, Following, Replies, Yours), 25 posts to a page, the newest first, and the same post as every talk has, with its place over its time | Everything said in the open, in one place | `test_the_tabs_and_their_pages`, `test_the_page_the_player_left_is_as_it_was` |
+| Where a post from it goes | n/a | n/a | To the talk of the public place the player stands at, and shows there too, with that place's verb where they were shown its box. At the forest, the healer, the bank, the two shops, the stables, the training yard and the mercenary camp it is said there, and shows in the feed alone; Moderation's lists name the eight. Anywhere else it is said in the square of their town. So nothing tells that somebody spoke from a clan's hall or the Hunter's Lodge | The feed is the game's talk, not one beside it | `test_a_post_goes_where_the_player_stands`, `test_both_towns` |
+| The dead | They speak in the Shades | The same | They read the feed and like, and can't post or answer there | Jim's rule | `test_the_dead_read_and_like` |
+| Whom a player follows, and whom they blocked | Nobody could | Only in the line over the box right after the press | Under Following and on "Players You Blocked", each with the press that takes it back. Nobody else sees either, and no address names a post or a player from Following | A player can look it up | `test_following_and_blocked_players`, `test_following_tells_nobody` |
+| New replies | None | Nothing told of one | The number on the button and on the tab Replies, until the player opens Replies. It counts what others answered under the player's own posts at a public place | Nobody gets mail for a reply | `test_the_replies_a_player_has_not_seen` |
+| A player's page from the feed | n/a | n/a | The name or the portrait opens it. It has no menu, names the clan without a link, and its way back is "The Crier's Board", at the tab and the page the player left. From anywhere else it is as it was | The page under the feed stays as it is | `test_a_players_page_from_the_feed` |
+| An open page's new messages | A reload | They come by themselves every 15 seconds, and stopped without a word after 15 minutes, a refusal or a lost network | The feed fills the same way. When they have stopped for good the page says "New messages have stopped coming in." over the posts, with Refresh beside it. An answer with nothing new has no post in it | A player knows why nothing comes | `tests/browser/feed.py`, `test_an_open_feed_is_told_of_what_everybody_does` |
+| The game's help | n/a | n/a | One question more, "What's the Feed?" | | `test_five_sentences_say_what_is_so` |
+| The help's question 18, "What is going on in the village square" | Not all comments are posted at once, and somebody may press refresh only after several minutes | "... people type at different speeds, so an answer often stands several lines under what it answers." | "Answers stand right under the post they answer, so you can follow one conversation at a time." | So it is since maintenance task 96 | `test_every_string_of_the_old_help_is_there_in_order` |
+| The database | n/a | 52 tables | `commentary.answered`, whose post a reply answers, with a key, and the table `account_feed`, the last reply each player has seen; 53 tables | The number and the tabs are read in a few milliseconds | `testTheFeedStepSaysWhoseWordsAReplyAnswersAndMakesItsTable` |
+
+A line and a reply are asked the same questions in the same order, and the limit counts what is said at the places and from the feed together. What is refused
+keeps what was typed.
+
+A host's own template from before this task has the button beside Mail's and the tab from its own tab part; the two places for them are `{feed}` in the header and
+`{link}` and `{current}` in the part `tab`.
+
+New texts, for a translation: the feed's under "feed", the button's and the tab's under "common", and "New messages have stopped coming in." under "commentary".

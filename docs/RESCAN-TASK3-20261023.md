@@ -372,7 +372,7 @@ are not listed.
 | `lib/gamelog_view.php` | `implode(' AND ', $terms)` | 1 | server | Maintenance task 17: fixed terms (`g.category = ?`, `g.date >= ?`, `g.date < ?`, `g.message LIKE ? ESCAPE '!'`), placeholders only; every value is checked by `resurrection_game_log_filters()` and bound. |
 | `lib/module_manager.php` | `db_identifier(db_prefix($table))` | 1 | server | Maintenance task 17: `db_identifier()` of a table named in the fixed `RESURRECTION_MODULE_UNINSTALL_STEPS` list (`bounty`, `drinks`), counted for Uninstall's question after `information_schema` (bound) says it exists. |
 | `lib/newday/newday_runonce.php` | `$old` | 1 | server | The fixed condition of `resurrection_old_talk()` (`lib/posts.php`, maintenance task 96), one placeholder per place whose talk stays; the date and the places are bound. |
-| `lib/post_view.php` | `$where` | 1 | server | The rest of a query of `resurrection_posts_read()`, fixed text and placeholders from its callers in the same file and in `lib/commentary.php`; the values are bound. Maintenance task 96. |
+| `lib/post_view.php` | `$where` | 1 | server | The rest of a query of `resurrection_posts_read()`, fixed text and placeholders from its callers in the same file, in `lib/commentary.php` and, since task 97, in `lib/feed.php`; the values are bound. Maintenance task 96. |
 | `lib/post_view.php` | `resurrection_posts_from()` | 3 | server | The tables of the rule (`lib/posts.php`), as in `lib/commentary.php`. Maintenance task 96. |
 | `lib/post_view.php` | `resurrection_posts_marks($ids)` | 1 | server | Placeholders, one per number (`lib/post_view.php`, maintenance task 96); the numbers are bound. |
 | `lib/post_view.php` | `resurrection_posts_marks($lines)` | 1 | server | Placeholders, one per number (`lib/post_view.php`, maintenance task 96); the numbers are bound. |
@@ -479,12 +479,12 @@ are not listed.
 | `lib/player_mail.php` | `$lock ? ' FOR UPDATE' : ''` | 2 | server | Fixed lock clause chosen by a boolean argument. |
 | `lib/player_mail.php` | `$lock ? ' LOCK IN SHARE MODE' : ''` | 1 | server | Fixed lock clause chosen by a boolean argument. |
 | `lib/player_mutation.php` | `implode(',', $sets)` | 1 | server | `db_identifier()` of account columns present in the base row, with placeholders; the values are bound. |
-| `lib/posts.php` | `$column` | 3 | server | A fixed column name from the callers in the same file: `commentid`, or one of `resurrection_posts_sweep()`'s own list (`acctid`, `reporter`, `follower`, `followed`, `blocker`, `blocked`). Maintenance task 95. |
+| `lib/posts.php` | `$column` | 3 | server | A fixed column name from the callers in the same file: `commentid`, or one of `resurrection_posts_sweep()`'s own list (`acctid`, `reporter`, `follower`, `followed`, `blocker`, `blocked`). Maintenance task 95; `account_feed`'s `acctid`, task 97. |
 | `lib/posts.php` | `$statement` | 1 | server | `resurrection_posts_by_number()`'s fixed DELETE head from its callers in the same file, a table through `db_prefix()`. Maintenance task 95. |
-| `lib/posts.php` | `db_prefix($table)` | 4 | server | `db_prefix()` of a fixed table name from `resurrection_posts_sweep()`'s own lists (`commentary_likes`, `commentary_reports`, `account_follows`, `account_blocks`). Maintenance task 95. |
+| `lib/posts.php` | `db_prefix($table)` | 4 | server | `db_prefix()` of a fixed table name from `resurrection_posts_sweep()`'s own lists (`commentary_likes`, `commentary_reports`, `account_follows`, `account_blocks`). Maintenance task 95; `account_feed`, task 97. |
 | `lib/posts.php` | `implode(',', array_fill(0, count($some), '?'))` | 2 | server | Placeholders, one per number of a chunk of at most 500; the numbers are bound. Maintenance task 95. |
-| `lib/posts.php` | `resurrection_posts_from()` | 1 | server | The tables of the rule, as in `lib/commentary.php`. Maintenance task 95. |
-| `lib/posts.php` | `resurrection_posts_shown()` | 1 | server | The rule's condition, as in `lib/commentary.php`. Maintenance task 95. |
+| `lib/posts.php` | `resurrection_posts_from()` | 2 | server | The tables of the rule, as in `lib/commentary.php`. Maintenance task 95; the count of new replies, task 97. |
+| `lib/posts.php` | `resurrection_posts_shown()` | 2 | server | The rule's condition, as in `lib/commentary.php`. Maintenance task 95; the count of new replies, task 97. |
 | `lib/pvp_combat.php` | `implode(',',array_fill(0,count($targets),'?'))` | 1 | server | Placeholders, one per opponent on the list, whose account IDs are integers from the database or the checked `name`; they are bound (maintenance task 57). |
 | `lib/pvpsupport.php` | `$badguy['acctid']` | 1 | server | Cast with `(int)` at the top of `pvpdefeat()`. |
 | `lib/pvpsupport.php` | `$winamount` | 1 | server | `round()` of the account's level and gold. |
@@ -582,6 +582,23 @@ are not listed.
 | `upgrades/0009-instantexp-stored-as-shown.php` | `db_identifier(db_prefix('settings'))` | 1 | server | `db_identifier()` of a fixed table name (Maintenance task 12: the step stores `0` in the `instantexp` row only where its value is empty; the setting name and both values are literals). |
 | `upgrades/0010-mail-from-name.php` | `db_identifier(db_prefix('settings'))` | 2 | server | `db_identifier()` of a fixed table name (Maintenance task 19: the step looks for the `mailfromname` row and adds it, as the game's name, when it is missing; the name and the value are bound). |
 | `upgrades/0018-one-feed-ground.php` | `db_prefix($table)` | 1 | server | `db_prefix()` of a fixed table name (`commentary` or `moderatedcomments`) from the step's own calls, which read its columns. Maintenance task 95. |
+| `lib/feed.php` | `implode(',', array_fill(0, count($places), '?'))` | 1 | server | Placeholders, one per public place (`resurrection_feed_open()`); the places are bound. Maintenance task 97. |
+| `lib/feed.php` | `$table` | 2 | server | `db_prefix('commentary')`, a literal name (`resurrection_feed_walk()`). Maintenance task 97. |
+| `lib/feed.php` | `resurrection_posts_from()` | 5 | server | The tables of the rule (`lib/posts.php`), as in `lib/commentary.php`. Maintenance task 97. |
+| `lib/feed.php` | `resurrection_posts_shown()` | 5 | server | The rule's condition (`lib/posts.php`), as in `lib/commentary.php`. Maintenance task 97. |
+| `lib/feed.php` | `resurrection_posts_marks($lines)` | 1 | server | Placeholders, one per number of a step of at most 500 (`lib/post_view.php`); the numbers are bound. Maintenance task 97. |
+| `lib/feed.php` | `resurrection_posts_marks($shown)` | 1 | server | Placeholders, one per post of a page, at most 25; the numbers are bound. Maintenance task 97. |
+| `lib/feed.php` | `resurrection_posts_marks($new)` | 1 | server | Placeholders, one per new post of an answer, at most 26; the numbers are bound. Maintenance task 97. |
+| `lib/feed.php` | `resurrection_posts_marks($posts)` | 2 | server | Placeholders, one per post of a page or one the page's script names, at most 100; the numbers are bound. Maintenance task 97. |
+| `lib/feed.php` | `$open` | 4 | server | `resurrection_feed_open()`'s fixed condition, one placeholder per public place; the places are bound. Maintenance task 97. |
+| `lib/feed.php` | `$tab === 'following' ? '' : ' AND c.author<>?'` | 1 | server | One of two fixed texts; the number is bound. Maintenance task 97. |
+| `lib/feed.php` | `$condition` | 4 | server | A tab's fixed condition (`resurrection_feed_condition()`), its places and the player bound. Maintenance task 97. |
+| `lib/feed.php` | `$from` | 4 | server | The tables and the fixed conditions of one list (`resurrection_feed_where()`, `resurrection_feed_players()`), each table through `db_prefix()` of a literal name; the values are bound. Maintenance task 97. |
+| `lib/feed.php` | `$whose` | 1 | server | One of three fixed conditions by the tab (`resurrection_feed_there()`), its table through `db_prefix()` of a literal name; the player is bound. Maintenance task 97. |
+| `lib/feed.php` | `resurrection_button_class()` | 1 | not SQL | A button's class in the markup of Players You Follow and Players You Blocked. Maintenance task 97. |
+| `lib/feed.php` | `$words` | 1 | not SQL | The button's words there, escaped. Maintenance task 97. |
+| `lib/feed.php` | `resurrection_comment_attribute(resurrection_post_name($player))` | 1 | not SQL | The player's name in the button's label there, escaped. Maintenance task 97. |
+| `upgrades/0020-the-feed.php` | `$commentary` | 8 | server | `db_prefix('commentary')`, a literal name. Maintenance task 97. |
 <!-- /sql-sweep-table -->
 
 ## Acceptance, 2026-10-23

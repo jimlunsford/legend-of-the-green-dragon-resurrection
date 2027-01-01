@@ -85,6 +85,8 @@ function resurrection_delete_comment(array $actor, array $csrfState, string $met
  */
 function resurrection_comment_record(int $moderator, array $comment, bool $byauthor): void {
     $authors = db_query('SELECT a.name,a.login,a.clanrank,c.clanshort FROM ' . db_prefix('accounts') . ' a LEFT JOIN ' . db_prefix('clans') . ' c ON c.clanid=a.clanid WHERE a.acctid=?', true, [(int)$comment['author']]);
+    // Whose post it answers is read from the post when it is put back (maintenance task 97): the copy names the post.
+    unset($comment['answered']);
     $comment += db_fetch_assoc($authors) ?: ['name' => 'System', 'login' => '', 'clanrank' => 0, 'clanshort' => ''];
     db_query('INSERT INTO ' . db_prefix('moderatedcomments') . ' (moderator,moddate,comment,commentid,author,byauthor) VALUES (?,?,?,?,?,?)', true,
         [$moderator, date('Y-m-d H:i:s'), \Resurrection\Security\CommentSnapshot::encode($comment), (int)$comment['commentid'], (int)$comment['author'], (int)$byauthor]);
@@ -223,8 +225,8 @@ function resurrection_restore_comment(array $actor, array $csrfState, string $me
             && db_query('SELECT modid FROM ' . db_prefix('moderatedcomments') . ' WHERE commentid=? AND byauthor=0 LIMIT 1', true, [$post]) === []) {
             throw new ResurrectionCommentPostGone('The post it answers is gone.');
         }
-        db_query('INSERT INTO ' . db_prefix('commentary') . ' (commentid,postdate,section,author,comment,parent) VALUES (?,?,?,?,?,?)', true,
-            [(int)$comment['commentid'], $comment['postdate'], $comment['section'], (int)$comment['author'], $comment['comment'], $post]);
+        db_query('INSERT INTO ' . db_prefix('commentary') . ' (commentid,postdate,section,author,comment,parent,answered) VALUES (?,?,?,?,?,?,?)', true,
+            [(int)$comment['commentid'], $comment['postdate'], $comment['section'], (int)$comment['author'], $comment['comment'], $post, resurrection_comment_answered($post)]);
         db_query('DELETE FROM ' . db_prefix('moderatedcomments') . ' WHERE modid=?', true, [$id]);
         $db->commit();
         invalidatedatacache('comments-' . $comment['section']);

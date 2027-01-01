@@ -29,7 +29,7 @@ from setup_fixture import ADMIN_PASSWORD, ATTRIBUTION, COPYRIGHT, CSP, Client, E
 
 STYLES = '<link rel="stylesheet" href="' + asset_url('assets/ui/setup.css') + '">'
 # What a page of a running game has, and these have not.
-GAME = ['motd.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-tabbar', 'rz-strip', 'rz-control', 'rz-stats', 'rz-nav"', 'Next new day']
+GAME = ['motd.php', 'mail.php', 'feed.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-tabbar', 'rz-strip', 'rz-control', 'rz-stats', 'rz-nav"', 'Next new day']
 DOWN = "The game can't start right now. Come back in a while."
 PLAYED = "If people have played here, don't empty the database: their characters are in it. Keep a copy of it as it is, then restore your last backup."
 # A game with a table gone: its place among the states, and what its page says to do.

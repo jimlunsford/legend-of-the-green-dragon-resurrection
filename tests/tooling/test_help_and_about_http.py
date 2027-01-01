@@ -61,7 +61,7 @@ CHANGED = {
         '`n`n`c`bGeneral questions`b`c`n': None,
         "Also, the thing to understand is that not all the comments are posted immediately, and that sometimes a person won't press the refresh or add button for several minutes, during "
         'which time more comments could have been said that the person missed while they were typing their own.':
-            'Also, the thing to understand is that people type at different speeds, so an answer often stands several lines under what it answers.'},
+            'Answers stand right under the post they answer, so you can follow one conversation at a time.'},
     'petition.php?op=faq2': {},
     'petition.php?op=faq3': {
         # Nothing watches the server (maintenance task 89b, Jim's words).
@@ -286,6 +286,10 @@ class HelpAndAboutHttpTests(unittest.TestCase):
         answers = {}
         for address in ('petition.php?op=faq1', 'petition.php?op=faq2', 'petition.php?op=faq3'):
             answers.update({question: lines for question, lines, _ in folds(self.show(self.visitor, address))})
+        # The feed, in one question (maintenance task 97).
+        self.assertEqual(["It's The Crier's Board: everything players say in the open, all in one place, the newest first.",
+                          "Once you're signed in it's at the top of every page, or at the bottom on a phone. You can post there, like and answer what others say, and follow the players you want to "
+                          "hear from. A number on it says how many new replies your own posts have."], answers["What's the Feed?"])
         self.assertEqual("But if you do want to converse with someone, send them an email through Ye Olde Post Office. It's Mail, at the top of every page.", answers["What if all I have to say is 'yo - sup?'?"][-1])
         self.assertEqual("We jest - there's no mirror. You'll have to ask a friend how you look today - the responses may be vague, but they'll give you a clue how you're doing. "
                          'Or look in the Hall of Fame, which ranks everybody by it.', answers['How do I check my charm?'][-1])
@@ -392,7 +396,7 @@ class HelpAndAboutHttpTests(unittest.TestCase):
 
     def test_the_questions_open_on_the_page_with_no_script(self):
         client = self.hero('HelpFolds')
-        for address, count in (('petition.php?op=faq1', 18), ('petition.php?op=faq2', 11), ('petition.php?op=faq3', 6), (CITIES, 5)):
+        for address, count in (('petition.php?op=faq1', 19), ('petition.php?op=faq2', 11), ('petition.php?op=faq3', 6), (CITIES, 5)):
             for who in (client, self.visitor):
                 body = self.show(who, address)
                 asked = folds(body)

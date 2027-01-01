@@ -103,10 +103,12 @@ class SafeFrameTests(unittest.TestCase):
             else:
                 self.assertEqual(tags(text), tags(mine[name]), name)
         # The frame drops the phone's pieces (the compact header, the tab bar, the More section's MoTD and Petition
-        # links, which the header has too); every other tag of the page frame is still there.
+        # links, which the header has too) and the feed's own place, whose button stands beside Mail's then (maintenance task 97); every other tag of the page
+        # frame is still there.
         def frame_tags(parts):
             return set().union(*(tags(parts[name]) for name in FRAME_PARTS))
-        self.assertEqual(frame_tags(theirs) - PHONE_TAGS, frame_tags(mine))
+        self.assertEqual(frame_tags(theirs) - PHONE_TAGS - {'feed'}, frame_tags(mine))
+        self.assertIn('{mail}', mine['header'])
 
     def test_the_frame_passes_the_checks_it_stands_in_for(self):
         parts = frame()

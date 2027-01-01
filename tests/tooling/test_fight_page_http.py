@@ -329,13 +329,13 @@ class FightPageHttpTests(unittest.TestCase):
         return body
 
     @contextmanager
-    def older_template(self, parts, least):
-        """The game with a host's own copy of the template, which lacks the parts whose names begin so, more than `least` of them:
+    def older_template(self, parts, least, change=lambda template: template):
+        """The game with a host's own copy of the template, which lacks the parts whose names begin so, more than `least` of them, and has what `change` makes of the rest:
         every player signed in here meets it, and page() asks each page for its mark. It has a server and a tree of its own
         (maintenance task 54): PHP keeps for two minutes where a path leads, so a server that has served a page went on reading
         the folder it knew when a test put another in its place."""
         template = (ROOT / 'templates/resurrection.htm').read_text()
-        older = re.sub(r'(?m)^<!--!(?:' + parts + r')[a-z]*-->.*\n', '', template)
+        older = change(re.sub(r'(?m)^<!--!(?:' + parts + r')[a-z]*-->.*\n', '', template))
         self.assertLess(older.count('<!--!'), template.count('<!--!') - least)
         older = older.replace('</html>', OLDER + '</html>')
         with tempfile.TemporaryDirectory(prefix='resurrection-older-template-') as work:

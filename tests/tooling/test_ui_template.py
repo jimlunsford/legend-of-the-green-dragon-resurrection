@@ -33,7 +33,7 @@ PART_KEYS = {
     'scene': {'src', 'alt', 'width', 'height'}, 'portrait': {'src', 'alt', 'width', 'height', 'name', 'race'},
     # The phone (Phase 5 task 8): resurrection_phonehead_html() and resurrection_tabbar_html() in lib/pageparts.php.
     'phonehead': {'portrait', 'name', 'subtitle', 'mail', 'bars'}, 'phoneportrait': {'src', 'alt', 'width', 'height'},
-    'phonebar': {'kind', 'icon', 'label', 'value', 'percent'}, 'tabbar': {'tabs'}, 'tab': {'target', 'icon', 'label'},
+    'phonebar': {'kind', 'icon', 'label', 'value', 'percent'}, 'tabbar': {'tabs'}, 'tab': {'link', 'current', 'icon', 'label'},
     # The way out beside the title, and the strip under the header (Maintenance task 47): resurrection_wayout_menu() and
     # resurrection_strip_html() in lib/pageparts.php.
     'wayout': {'link', 'accesskey', 'name', 'label'}, 'strip': {'menu', 'portrait', 'name', 'level', 'bars', 'counts'},
@@ -89,7 +89,7 @@ PART_KEYS = {
 }
 # The tags page_header(), page_footer(), popup_header() and popup_footer() fill in the frame parts, and the four ad
 # slots modules fill through the footer hooks (1.1.2's {headerad}, {navad}, {verticalad}, {bodyad}).
-FRAME_TAGS = {'title', 'headscript', 'script', 'nav', 'stats', 'petition', 'petitiondisplay', 'motd', 'mail', 'paypal',
+FRAME_TAGS = {'title', 'headscript', 'script', 'nav', 'stats', 'petition', 'petitiondisplay', 'motd', 'feed', 'mail', 'paypal',
               'source', 'version', 'pagegen', 'copyright', 'credits', 'newday', 'scene', 'portrait', 'navstart', 'navend',
               'phonehead', 'tabbar', 'bodyclass', 'staffmark', 'pagenav',
               # A signed-in player's page (Maintenance task 47).
@@ -369,27 +369,32 @@ class TemplateTests(unittest.TestCase):
         self.assertGreaterEqual(contrast(tokens['--text'], tokens[fill]), 4.5)
 
     def test_the_phone_tab_bar(self):
-        # Phase 5 task 8: the tab bar is in the page footer only, after the footer, never in a popup; each tab an anchor on
-        # the page (forced navigation stays whole: no tab is a link to another page). The targets: the nav column, the
-        # character panel, the commentary's anchor and the More section, each id in the template or the code once.
+        # Phase 5 task 8: the tab bar is in the page footer only, after the footer, never in a popup. Feed is a link to the feed, a paper
+        # outside forced navigation (maintenance task 97; until then no tab led to another page, and Talk, which jumped to the page's talk, stood there); each
+        # other tab is an anchor on the page. Their targets: the nav column, the character panel and the More section, each id in the template or the code once.
         footer = self.parts['footer']
         self.assertEqual(1, self.text.count('{tabbar}'))
         self.assertIn('</footer>\n{tabbar}\n</body>', footer)
         self.assertEqual('<nav class="rz-tabbar" aria-label="Sections">{tabs}</nav>\n', self.parts['tabbar'])
-        self.assertEqual('<a class="rz-tab" href="#{target}">{icon}<span class="rz-tab-label">{label}</span></a>\n', self.parts['tab'])
-        self.assertEqual(['#{target}'], re.findall(r'href="([^"]*)"', self.parts['tabbar'] + self.parts['tab']))
+        self.assertEqual('<a class="rz-tab" href="{link}"{current}>{icon}<span class="rz-tab-label">{label}</span></a>\n', self.parts['tab'])
+        self.assertEqual(['{link}'], re.findall(r'href="([^"]*)"', self.parts['tabbar'] + self.parts['tab']))
         pageparts = (ROOT / 'lib' / 'pageparts.php').read_text(errors='replace')
         function = pageparts[pageparts.index('function resurrection_tabbar_html('):]
         function = function[:function.index('\n}\n')]
-        # The order of the page (Maintenance task 47; Character came before Talk). In the village Go leads to the map its navs
+        # The order of the page (Maintenance task 47), Feed where Talk was. In the village Go leads to the map its navs
         # are (Maintenance task 56), and then not to a column.
         self.assertIn('if (!empty($resurrection_nav_map)) $tabs["rz-map"] = "Go";\n\telseif ($navs) $tabs["rz-nav"] = "Go";', function)
-        self.assertEqual([('rz-map', 'Go'), ('rz-nav', 'Go'), ('rz-talk', 'Talk'), ('rz-character', 'Character'), ('rz-more', 'More')],
+        self.assertEqual([('rz-map', 'Go'), ('rz-nav', 'Go'), ('rz-feed-page', 'Feed'), ('rz-character', 'Character'), ('rz-more', 'More')],
                          re.findall(r'\$tabs\["([a-z-]+)"\] = "([A-Za-z]+)";', function))
-        # Go only with the nav column, Character only signed in, Talk only once commentary rendered, More always.
+        # Go only with the nav column, Feed and Character only signed in, More always. The feed's is the one tab that is made apart, and every other jumps on the page.
         self.assertIn('if ($navs) $tabs["rz-nav"] = "Go";', function)
-        self.assertIn('if (!empty($session[\'loggedin\']) && !empty($session[\'user\'][\'loggedin\'])) $tabs["rz-character"] = "Character";', function)
-        self.assertIn('if (!empty($resurrection_talk)) $tabs["rz-talk"] = "Talk";', function)
+        self.assertIn('$signed = !empty($session[\'loggedin\']) && !empty($session[\'user\'][\'loggedin\']);', function)
+        self.assertIn('if ($signed) {\n\t\t$tabs["rz-feed-page"] = "Feed";\n\t\t$tabs["rz-character"] = "Character";\n\t}', function)
+        self.assertIn('if ($target === "rz-feed-page") {\n\t\t\t$out .= resurrection_feed_tab()."\\n";\n\t\t\tcontinue;', function)
+        self.assertIn('$parts = array("target"=>$target, "link"=>"#".$target, "current"=>"",', function)
+        self.assertNotIn('resurrection_talk', function)
+        feed = pageparts[pageparts.index('function resurrection_feed_tab('):]
+        self.assertIn('"link"=>"feed.php"', feed[:feed.index('\n}\n')])
         # Not on an operator page. (Until Phase 5 task 15 nor in a template without the parts, the 1.1.2 skins; the one
         # template has them, checked above.)
         self.assertNotIn('isset($template', function)
@@ -398,7 +403,10 @@ class TemplateTests(unittest.TestCase):
         self.assertIn("if (strpos($template['tab'] ?? '', '{icon}') !== false) $parts[\"icon\"] = resurrection_tab_icon($target);", function)
         icons = pageparts[pageparts.index('function resurrection_tab_icon('):]
         icons = icons[:icons.index('\n}\n')]
-        self.assertEqual(['rz-nav', 'rz-talk', 'rz-character', 'rz-more'], re.findall(r'"(rz-[a-z]+)" => "<', icons))
+        self.assertEqual(['rz-nav', 'rz-character', 'rz-more'], re.findall(r'"(rz-[a-z]+)" => "<', icons))
+        # The feed's is its button's in the header (maintenance task 97).
+        self.assertIn('"rz-feed-page" => RESURRECTION_FEED_ICON,', icons)
+        self.assertIn("'feed'=>RESURRECTION_FEED_ICON,", pageparts)
         self.assertIn('$shapes["rz-map"] = $shapes["rz-nav"];', icons)
         style = r"width='(\d+)' height='(\d+)' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1\.8'\"?\s*\.?\"? stroke-linecap='round' stroke-linejoin='round' aria-hidden='true' focusable='false'"
         self.assertEqual([('22', '22')], re.findall(style, icons))
@@ -413,7 +421,7 @@ class TemplateTests(unittest.TestCase):
         self.assertIn('return "<span class=\\"rz-talk\\" id=\\"rz-talk\\"></span>";', pageparts)
         for target in ('rz-nav', 'rz-character', 'rz-more', 'rz-talk'):
             self.assertEqual(0, sum(self.parts[part].count(f'id="{target}"') for part in ('header', 'popuphead', 'popupfoot')), target)
-        # Talk: the anchor is printed by viewcommentary() only, after its check that the commentary is not blocked.
+        # The place a press opens a talk at, a phone's Talk tab's until maintenance task 97: the anchor is printed by viewcommentary() only, after its check that the commentary is not blocked.
         calls = {}
         for name, text in tracked_php().items():
             for line in text.splitlines():
@@ -478,7 +486,10 @@ class TemplateTests(unittest.TestCase):
         for value in ('flex: 1 1 0;', 'flex-direction: column;', 'min-height: var(--tab-height);', 'font-size: var(--size-small);', 'font-weight: var(--weight-ui-bold);'):
             self.assertIn(value, tab)
         self.assertIn('.rz-tab-icon { width: var(--icon-size-tab); height: var(--icon-size-tab); flex: none; }', phone)
-        self.assertIn('.rz-tab:hover, .rz-tab-current { color: var(--accent); }', phone)
+        self.assertIn('.rz-tab:hover, .rz-tab-current, .rz-tab[aria-current="page"] { color: var(--accent); }', phone)
+        # How many new replies, at the feed's icon; and where the bar has the feed, the header has Mail alone (maintenance task 97).
+        self.assertRegex(phone, r'\n  \.rz-tabmark \{[^}]*position: absolute;[^}]*background: var\(--accent\);[^}]*\}')
+        self.assertIn('.rz-page:has(.rz-tabbar) .rz-header-actions .rz-control-feed { display: none; }', phone)
         self.assertIn('.rz-page:has(.rz-tabbar) { padding-bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom)); }', phone)
         self.assertIn('.rz-header:has(.rz-phonehead) .rz-header-inner { display: none; }', phone)
         tile = re.search(r'\n  \.rz-navitem \{([^}]*)\}', phone).group(1)

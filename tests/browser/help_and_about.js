@@ -187,7 +187,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const folding = async (page, name, press) => {
     await page.goto(base + 'petition.php?op=faq1');
     const before = await folds(page);
-    check(`${name}: the first question stands open, the rest closed`, [before.length, before.filter(Boolean).length, before[0]], [18, 1, true]);
+    check(`${name}: the first question stands open, the rest closed`, [before.length, before.filter(Boolean).length, before[0]], [19, 1, true]);
     await press(page.locator('.rz-fold > summary').nth(1));
     check(`${name}: a press opens the second`, [(await folds(page)).slice(0, 3), await page.locator('.rz-fold').nth(1).locator('p').first().isVisible()], [[true, true, false], true]);
     await press(page.locator('.rz-fold > summary').nth(1));

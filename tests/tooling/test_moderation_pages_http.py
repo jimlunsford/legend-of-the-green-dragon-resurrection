@@ -55,7 +55,10 @@ REASON = "Banned for 3 days for comments that broke the game's rules."
 BLOCKED = '`iBlocked for inappropriate usage`i'
 FAR = '9999-12-31 23:59:59'
 GAME = [('village', 'Degolburg Square'), ('superuser', 'Staff Chat'), ('shade', 'Land of the Shades'), ('grassyfield', 'Grassy Field'), ('inn', "The Boar's Head Inn"), ('motd', 'MotD'),
-        ('veterans', 'Veterans Club'), ('hunterlodge', "Hunter's Lodge"), ('gardens', 'Gardens'), ('waiting', 'Clan Hall Waiting Area')]
+        ('veterans', 'Veterans Club'), ('hunterlodge', "Hunter's Lodge"), ('gardens', 'Gardens'), ('waiting', 'Clan Hall Waiting Area'),
+        # The eight without a talk of their own, where a post from the feed stands (maintenance task 97).
+        ('at-forest', 'The Forest'), ('at-healer', "Healer's Hut"), ('at-bank', 'Ye Olde Bank'), ('at-weapons', "MightyE's Weaponry"), ('at-armor', 'Pegasus Armor'), ('at-stables', "Merick's Stables"), ('at-training', "Bluspring's Warrior Training"),
+        ('at-mercenaries', 'Mercenary Camp')]
 BOARD = 'runmodule.php?module=criersboard&op=staff'
 BOARD_RECORD = BOARD + 'audit'
 MOTTOS = 'runmodule.php?module=gallery&op=profiles'
@@ -1203,14 +1206,16 @@ class ModerationPagesHttpTests(unittest.TestCase):
                 start = body.index("<a name='")
                 talk = body[start:body.index('</p></div>', body.index("<div class='rz-talkfoot'>", start))]
                 for pattern, name in ((r'name="(?:csrf|action)_token" value="[^"]*"', 'TOKEN'), (r"value='([a-z]+):\d+'", r"value='\1:N'"), (r'(?<=rz-line-)\d+|(?<=rz-reply-)\d+', 'N'), (r'(?<=[?&;])c=[0-9-]+', 'c=N'), (r"(?<=name='counter' value=')\d+", 'N'), (r'char=\d+', 'char=N'), (r'(?<=name="removecomment" value=")\d+', 'N'),
-                                      (r"(?<=data-rz-feed-after=')\d+", 'N'), (r"datetime='[^']*'", 'WHEN'), (r'\?v=[0-9a-f]{12}', ''), (r'(?<=value="|value=\')\d+(?=["\'])', 'N')):
+                                      (r"(?<=data-rz-feed-after=')\d+", 'N'), (r"datetime='[^']*'", 'WHEN'), (r'\?v=[0-9a-f]{12}', ''), (r'(?<=value="|value=\')\d+(?=["\'])', 'N'),
+                                      # What the list tells its script since maintenance task 97: what to say when it stops, and what each post is like.
+                                      (r" data-rz-feed-stopped='New messages have stopped coming in\.' data-rz-feed-told='(?:\d+:[0-9a-f]{12},?)*'", '')):
                     talk = re.sub(pattern, name, talk)
                 found[f'{who} {address}'] = talk
         return found
 
     def test_the_talk_of_every_other_page_is_byte_for_byte_as_it_was(self):
         """tests/fixtures/talk-maintenance-96.json has a hash of each, made by this test on the code of maintenance task 96, which drew the talk anew. Until
-        then it was talk-662c94e.json, from the code before task 76, which changed Moderation alone."""
+        then it was talk-662c94e.json, from the code before task 76, which changed Moderation alone. Maintenance task 97 added two things to the list's own tag, and nothing else."""
         found = {page: {'length': len(talk), 'sha256': hashlib.sha256(talk.encode()).hexdigest()} for page, talk in self.talks().items()}
         self.assertEqual(json.loads(RECORD.read_text())['pages'], found)
         self.assertEqual(14, len(found))

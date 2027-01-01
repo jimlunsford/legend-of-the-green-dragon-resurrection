@@ -39,7 +39,7 @@
     gives a page whose buttons work. Without this file a form sent twice gets the same answer from the server.
   - data-rz-talk="chatfeed.php?section=..." on a talk's list (ul.rz-posts; maintenance task 96), for a signed-in player: a
     heart (data-rz-word, its word with no count) changes in place, by a POST to that address with the form token of the page's
-    own form, and "See All" (a.rz-post-all, data-rz-post the post's number) opens in place, by a GET of it with the post's number.
+    own form, and "See All" (.rz-post-all, data-rz-post the post's number) opens in place, by a GET of it with the post's number.
     If either fails, the form is sent or the link followed, as without this file. An open menu (.rz-post-more) closes at a
     click beside it and at Escape.
   - data-rz-feed="chatfeed.php?section=..." on the same list (maintenance task 37), with
@@ -52,9 +52,12 @@
     whose dots are open, is left alone until the player is done. The list is announced politely (aria-live). An
     answer with "more" shows "New messages are waiting." with a Refresh link of its own instead (data-rz-feed-refresh and
     -refresh-word), and polling stops. A 429 waits its Retry-After; any other answer (a redirect, a refusal, a network error)
-    stops it, as do 15 minutes without a key press, click or touch. A hidden tab does not ask; shown again, it asks
-    once. The markup from a 200 JSON answer is the one innerHTML this feed writes. Without this file the Refresh
+    stops it, as do 15 minutes without a key press, click or touch; since maintenance task 97 the page says so over the posts
+    (data-rz-feed-stopped, its words), with Refresh beside it. A hidden tab does not ask; shown again, it asks once. What the
+    page was told each post is like (data-rz-feed-told, "113:0a1b2c...,112:...") goes with the question, and the answer leaves out one that is still so. The markup from a 200 JSON answer is the one innerHTML this feed writes. Without this file the Refresh
     button, which the page has only then (noscript), shows what is new.
+  - data-rz-feed-tab="following" and data-rz-feed-page on the feed's list (maintenance task 97, lib/feed.php): its questions are
+    POSTs with the form token, so that no address names a post, and "See All" is a button of the page's form there.
   - data-rz-ago-now, -m, -h and -d on the same list (maintenance task 55): the words of a comment's age, for a player who
     reads Relative Time. After each answer the script writes every age in the list anew from the server's time in it
     ("now"), never from this browser's clock, into the text that is there: the list announces additions, so a screen
@@ -352,6 +355,34 @@
     return Math.floor(seconds / 86400) + word('d');
   }
 
+  // A question of a list's: a place's is a GET, and the feed's (maintenance task 97) a POST with the form token, so that no address names a post.
+  function question(list, address, asks) {
+    var options = { credentials: 'include', redirect: 'manual', cache: 'no-store', headers: { 'Accept': 'application/json' } };
+    var url = new URL(address.href);
+    var tab = list.getAttribute('data-rz-feed-tab');
+    if (tab) {
+      var token = document.querySelector('form.rz-press input[name="csrf_token"]');
+      options.method = 'POST';
+      options.body = new URLSearchParams({ csrf_token: token ? token.value : '', feed: tab, page: list.getAttribute('data-rz-feed-page') || '1' });
+      Object.keys(asks).forEach(function (name) { options.body.set(name, asks[name]); });
+    } else {
+      options.method = 'GET';
+      Object.keys(asks).forEach(function (name) { url.searchParams.set(name, asks[name]); });
+    }
+    return window.fetch(url.href, options);
+  }
+
+  // What the page was told a post is like, by its number: the next question sends it, and one that is still so is left out of the answer. With a number and
+  // its word that one is kept anew.
+  function heard(list, id, told) {
+    var all = {};
+    (list.getAttribute('data-rz-feed-told') || '').split(',').forEach(function (one) { var parts = one.split(':'); if (parts[1]) { all[parts[0]] = parts[1]; } });
+    if (id === undefined) { return all; }
+    if (typeof told === 'string' && /^[a-f0-9]{1,12}$/.test(told)) { all[id] = told; } else { delete all[id]; }
+    list.setAttribute('data-rz-feed-told', Object.keys(all).map(function (one) { return one + ':' + all[one]; }).join(','));
+    return all;
+  }
+
   function startFeed(list) {
     var address = feedAddress(list, 'data-rz-feed');
     var after = Number(list.getAttribute('data-rz-feed-after'));
@@ -376,11 +407,11 @@
 
     function posts() { return Array.prototype.filter.call(list.children, isPost); }
 
-    function waiting() {
-      stop();
+    // A line of the page's own, with Refresh beside it, before what stands at the given place.
+    function say(words, before) {
       var line = document.createElement('p');
       line.className = 'rz-comment-waiting';
-      line.appendChild(document.createTextNode('New messages are waiting. '));
+      line.appendChild(document.createTextNode(words + ' '));
       var refresh = list.getAttribute('data-rz-feed-refresh');
       if (refresh) {
         var link = document.createElement('a');
@@ -389,7 +420,21 @@
         link.textContent = list.getAttribute('data-rz-feed-refresh-word');
         line.appendChild(link);
       }
-      list.parentNode.insertBefore(line, list.nextSibling);
+      list.parentNode.insertBefore(line, before);
+      return line;
+    }
+
+    function waiting() {
+      stop();
+      say('New messages are waiting.', list.nextSibling);
+    }
+
+    // Stopped for good: a while without a key, a click or a touch, a refusal, or no network. The page says so over the posts.
+    function ended() {
+      if (stopped) { return; }
+      stop();
+      var words = list.getAttribute('data-rz-feed-stopped');
+      if (words) { say(words, list).setAttribute('role', 'status'); }
     }
 
     // The new posts on top, and the oldest off the other end.
@@ -402,6 +447,7 @@
         item.className = row['class'];
         item.id = 'rz-line-' + row.id;
         item.innerHTML = row.html;
+        heard(list, row.id, row.told);
         list.insertBefore(item, list.firstChild);
         after = row.id;
       }
@@ -415,7 +461,7 @@
         if (busyPost(item)) { return; }
         var id = postNumber(item);
         if (gone.indexOf(id) !== -1) { list.removeChild(item); return; }
-        standing.forEach(function (post) { if (post && post.id === id && typeof post.html === 'string') { renewPost(item, post.html); } });
+        standing.forEach(function (post) { if (post && post.id === id && typeof post.html === 'string') { renewPost(item, post.html); heard(list, id, post.told); } });
       });
     }
 
@@ -441,37 +487,39 @@
       if (stopped) { return; }
       if (response.status === 429) {
         var wait = parseInt(response.headers.get('Retry-After') || '', 10);
-        if (wait >= 0) { later(Math.max(wait, 1) * 1000); } else { stop(); }
+        if (wait >= 0) { later(Math.max(wait, 1) * 1000); } else { ended(); }
         return;
       }
       var body = feedAnswer(response);
-      if (!body) { stop(); return; }
+      if (!body) { ended(); return; }
       body.then(function (answer) {
         if (stopped) { return; }
-        if (!answer || !Array.isArray(answer.rows) || !Array.isArray(answer.posts) || !Array.isArray(answer.gone) || typeof answer.more !== 'boolean') { stop(); return; }
+        if (!answer || !Array.isArray(answer.rows) || !Array.isArray(answer.posts) || !Array.isArray(answer.gone) || typeof answer.more !== 'boolean') { ended(); return; }
         renewAll(answer.posts, answer.gone);
         if (answer.more) { line(); times(answer.now); waiting(); return; }
         add(answer.rows);
         line();
         times(answer.now);
         if (!document.hidden) { later(FEED_EVERY); }
-      }, stop);
+      }, ended);
     }
 
     function ask() {
       if (stopped || busy || document.hidden) { return; }
-      if (Date.now() - lastActivity > FEED_IDLE) { stop(); return; }
-      var url = new URL(address.href);
-      url.searchParams.set('after', String(after));
+      if (Date.now() - lastActivity > FEED_IDLE) { ended(); return; }
+      var asks = { after: String(after) };
       var shown = posts();
-      if (shown.length) { url.searchParams.set('posts', shown.map(postNumber).join(',')); }
+      if (shown.length) {
+        asks.posts = shown.map(postNumber).join(',');
+        var told = heard(list);
+        asks.told = shown.map(function (item) { return told[postNumber(item)] || ''; }).join(',');
+      }
       var open = shown.filter(function (item) { return item.querySelector('.rz-post-replies[data-rz-all]'); });
-      if (open.length) { url.searchParams.set('open', open.map(postNumber).join(',')); }
+      if (open.length) { asks.open = open.map(postNumber).join(','); }
       busy = true;
-      window.fetch(url.href, { method: 'GET', credentials: 'include', redirect: 'manual', cache: 'no-store',
-        headers: { 'Accept': 'application/json' } })
+      question(list, address, asks)
         .then(function (response) { busy = false; answered(response); },
-          function () { busy = false; stop(); });
+          function () { busy = false; ended(); });
     }
 
     document.addEventListener('visibilitychange', function () {
@@ -508,16 +556,20 @@
     return true;
   }
 
-  // "See All" pressed: every reply under its post, or the link is followed.
-  function seeAll(link, address) {
+  // "See All" pressed: every reply under its post, or the link is followed; in the feed it is a button, and its form is sent.
+  function seeAll(link, address, list) {
     var item = closest(link, '.rz-post');
-    var failed = function () { window.location.href = link.href; };
-    address.searchParams.set('all', link.getAttribute('data-rz-post'));
-    window.fetch(address.href, { method: 'GET', credentials: 'include', redirect: 'manual', cache: 'no-store', headers: { 'Accept': 'application/json' } })
+    var failed = function () {
+      if (link.href) { window.location.href = link.href; return; }
+      link.setAttribute('data-rz-plain', '');
+      link.click();
+    };
+    question(list, address, { all: link.getAttribute('data-rz-post') })
       .then(feedAnswer).then(function (answer) {
         if (!answer || typeof answer.html !== 'string') { failed(); return; }
         var first = item.querySelectorAll('.rz-post-replies > .rz-comment').length;
         renewPost(item, answer.html);
+        heard(list, postNumber(item), answer.told);
         // The link is gone: the first of the replies that came has the focus in its place.
         var next = item.querySelectorAll('.rz-post-replies > .rz-comment')[first];
         if (next) { next.tabIndex = -1; next.focus({ preventScroll: true }); }
@@ -540,8 +592,8 @@
     if (!address) { return; }
     var heart = closest(e.target, 'button.rz-post-act[name="press"]');
     if (heart && !heart.hasAttribute('data-rz-plain') && pressHeart(heart, address)) { e.preventDefault(); return; }
-    var link = closest(e.target, 'a.rz-post-all');
-    if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); seeAll(link, address); }
+    var link = closest(e.target, '.rz-post-all');
+    if (link && !link.hasAttribute('data-rz-plain') && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); seeAll(link, address, list); }
   });
 
   document.addEventListener('keydown', function (e) {

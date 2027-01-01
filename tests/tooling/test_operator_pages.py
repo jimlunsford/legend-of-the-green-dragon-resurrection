@@ -278,7 +278,7 @@ class OperatorPageTests(unittest.TestCase):
             with self.subTest(label):
                 body = raw.decode('utf-8', errors='replace')
                 self.assertEqual(503, status, body[:2000])
-                for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-petitioncount', 'rz-control', 'rz-strip', 'rz-wayout', 'rz-main-player']:
+                for panel in ['motd.php', 'petition.php', 'mail.php', 'feed.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-petitioncount', 'rz-control', 'rz-strip', 'rz-wayout', 'rz-main-player']:
                     self.assertNotIn(panel, body, panel)
                 for credit in [COPYRIGHT, LICENSE, ATTRIBUTION]:
                     self.assertEqual(1, body.count(credit), body[-3000:])
@@ -345,7 +345,8 @@ class OperatorPageTests(unittest.TestCase):
         # is the 63rd; without a configuration it shows the not-installed page.
         # Maintenance task 25 adds the two crawler responses, even before installation. Maintenance task 37 adds the
         # chat feed, which shows the not-installed page as every page does.
-        self.assertEqual(66, len(entries))
+        # feed.php among them since maintenance task 97.
+        self.assertEqual(67, len(entries))
         self.assertTrue({'robots.php', 'sitemap.php'} <= set(entries))
         with self.tree() as (port, tree, error_log):
             wrong = []

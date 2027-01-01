@@ -624,8 +624,12 @@ call (`docs/UI-DESIGN-SPEC.md`, "Commentary"). Draw no list of lines and no box 
 - **A module that deletes lines of `commentary` itself** has nothing more to do: their likes, their reports and the answers to
   them go at the next daily maintenance, once the line is neither in `commentary` nor in the staff's record of deleted comments.
 - **A comment is taken only from a page that still stands** (`addcommentary()`). Where the player may not speak at the place any
-  more it is refused with 409, what was typed kept. A module that mutes a player (the hook `insertcomment`) takes the box for a reply away too, and a reply sent from
-  an older page is refused with your words (maintenance task 96). Call `viewcommentary()` or `talkform()` on your page as before, and it is right.
+  more it is refused with 409, what was typed kept. A module that mutes a player (the hook `insertcomment`) takes the box for a reply away too. A line and a reply are
+  asked the same questions in the same order, yours first: from a player you mute each is refused with your words, and what was typed is kept.
+  Call `viewcommentary()` or `talkform()` on your page as before, and it is right.
+- **A post from the feed** (`feed.php`, maintenance task 97) is a line like any other: `insertcomment`, `commentary` and `viewcommentary` run for it with the section it
+  goes to. Where that is depends on the page its author stands on. From a page of your module's, with a talk of its own or not, it is the square of the town the player is in
+  (the hook `validlocation`), and the capital's where that square isn't public. A place of yours gets its lines from its own page.
 - **`recentcomments`** keeps its meaning, the time a new day gives it, for your module. The talk no longer reads it, nor does the
   staff's list of bios since maintenance task 76.
 
@@ -925,8 +929,8 @@ hook that fires (above):
 - The `specialtynames` hook and the `clanranks` hook: Accounts' edit form, for the names it shows.
 - The `moderate` hook: Moderation's list of places, to add a module's own comment sections. They stand under "Modules" in its choice
   "Where", and the page shows no section that isn't in the choice (maintenance task 76).
-- The `publicplaces` hook (maintenance task 95): which places to talk are public. What is said at a public place will be in the
-  game's one feed, for every player, when the pages of it come; any player may like and report it, and the living may speak there. Since maintenance task 96 it is also kept
+- The `publicplaces` hook (maintenance task 95): which places to talk are public. What is said at a public place is in the
+  game's one feed (`feed.php`, maintenance task 97) for every player, with your name for the place over its time ("The Old Mill · 9m"); any player may like and report it, and the living may speak there. Since maintenance task 96 it is also kept
   until its author or staff take it down, as long as your module names the place, where the lines of a closed one go after `expirecontent` days. A
   place nobody names is closed: what is said there is for who is shown its page. So name yours only when anybody may read it. The
   hook takes the list, a place's section with its name as plain text, and you give it back with your own added:
@@ -939,8 +943,9 @@ hook that fires (above):
 
   A section is at most 20 letters, digits, `-` or `_`, and the name loses its color codes. The game's own closed places stay closed:
   `superuser`, `shade`, `veterans`, `hunterlodge`, and every section that begins with `clan-` or `pet-` is left out, in capitals or not.
-  What is on the list already can't be renamed or taken out. The five public places of the game are `village`, `inn`, `gardens`, `motd`
-  and `waiting`; `darkhorse` and the four races' villages are on it while their module names them through the `moderate` hook.
+  What is on the list already can't be renamed or taken out, in capitals or not. The public places of the game are `village`, `inn`, `gardens`, `motd`
+  and `waiting`, and since maintenance task 97 eight pages that show no talk, where a post from the feed goes while its author is there: `at-forest`, `at-healer`,
+  `at-bank`, `at-weapons`, `at-armor`, `at-stables`, `at-training` and `at-mercenaries`; `darkhorse` and the four races' villages are on it while their module names them through the `moderate` hook.
 - The `moderatepages` hook (maintenance task 41): a staff page of the module's own for moderation, with how many reports
   wait on it. Add one entry under your module's own name:
 

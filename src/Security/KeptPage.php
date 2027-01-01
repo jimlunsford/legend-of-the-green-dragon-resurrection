@@ -23,7 +23,8 @@ require_once __DIR__ . '/ActionToken.php';
  *
  * Mail's control and the Message of the day's say something of the moment (Maintenance task 70): how many letters are new,
  * and whether an item is unread. In the copy a marker stands for each, and when the page is shown again it is filled with
- * the control of that moment. The marker holds the control as the page showed it, so that staff see the page as it was.
+ * the control of that moment. The marker holds the control as the page showed it, so that staff see the page as it was; but the feed's
+ * (Maintenance task 97), whose number is the player's alone, without it.
  */
 final class KeptPage
 {
@@ -37,13 +38,14 @@ final class KeptPage
     /**
      * The copy of $page to keep: every token of $state replaced by its marker, and every mark of $marks by its own.
      * @param array<string, mixed> $state the session ($_SESSION)
-     * @param array<string, string> $marks each mark the page shows, its HTML => its name
+     * @param array<string, string|array{0: string, 1: string}> $marks each mark the page shows, its HTML => its name, or its name and the HTML to keep of it
      */
     public static function keep(string $page, array $state, array $marks = []): string
     {
         $replace = [];
         foreach ($marks as $html => $mark) {
-            if ($html !== '') $replace[$html] = '<!--rz-kept-mark:' . $mark . ':' . base64_encode($html) . '-->';
+            [$name, $keep] = is_array($mark) ? $mark : [$mark, $html];
+            if ($html !== '') $replace[$html] = '<!--rz-kept-mark:' . $name . ':' . base64_encode($keep) . '-->';
         }
         if (isset($state['csrf']) && is_string($state['csrf']) && preg_match('/\A[a-f0-9]{64}\z/', $state['csrf'])) {
             $replace[$state['csrf']] = self::CSRF_MARKER;

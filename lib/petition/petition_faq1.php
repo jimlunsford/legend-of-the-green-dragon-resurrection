@@ -86,7 +86,12 @@ resurrection_help_say($asked, "Our leaders and officers are among the mightiest 
 resurrection_help_ask($asked, "`^18. I am so confused! What is going on in the village square/Garden/Inn/etc.?`n");
 resurrection_help_say($asked, "`@A hubbub.`n");
 resurrection_help_say($asked, "The fact is that because there's so many people, there can be several conversations happening at once in any given area.");
-resurrection_help_say($asked, "Also, the thing to understand is that people type at different speeds, so an answer often stands several lines under what it answers.");
+resurrection_help_say($asked, "Answers stand right under the post they answer, so you can follow one conversation at a time.");
 resurrection_help_say($asked, "Not to worry, though. Don't be shy, join in!`n`n");
+resurrection_help_ask($asked, "`^19. What's the Feed?`n");
+resurrection_help_say($asked, "`@It's The Crier's Board: everything players say in the open, all in one place, the newest first.`n");
+resurrection_help_say($asked, "Once you're signed in it's at the top of every page, or at the bottom on a phone.");
+resurrection_help_say($asked, "You can post there, like and answer what others say, and follow the players you want to hear from.");
+resurrection_help_say($asked, "A number on it says how many new replies your own posts have.`n`n");
 rawoutput(resurrection_help_questions($asked, true));
 ?>

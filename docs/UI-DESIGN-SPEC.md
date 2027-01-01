@@ -284,8 +284,8 @@ has between `{navstart}` and `{navend}` to `{pagemenu}`, inside `<main>`, and gi
 the columns stack content first: the page title, scene, story and forms, then the page's navs, then the character panel,
 then the More section, then the footer. The order is the stylesheet's (`order` below `--breakpoint-stack`); the page's
 source keeps the desktop order, nav column first, with the skip link. (Signed in too until maintenance task 47: above.) Signed out, a page with a way out keeps its title and that control in one row (maintenance task 49: above). Below `--breakpoint-phone` the signed-in header
-is the compact phone header, the navs are tiles, and a bottom tab bar (`--header`) has up to four tabs: Go, Talk,
-Character, More (their order approved by Jim on 2026-12-22, maintenance task 47; before: Go, Character, Talk, More; Jim, 2026-10-31: in-page anchors, never links to other pages; see Components, "Tab bar"). The mockup's
+is the compact phone header, the navs are tiles, and a bottom tab bar (`--header`) has up to four tabs: Go, Feed,
+Character, More (Feed since maintenance task 97, where Talk stood; their order approved by Jim on 2026-12-22, maintenance task 47; before: Go, Character, Talk, More; Jim, 2026-10-31: in-page anchors, never links to other pages, which still holds for all but Feed, whose page opens outside forced navigation; see Components, "Tab bar"). The mockup's
 "Village" tab is not used: a fixed link to the village would break forced navigation in a fight, a shop or the
 graveyard. Between `--breakpoint-phone` and `--breakpoint-stack` (a tablet) the same stacking order with the desktop
 header, the strip under it when signed in (see Components, "Strip"), nav rows and no tab bar. The page never scrolls sideways at 320px or wider; wide tables scroll inside their
@@ -823,15 +823,16 @@ query, so the template writes the two breakpoints as literals equal to these tok
   fill, 1px `--border` top, the safe area (`env(safe-area-inset-bottom)`) added below it. Its tabs share the width
   equally, each `--tab-height` (52px) tall: an icon over its word (approved by Jim on 2026-12-22, maintenance task 47;
   before: the word alone), `--icon-size-tab` (22px), 2px above it, in the header controls' line style (24px grid, 1.8
-  stroke, `currentColor`), decorative: a signpost, a speech bubble, a person, three lines. The label `--size-small` (13px, the floor: the mockup's 12px would break it)
+  stroke, `currentColor`), decorative: a signpost, two speech bubbles (the feed's, maintenance task 97; one until then, for Talk), a person, three lines. The label `--size-small` (13px, the floor: the mockup's 12px would break it)
   Inter 700, `--muted`; the tab whose section is in view is `--accent` (`rz-tab-current`, `aria-current`,
-  marked by the static `assets/ui/tabs.js`; every tab works without it). The tabs are anchors on the page, so forced
+  marked by the static `assets/ui/tabs.js`; every tab works without it). The tabs but Feed are anchors on the page, so forced
   navigation is never broken:
   - **Go**: the page's navs (`#rz-nav`), only when the page shows the nav column (not in a forest fight, nor on a page
     whose only link is its way out). In the village it leads to the map (`#rz-map`; maintenance task 56).
-  - **Talk**: the page's first commentary (`#rz-talk`, an empty anchor `viewcommentary()` prints before it), only when
-    the page rendered commentary. Before Character since maintenance task 47 (approved by Jim on 2026-12-22; after it
-    until then): the tabs are in the page's order.
+  - **Feed** (approved by Jim on 2027-01-01, maintenance task 97): a link to the feed (`feed.php`), only signed in, on every page with the bar. A player's
+    new replies stand at its icon in Mail's circle (`.rz-tabmark`: 17px, `--accent` fill, `--ground` text), none at zero, and a screen reader hears "Feed: 2 new
+    replies". On the feed it is the marked tab, however far down the page is. Until then **Talk** stood here: the page's first commentary (`#rz-talk`, an empty anchor
+    `viewcommentary()` prints before it, which is there still), only when the page rendered commentary.
   - **Character**: the character panel (`#rz-character`), only signed in.
   - **More**: the More section (`#rz-more`), always.
 
@@ -1339,7 +1340,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   none. A new day during the visit does not move it, the next sign-in does. It is no comment: the `viewcommentary` hook does
   not get it.
 
-  Live updates (Jim, 2026-12-19, maintenance task 37). Where scripts run, new comments appear without a reload, from
+  Live updates (Jim, 2026-12-19, maintenance task 37). The feed fills the same way ("The feed", below). Where scripts run, new comments appear without a reload, from
   the game's own script file (`assets/ui/behaviors.js`) within the content security policy; without scripts
   Refresh shows them. The newest page of a section's list (no `comscroll`, or 0, and no
   `cid`), for a signed-in player and not on the moderation pages, names its feed on the list: `data-rz-feed`
@@ -1354,8 +1355,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
   open page within one round. The `viewcommentary` hook runs on what the answer has as on the page. When more than 25 are waiting the script adds none and shows one
   line after the list, "New messages are waiting." with a Refresh link of its own (`data-rz-feed-refresh`; the pager's until maintenance task 96)
   as a button (`p.rz-comment-waiting`), and stops.
+  Since maintenance task 97 the script says what it shows (`data-rz-feed-told`: for each post 12 letters made of its words, likes, replies and buttons, never of its
+  age), and the answer leaves out each post that is the same, so an answer with nothing new is under 100 bytes (before: every shown post's markup each time).
   It stops on any answer but a 200 or a 429 (whose Retry-After it waits), on a network error and after 15 minutes
-  without a key press, click or touch; a hidden tab does not ask, and shown again it asks once. The list gets
+  without a key press, click or touch; a hidden tab does not ask, and shown again it asks once. Once it has stopped for good the page says so over the posts:
+  "New messages have stopped coming in." with Refresh beside it, in the same line's look (maintenance task 97; until then it stopped without a word). The list gets
   `aria-live="polite"` and `aria-relevant="additions"` when the feed starts, so a screen reader reads each new row
   without moving the focus. No inline script or style, no `eval`; the markup from the feed's JSON is the one
   `innerHTML` the feed writes.
@@ -2255,6 +2259,8 @@ windows' frame).
 - **They open in the same tab**, on a desktop too: every link and key to one is an ordinary one, a module's own among
   them (`resurrection_paper_address()`). What still opens a window: the translator's tool, a link of a host's own module,
   and the links to other sites, which open a tab.
+- **The feed** (`feed.php`) and a player's page opened from it (`bio.php?...&from=feed`) are papers since maintenance task 97 ("The feed", below), with a picture
+  and with ways out of their own: "The Game" and "The Crier's Board".
 - **They change nothing of the page the player left**: not its kept copy, the links it allows or where it leads back to.
   A due new day does not begin there, the confirm-your-address line does not show, and they count for nothing in the page
   statistics, whose line they leave out.
@@ -2263,6 +2269,27 @@ windows' frame).
   answer to a GET (before: "A secret was shown here once" stood in its place).
 - The Message of the Day and asking for help have sections of their own since maintenance task 71 (below; before: "as they were");
   the help since task 72 (below; before: "as it was").
+
+### The feed (Maintenance task 97)
+
+Approved by Jim on 2027-01-01, from the drawing (`feed.php`, `lib/feed.php`; before: no page showed what is said everywhere). A paper with the board's scene.
+
+- **Its button** (`.rz-control-feed`): the first of the header's, in the look of Mail's, with two speech bubbles for its icon (24px grid, 1.8 stroke), "Feed", and the
+  number of new replies in Mail's circle, `--accent` while there are any, none at zero. On the feed it is the marked one (`aria-current`, the word and the outline in
+  `--accent`). On a phone it is a tab ("Tab bar"), and the header has Mail alone; a staff page, which has no bar, keeps both in its header. A visitor has none, and neither have a popup, an operator page and the safe frame's
+  signed-out page. A template without a place for it (`{feed}`, a host's own) has it beside Mail's.
+- **The page**: "The Crier's Board", with "The Game" beside it. In this order: the box, the tabs, the posts, the foot, and on Everyone Barnaby's story whole
+  (`.rz-shop-story`); then "Players You Blocked", a quiet link.
+- **The box** (`.rz-feedbox`): "Say something from **Degolburg Square**", in `--muted` with the place in `--text`, the 44px input and Post, one row on a phone too. The dead have one
+  line in its place (`.rz-feed-dead`): "The dead can read and like here. You can post once you're alive again."
+- **The four tabs** (`.rz-feedtabs`): Everyone, Following, Replies and Yours, outlined buttons 44px tall, the open one in `--accent`; "Replies" has the number of new ones. At
+  320px they stay in one row, with less room at each side.
+- **A post** is the talk's ("The post", above) with one more line under the name (`p.rz-post-from`, `--muted`, 13px): the place and the time, "The Forest · 25m". A reply has
+  its time alone. The portrait is a link too, to the player's page (`a.rz-post-face`). "See All 3 Replies" is a button. No line stands between new and old.
+- **Following** has under its posts "Players You Follow" (`h2.rz-feed-head`): a row each as every list of players has it, by name, with Unfollow. **Players You Blocked** is a page of its own
+  with the same rows and Unblock, and "The Crier's Board" beside its title.
+- **With nothing to show** (`.rz-feed-none`), a short line in `--muted` says what will stand there.
+- **What a press says** stands over the post it was about, where the page opens (`li.rz-feed-said`, `#rz-feed-at`), and over the box where there is none.
 
 ### Your mail (Maintenance task 70)
 

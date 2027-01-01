@@ -593,6 +593,10 @@ return array(
 			// The post a reply answers, 0 for a post (maintenance task 95, lib/posts.php).
 			'name'=>'parent', 'type'=>'int(11) unsigned', 'default'=>'0'
 			),
+		'answered'=>array(
+			// Whose post a reply answers, 0 for a post (maintenance task 97, upgrades/0020-the-feed.php, lib/feed.php).
+			'name'=>'answered', 'type'=>'int(11) unsigned', 'default'=>'0'
+			),
 		'key-PRIMARY'=>array(
 			'name'=>'PRIMARY',
 			'type'=>'primary key',
@@ -610,6 +614,9 @@ return array(
 			),
 		'key-author'=>array(
 			'name'=>'author', 'type'=>'key', 'columns'=>'author,parent'
+			),
+		'key-answered'=>array(
+			'name'=>'answered', 'type'=>'key', 'columns'=>'answered,commentid'
 			)
 		),
 	'creatures'=>array(

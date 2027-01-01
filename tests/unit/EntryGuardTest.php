@@ -68,7 +68,9 @@ final class EntryGuardTest extends TestCase
         self::assertContains('sitemap.php', $entries);
         // Maintenance task 37: the chat feed.
         self::assertContains('chatfeed.php', $entries);
-        self::assertCount(68, $entries);
+        // Maintenance task 97: the feed.
+        self::assertContains('feed.php', $entries);
+        self::assertCount(69, $entries);
         // PHPUnit's own entry point.
         self::assertSame(self::DEFINE, $this->firstStatement($root . '/tests/bootstrap.php'));
         self::assertStringContainsString('bootstrap="tests/bootstrap.php"', (string)file_get_contents($root . '/phpunit.xml'));

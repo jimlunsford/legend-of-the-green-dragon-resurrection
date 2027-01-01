@@ -97,7 +97,7 @@ function resurrection_account_mail_schema(): array {
 }
 
 /**
- * The one feed's five tables (maintenance task 95; lib/posts.php): who likes which line, who reported which and why, the times of the
+ * The one feed's tables, five of maintenance task 95 (lib/posts.php) and one of task 97: who likes which line, who reported which and why, the times of the
  * lines their authors took down, and who follows and who blocks whom. The reports', the follows' and the blocks' are The Crier's Board's
  * (modules/criersboard.php), made for the core. upgrades/0018-one-feed-ground.php holds its own literal copy, because a step on main never
  * changes; the columns the talk's own two tables have since then are in lib/all_tables.php.
@@ -142,6 +142,12 @@ function resurrection_posts_schema(): array {
             'blockdate' => ['name' => 'blockdate', 'type' => 'datetime'],
             'key-PRIMARY' => ['name' => 'PRIMARY', 'type' => 'primary key', 'unique' => '1', 'columns' => 'blocker,blocked'],
             'key-blocked' => ['name' => 'blocked', 'type' => 'key', 'columns' => 'blocked,blocker'],
+        ],
+        // The last reply each player has seen (maintenance task 97, upgrades/0020-the-feed.php, lib/feed.php).
+        'account_feed' => [
+            'acctid' => ['name' => 'acctid', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'repliesseen' => ['name' => 'repliesseen', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'key-PRIMARY' => ['name' => 'PRIMARY', 'type' => 'primary key', 'unique' => '1', 'columns' => 'acctid'],
         ],
     ];
 }

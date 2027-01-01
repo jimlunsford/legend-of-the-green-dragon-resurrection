@@ -127,9 +127,11 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   check(`390 x 844: the gold button (${gold}) and the twelfth place (${twelfth}) stand over the tabs (${tabs}); the fifteenth ${last}, the talk ${talk}`, twelfth[1] <= tabs && gold[1] < twelfth[0], true);
   const marked = () => page.$$eval('.rz-tab-current', (all) => all.map((tab) => tab.textContent.trim()));
   check('390: Go is marked when the page opens', await marked(), ['Go']);
-  await page.click('.rz-tabbar a[href="#rz-talk"]');
+  // Feed is a link since maintenance task 97, where Talk stood, so it isn't marked anywhere on this page.
+  check('390: the tabs', await page.$$eval('.rz-tabbar a', (all) => all.map((a) => a.getAttribute('href'))), ['#rz-map', 'feed.php', '#rz-character', '#rz-more']);
+  await page.evaluate(() => { location.hash = 'rz-talk'; });
   await page.waitForTimeout(150);
-  check('390: Talk is marked at the talk', [await marked(), await page.$eval('.rz-talkplace-head', (h) => { const top = h.getBoundingClientRect().top; return top >= 0 && top < 60; })], [['Talk'], true]);
+  check('390: no tab is marked at the talk, which has none of its own', [await marked(), await page.$eval('.rz-talkplace-head', (h) => { const top = h.getBoundingClientRect().top; return top >= 0 && top < 60; })], [[], true]);
   await page.click('.rz-tabbar a[href="#rz-map"]');
   await page.waitForTimeout(150);
   check('390: Go leads to the map', [await marked(), await page.$eval('#rz-map', (e) => Math.round(e.getBoundingClientRect().top))], [['Go'], 12]);
