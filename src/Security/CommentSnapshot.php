@@ -8,14 +8,16 @@ require_once __DIR__ . '/ScalarState.php';
 /**
  * moderatedcomments.comment: the commentary row a moderator removed, with its author's display fields.
  * 1.1.2 wrote two shapes: moderate.php added name, login, clanrank and clanshort; the commentary Del link
- * added name, acctid, clanrank and clanshort. Both read; restore inserts the commentary columns back.
+ * added name, acctid, clanrank and clanshort. Both read; restore inserts the commentary columns back. Since maintenance task
+ * 95 it holds parent too, the post a reply answers; a copy from before has none, and is a post's.
  */
 final class CommentSnapshot
 {
     /** moderatedcomments.comment is TEXT. */
     public const MAX_BYTES = 65535;
     private const COMMENTARY = ['commentid', 'section', 'author', 'comment', 'postdate'];
-    private const AUTHOR = ['name', 'login', 'acctid', 'clanrank', 'clanshort'];
+    /** What a copy may have beside them: the post a reply answers, and its author's fields. */
+    private const BESIDE = ['parent', 'name', 'login', 'acctid', 'clanrank', 'clanshort'];
 
     /** @param array<string, mixed> $comment */
     public static function encode(array $comment): string
@@ -52,13 +54,14 @@ final class CommentSnapshot
     {
         if (!is_array($value)) throw new \DomainException('Invalid comment snapshot.');
         $keys = array_keys($value);
-        if (array_diff(self::COMMENTARY, $keys) !== [] || array_diff($keys, [...self::COMMENTARY, ...self::AUTHOR]) !== []) {
+        if (array_diff(self::COMMENTARY, $keys) !== [] || array_diff($keys, [...self::COMMENTARY, ...self::BESIDE]) !== []) {
             throw new \DomainException('Invalid comment snapshot fields.');
         }
         self::id($value['commentid'], 1);
         self::id($value['author'], 0);
-        // commentary.section is varchar(20) NULL, comment varchar(200): restore must fit them.
-        if (($value['section'] !== null && !self::text($value['section'], 20)) || !self::text($value['comment'], 200) ||
+        if (array_key_exists('parent', $value)) self::id($value['parent'], 0);
+        // commentary.section is varchar(20) NULL, comment varchar(400): restore must fit them.
+        if (($value['section'] !== null && !self::text($value['section'], 20)) || !self::text($value['comment'], 400) ||
             ($value['postdate'] !== null && (!is_string($value['postdate']) ||
                 !preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\z/', $value['postdate'])))) {
             throw new \DomainException('Invalid comment snapshot value.');

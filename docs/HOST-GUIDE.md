@@ -595,7 +595,8 @@ A character is deleted by its player (Preferences, while **Players may delete th
 on), by an administrator in Accounts, or by character expiration. All three take the same path, in one database
 transaction:
 
-- **Deleted:** the account and what exists only about the player: its saved page, comments, mail sent and received,
+- **Deleted:** the account and what exists only about the player: its saved page, comments with every answer to them, its
+  likes, reports, follows and blocks, mail sent and received,
   news lines, module preferences, account mail links, debug log lines, poll votes, its petitions with the staff's
   discussion of them, and its account mail log rows older than a day. The rows from the last day lose the account but
   still count toward the sign-up and account mail limits, and daily maintenance deletes them at 30 days.
@@ -1131,8 +1132,13 @@ days), shows no privacy notice and has no export of a player's data.
 | Sign-in name, character name, password (bcrypt hash only), email address and whether it is verified, sign-up date, last time on, the bio, the character's sex (a game choice), who referred the player, contributor points, preferences | `accounts` | until the character is deleted or expires: after 45 days without signing in, 10 for a character still at level 1, 1 for an account never signed in to (Settings, Sign-ups and accounts: `expireoldacct`, `expirenewacct`, `expiretrashacct`); an account with the flag "The account never expires" stays | deleting the character; character expiration |
 | The last network address the account came from (`lastip`, each request) and its browser ID (`uniqueid`, the `lgi` cookie's value) | `accounts` | as the account | as the account |
 | The last page the player saw, as the game drew it | `accounts_output` | as the account | as the account |
-| Comments, with author and time | `commentary` | 180 days (`expirecontent`) | daily maintenance; deleting the character deletes its comments |
-| Comments staff deleted, kept so staff can see and restore them, with the author's name and sign-in name | `moderatedcomments` | 180 days (`expirecontent`) | daily maintenance; restoring the comment; deleting the character replaces the author with "Deleted character" |
+| Comments, with author and time, and which comment one answers | `commentary` | 180 days (`expirecontent`) | daily maintenance; deleting the character deletes its comments and every answer to them |
+| Who likes which comment, and since when | `commentary_likes` | as long as the comment, or the staff's record of it | the player taking the like back; daily maintenance, once the comment is gone; deleting the character |
+| Which comment a player reported, the reason typed, the date, and the staff member who closed the report | `commentary_reports` | as long as the comment, or the staff's record of it | daily maintenance, once the comment is gone; its author taking the comment down; deleting the character |
+| When a player posted a comment they took down since, for the limit on comments | `commentary_taken` | an hour, until the next daily maintenance | daily maintenance; deleting the character |
+| Who follows whom, and since when | `account_follows` | until the player stops, either blocks the other, or either character is deleted | the player; deleting either character |
+| Who blocks whom, and since when | `account_blocks` | until the player stops, or either character is deleted | the player; deleting either character |
+| Comments staff deleted, kept so staff can see and restore them, and comments their author took down while they were reported, kept so staff can see them, with the author's name and sign-in name | `moderatedcomments` | 180 days (`expirecontent`) | daily maintenance; restoring the comment; deleting the character replaces the author with "Deleted character" |
 | Player mail, sent and received | `mail` | 14 days (`oldmail`) | daily maintenance; deleting the character deletes what it sent and received |
 | Petitions: the text, the name and email typed into the form, the account, the network address, the page the player was on, and the staff's discussion | `petitions`, and `commentary` for the discussion | an open petition until staff close it; a closed one 7 days | daily maintenance (closed for 7 days); deleting the character deletes the petitions it filed |
 | The debug log: a player's gold, gems, gear, staff edits to the account and bans entered | `debuglog` | a tenth of `expirecontent`: 18 days by default | daily maintenance; deleting the character deletes its own lines |
@@ -1151,7 +1157,9 @@ days), shows no privacy notice and has no export of a player's data.
 | The session cookie and the form cookie (`rzform`, 2 hours, for a visitor's forms before signing in); `setup.php`'s own session (`rzsetup`) while you install | the visitor's browser; a session file on your server for a signed-in player (section 1) | the session: until sign-out or time-out, and the file until the session folder's cleanup | sign-out; the session folder's cleanup |
 
 The cleanups of comments, deleted comments, the debug log and the game log run only while `expirecontent` is above 0;
-at 0 those are kept until someone deletes them. Daily maintenance must run for any of these cleanups (section 7).
+at 0 those are kept until someone deletes them. What hangs on a comment that is gone goes at either setting.
+The likes, reports, follows and blocks are empty until the pages that use them come (maintenance task 95 made only the
+tables). Daily maintenance must run for any of these cleanups (section 7).
 
 **Deleting a player's data.** The game removes a player's data by deleting the character: the player does it in
 Preferences while **Players may delete their own character** (`selfdelete`) is on (off after the install), or staff

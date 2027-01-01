@@ -7,6 +7,7 @@ require_once __DIR__ . '/../src/Compatibility/array_cursor.php';
 require_once("lib/datetime.php");
 require_once("lib/sanitize.php");
 require_once("lib/http.php");
+require_once __DIR__ . '/posts.php';
 
 /** The reason a quick ban gives when the moderator writes none (Jim's decision of 2026-12-03, maintenance task 15). */
 const RESURRECTION_QUICK_BAN_REASON = "Banned for 3 days for comments that broke the game's rules.";
@@ -401,6 +402,11 @@ function addcommentary() {
         $talkline = $_SESSION['commentary_sections'][$section]['talkline'];
         $schema = $_SESSION['commentary_sections'][$section]['schema'];
     } catch (DomainException|InvalidArgumentException $error) { resurrection_commentary_refuse(400, 'Invalid comment.'); }
+    // A line goes only where its page still stands (maintenance task 95; lib/posts.php).
+    if (!resurrection_may_speak($section)) {
+        $message = 'Your comment was not posted: the page you wrote it on is out of date. Go back to it and send it again. Nothing was changed.';
+        resurrection_commentary_refuse_anywhere(409, $message, 'Commentary', $message, $comment === '' ? [] : [['Your comment, not posted:', $comment]]);
+    }
 
 	if (array_key_exists('commentcounter',$session) &&
 			$session['commentcounter']==$counter) {
@@ -424,16 +430,19 @@ function injectsystemcomment($section,$comment) {
 	injectrawcomment($section,0,$comment);
 }
 
-function injectrawcomment($section, $author, $comment)
+/** $parent is the post the line answers, 0 for a post (maintenance task 95). Gives the line's number. */
+function injectrawcomment($section, $author, $comment, int $parent = 0): int
 {
     if (!preg_match('/\\A[A-Za-z0-9_-]{1,20}\\z/', $section) || mb_strlen($comment, 'UTF-8') > 200) {
         throw new InvalidArgumentException('Invalid commentary section or length.');
     }
-    db_query('INSERT INTO ' . db_prefix('commentary') . ' (postdate,section,author,comment) VALUES (?,?,?,?)', true,
-        [date('Y-m-d H:i:s'), $section, (int)$author, $comment]);
+    db_query('INSERT INTO ' . db_prefix('commentary') . ' (postdate,section,author,comment,parent) VALUES (?,?,?,?,?)', true,
+        [date('Y-m-d H:i:s'), $section, (int)$author, $comment, $parent]);
+    $id = (int)db_insert_id();
 	invalidatedatacache("comments-{$section}");
 	// invalidate moderation screen also.
 	invalidatedatacache("comments-or11");
+    return $id;
 }
 
 /**
@@ -488,6 +497,52 @@ function resurrection_comment_kept(string $line): string {
 	return $kept;
 }
 
+/**
+ * What a line of talk gets before it is kept: the line breaks out, the word filter, the colors past maxcolors out, what a module makes of it
+ * (the hook commentary), a long run broken, the place's verb round it, and the cut. $talkline is the place's verb, looked
+ * up in $schema; with null, a reply's (resurrection_post_reply(), lib/posts.php), there is none, and the line stands as it was said. One
+ * function for both since maintenance task 95; until then it was injectcommentary()'s.
+ */
+function resurrection_comment_treated($comment, $talkline = null, $schema = false): string {
+	$colorcount = 0;
+	$verb = $talkline !== null;
+	tlschema("commentary");
+	$commentary = str_replace("`n","",soap($comment));
+	$y = strlen($commentary);
+	for ($x=0;$x<$y;$x++){
+		if (substr($commentary,$x,1)=="`"){
+			$colorcount++;
+			if ($colorcount>=getsetting("maxcolors",10)){
+				$commentary = substr($commentary,0,$x).color_sanitize(substr($commentary,$x));
+				$x=$y;
+			}
+			$x++;
+		}
+	}
+
+	$args = array('commentline'=>$commentary, 'commenttalk'=>$talkline ?? "says");
+	$args = modulehook("commentary", $args);
+	$commentary = $args['commentline'];
+	if ($verb) {
+		tlschema($schema);
+		$talkline = translate_inline($args['commenttalk']);
+		tlschema();
+	}
+
+	$commentary = resurrection_comment_broken((string)$commentary);
+	// Bind the raw comment below.
+	// do an emote if the area has a custom talkline and the user
+	// isn't trying to emote already.
+	if ($verb && $talkline!="says" && substr($commentary,0,1)!=":" &&
+			substr($commentary,0,2)!="::" &&
+			substr($commentary,0,3)!="/me" &&
+			substr($commentary,0,5) != "/game") {
+		$commentary = ":`3$talkline, \"`#$commentary`3\"";
+	}
+	tlschema();
+	return resurrection_comment_kept($commentary);
+}
+
 function injectcommentary($section, $talkline, $comment, $schema=false) {
 	global $session,$doublepost, $translation_namespace;
 	if ($schema===false) $schema=$translation_namespace;
@@ -496,40 +551,8 @@ function injectcommentary($section, $talkline, $comment, $schema=false) {
 	tlschema("commentary");
 	$doublepost=0;
 	$emptypost = 0;
-	$colorcount = 0;
 	if ($comment !="") {
-		$commentary = str_replace("`n","",soap($comment));
-		$y = strlen($commentary);
-		for ($x=0;$x<$y;$x++){
-			if (substr($commentary,$x,1)=="`"){
-				$colorcount++;
-				if ($colorcount>=getsetting("maxcolors",10)){
-					$commentary = substr($commentary,0,$x).color_sanitize(substr($commentary,$x));
-					$x=$y;
-				}
-				$x++;
-			}
-		}
-
-		$args = array('commentline'=>$commentary, 'commenttalk'=>$talkline);
-		$args = modulehook("commentary", $args);
-		$commentary = $args['commentline'];
-		$talkline = $args['commenttalk'];
-		tlschema($schema);
-		$talkline = translate_inline($talkline);
-		tlschema();
-
-		$commentary = resurrection_comment_broken((string)$commentary);
-		// Bind the raw comment below.
-		// do an emote if the area has a custom talkline and the user
-		// isn't trying to emote already.
-		if ($talkline!="says" && substr($commentary,0,1)!=":" &&
-				substr($commentary,0,2)!="::" &&
-				substr($commentary,0,3)!="/me" &&
-				substr($commentary,0,5) != "/game") {
-			$commentary = ":`3$talkline, \"`#$commentary`3\"";
-		}
-		$commentary = resurrection_comment_kept($commentary);
+		$commentary = resurrection_comment_treated($comment, (string)$talkline, $schema);
 		if (substr($commentary,0,5)=="/game" && ($session['user']['superuser']&SU_IS_GAMEMASTER)==SU_IS_GAMEMASTER) {
 			//handle game master inserts now, allow double posts
 			injectsystemcomment($section,$commentary);
@@ -630,13 +653,9 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 
 	if ($com > 0 || $cid > 0) {
 		// Find newly added comments.
-		$sql = "SELECT COUNT(commentid) AS newadded FROM " .
-			db_prefix("commentary") . " LEFT JOIN " .
-			db_prefix("accounts") . " ON " .
-			db_prefix("accounts") . ".acctid = " .
-			db_prefix("commentary"). ".author WHERE section=? AND " .
-			"(".db_prefix("accounts").".locked=0 or ".db_prefix('accounts').".locked is null) AND commentid > '$cid'";
-		$result = db_query($sql, true, [$section]);
+		$sql = "SELECT COUNT(c.commentid) AS newadded FROM " . resurrection_posts_from() .
+			" WHERE " . resurrection_posts_shown() . " AND " . RESURRECTION_POSTS_ALONE . " AND c.section=? AND c.commentid > '$cid'";
+		$result = db_query($sql, true, [...resurrection_posts_reader(), $section]);
 		$row = db_fetch_assoc($result);
 		$newadded = $row['newadded'];
 	} else {
@@ -645,46 +664,20 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 
 	$commentbuffer = array();
 	if ($cid == 0) {
-		$sql = "SELECT ". db_prefix("commentary") . ".*, " .
-			db_prefix("accounts").".name, " .
-			db_prefix("accounts").".acctid, " .
-			db_prefix("accounts").".clanrank, " .
-			db_prefix("accounts").".race, " .
-			db_prefix("clans") .  ".clanshort FROM " .
-			db_prefix("commentary") . " LEFT JOIN " .
-			db_prefix("accounts") . " ON " .
-			db_prefix("accounts") .  ".acctid = " .
-			db_prefix("commentary"). ".author LEFT JOIN " .
-			db_prefix("clans") . " ON " .
-			db_prefix("clans") . ".clanid=" .
-			db_prefix("accounts") .
-			".clanid WHERE section=? AND " .
-			"( ".db_prefix("accounts") . ".locked=0 OR ".db_prefix("accounts") .".locked is null ) ".
-			"ORDER BY commentid DESC LIMIT ?,?";
+		$sql = "SELECT c.*, a.name, a.acctid, a.clanrank, a.race, l.clanshort FROM " . resurrection_posts_from() .
+			" LEFT JOIN " . db_prefix("clans") . " AS l ON l.clanid=a.clanid" .
+			" WHERE " . resurrection_posts_shown() . " AND " . RESURRECTION_POSTS_ALONE . " AND c.section=? ORDER BY c.commentid DESC LIMIT ?,?";
 		// Bound: `comscroll` is a request value. 1.1.2 pasted the page times the page size in; a page past PHP's
 		// integer range became a float there and the page failed with a database error. Past the end is empty.
 		// One more than the page shows, only to know whether an older page has any (maintenance task 55).
 		$offset = $com > intdiv(PHP_INT_MAX, $limit) ? PHP_INT_MAX : $com * $limit;
-		$result = db_query($sql, true, [$section, $offset, $limit + 1]);
+		$result = db_query($sql, true, [...resurrection_posts_reader(), $section, $offset, $limit + 1]);
 		while($row = db_fetch_assoc($result)) $commentbuffer[] = $row;
 	} else {
-		$sql = "SELECT " . db_prefix("commentary") . ".*, " .
-			db_prefix("accounts").".name, " .
-			db_prefix("accounts").".acctid, " .
-			db_prefix("accounts").".clanrank, " .
-			db_prefix("accounts").".race, " .
-			db_prefix("clans").".clanshort FROM " .
-			db_prefix("commentary") . " LEFT JOIN " .
-			db_prefix("accounts") . " ON " .
-			db_prefix("accounts") . ".acctid = " .
-			db_prefix("commentary"). ".author LEFT JOIN " .
-			db_prefix("clans") . " ON " . db_prefix("clans") . ".clanid=" .
-			db_prefix("accounts") .
-			".clanid WHERE section=? AND " .
-			"( ".db_prefix("accounts") . ".locked=0 OR ".db_prefix("accounts") .".locked is null ) ".
-			"AND commentid > '$cid' " .
-			"ORDER BY commentid ASC LIMIT $limit";
-		$result = db_query($sql, true, [$section]);
+		$sql = "SELECT c.*, a.name, a.acctid, a.clanrank, a.race, l.clanshort FROM " . resurrection_posts_from() .
+			" LEFT JOIN " . db_prefix("clans") . " AS l ON l.clanid=a.clanid" .
+			" WHERE " . resurrection_posts_shown() . " AND " . RESURRECTION_POSTS_ALONE . " AND c.section=? AND c.commentid > '$cid' ORDER BY c.commentid ASC LIMIT $limit";
+		$result = db_query($sql, true, [...resurrection_posts_reader(), $section]);
 		while ($row = db_fetch_assoc($result)) $commentbuffer[] = $row;
 		$commentbuffer = array_reverse($commentbuffer);
 	}
@@ -696,14 +689,16 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 	if ($rowcount > 0)
 		$session['lastcommentid'] = $commentbuffer[0]['commentid'];
 
+	// The talk was shown to this session, whichever page of it (maintenance task 95, resurrection_talk_grant(), lib/posts.php).
+	resurrection_talk_grant('talk', $section);
+
 	// The chat feed's grant (maintenance task 37): the newest page of a section's list (no comscroll, or 0, and no
 	// cid), shown to a signed-in player, lets this session's script ask chatfeed.php for the section's new comments for
 	// LOGINTIMEOUT seconds (resurrection_commentary_feed()). A list with no box (message "X") records none. The list then
 	// names the feed's address, its newest comment and the page's size (below).
 	$feed = null;
 	if ($com == 0 && $cid == 0 && $message != "X" && !empty($session['loggedin'])) {
-		$_SESSION['commentary_feed'][$section] = time();
-		$_SESSION['commentary_feed_scope'][$section] = resurrection_commentary_feed_scope();
+		resurrection_talk_grant('feed', $section);
 		if ($rowcount > 0) $feed = " data-rz-feed='chatfeed.php?section=" . rawurlencode($section) . "' data-rz-feed-after='"
 			. (int)$commentbuffer[0]['commentid'] . "' data-rz-feed-limit='" . (int)$limit . "'" . resurrection_comment_ago_words();
 	}
@@ -888,16 +883,6 @@ function resurrection_comment_item(mixed $line): string {
 	return preg_replace('/`n\s*\z/', '', (string)$line)."`0";
 }
 
-/**
- * What a chat feed grant is bound to besides its time (maintenance task 37): the player's clan, clan rank and staff
- * flags when the page showed the list. A section's comments are only as private as the page that shows them, and
- * those decide which pages a player sees, so a grant ends when any of them changes.
- */
-function resurrection_commentary_feed_scope(): string {
-	global $session;
-	return (int)($session['user']['clanid'] ?? 0) . ':' . (int)($session['user']['clanrank'] ?? 0) . ':' . (int)($session['user']['superuser'] ?? 0);
-}
-
 /** The most rows one chat feed answer holds (maintenance task 37); "more" says there are others. */
 const RESURRECTION_COMMENTARY_FEED_ROWS = 25;
 
@@ -915,8 +900,8 @@ const RESURRECTION_COMMENTARY_FEED_INTERVAL = 10;
  * of at least 0; 403 for __all__, a section with no grant in the last LOGINTIMEOUT seconds or one whose grant was for
  * another clan, clan rank or staff flags, and a section the blockcommentarea hook blocks; 429 with Retry-After within
  * RESURRECTION_COMMENTARY_FEED_INTERVAL seconds of the section's last answer, which changes nothing; else 200 with
- * {"rows": [{"id", "class", "html"}], "more", "now"}: at most RESURRECTION_COMMENTARY_FEED_ROWS rows, oldest first, from
- * accounts that are not locked, each the page's row (resurrection_comment_row()) with the name unlinked and no
+ * {"rows": [{"id", "class", "html"}], "more", "now"}: at most RESURRECTION_COMMENTARY_FEED_ROWS rows, oldest first, of
+ * what the player sees (resurrection_posts_shown(), lib/posts.php), each the page's row (resurrection_comment_row()) with the name unlinked and no
  * moderator controls, through the viewcommentary hook and appoencode() as the page prints it; and the server's time, by
  * which the script keeps the list's times right (maintenance task 55).
  *
@@ -937,11 +922,7 @@ function resurrection_commentary_feed(string $method, array $query): array {
 	}
 	if (empty($session['loggedin']) || $section === '__all__') return $refuse(403, 'Not available.');
 	$now = time();
-	$granted = $_SESSION['commentary_feed'][$section] ?? null;
-	if (!is_int($granted) || $granted > $now || $now - $granted > (int)getsetting('LOGINTIMEOUT', 900)
-			|| ($_SESSION['commentary_feed_scope'][$section] ?? null) !== resurrection_commentary_feed_scope()) {
-		return $refuse(403, 'Not available.');
-	}
+	if (!resurrection_talk_granted('feed', $section)) return $refuse(403, 'Not available.');
 	$args = modulehook("blockcommentarea", array("section"=>$section));
 	if (isset($args['block']) && ($args['block'] == "yes")) return $refuse(403, 'Not available.');
 	$last = $_SESSION['commentary_feed_answered'][$section] ?? null;
@@ -950,23 +931,10 @@ function resurrection_commentary_feed(string $method, array $query): array {
 	}
 	$_SESSION['commentary_feed_answered'][$section] = $now;
 
-	$sql = "SELECT " . db_prefix("commentary") . ".*, " .
-		db_prefix("accounts").".name, " .
-		db_prefix("accounts").".acctid, " .
-		db_prefix("accounts").".clanrank, " .
-		db_prefix("accounts").".race, " .
-		db_prefix("clans") .  ".clanshort FROM " .
-		db_prefix("commentary") . " LEFT JOIN " .
-		db_prefix("accounts") . " ON " .
-		db_prefix("accounts") .  ".acctid = " .
-		db_prefix("commentary"). ".author LEFT JOIN " .
-		db_prefix("clans") . " ON " .
-		db_prefix("clans") . ".clanid=" .
-		db_prefix("accounts") .
-		".clanid WHERE section=? AND " .
-		"( ".db_prefix("accounts") . ".locked=0 OR ".db_prefix("accounts") .".locked is null ) ".
-		"AND commentid > ? ORDER BY commentid ASC LIMIT ?";
-	$result = db_query($sql, true, [$section, (int)$after, RESURRECTION_COMMENTARY_FEED_ROWS + 1]);
+	$sql = "SELECT c.*, a.name, a.acctid, a.clanrank, a.race, l.clanshort FROM " . resurrection_posts_from() .
+		" LEFT JOIN " . db_prefix("clans") . " AS l ON l.clanid=a.clanid" .
+		" WHERE " . resurrection_posts_shown() . " AND " . RESURRECTION_POSTS_ALONE . " AND c.section=? AND c.commentid > ? ORDER BY c.commentid ASC LIMIT ?";
+	$result = db_query($sql, true, [...resurrection_posts_reader(), $section, (int)$after, RESURRECTION_COMMENTARY_FEED_ROWS + 1]);
 	$found = array();
 	while ($row = db_fetch_assoc($result)) $found[] = $row;
 	db_free_result($result);
@@ -1045,6 +1013,7 @@ function talkform($section,$talkline,$limit=10,$schema=false){
 	output_notl("<form action=\"$req\" method='POST' autocomplete='false' class='rz-talkform'>",true);
     rawoutput(resurrection_csrf_field());
     $_SESSION['commentary_sections'][$section] = ['talkline' => $talkline, 'schema' => $schema];
+    resurrection_talk_grant('box', $section);
 	previewfield("insertcommentary", $session['user']['name'], $talkline, true, array("size"=>"40", "maxlength"=>200-$tll));
 	// A clan's custom say line is player text; the hidden field is informational (the session holds the talk line).
 	rawoutput("<input type='hidden' name='talkline' value='".htmlspecialchars((string)$talkline, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."'>");
@@ -1060,6 +1029,7 @@ function talkform($section,$talkline,$limit=10,$schema=false){
 		output_notl("<select name='section'".resurrection_control_id('commentary-section').">",true);
 		while (list($key,$val)=resurrection_array_next($sections)){
             $_SESSION['commentary_sections'][$key] = ['talkline' => $talkline, 'schema' => $schema];
+            resurrection_talk_grant('box', (string)$key);
 			output_notl("<option value='$key'>$val</option>",true);
 		}
 		output_notl("</select>",true);

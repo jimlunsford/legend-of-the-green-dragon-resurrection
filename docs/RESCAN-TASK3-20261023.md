@@ -390,7 +390,9 @@ are not listed.
 | `lib/commentary.php` | `$cid` | 2 | server | `(int)` of the session's last comment ID. |
 | `lib/commentary.php` | `$limit` | 1 | server | `max(1, min(100, (int)$limit))` of the caller's fixed page size. |
 | `lib/commentary.php` | `max(1, min(100, (int)$limit))` | 1 | server | Integer 1 to 100 from the caller's fixed page size. |
-| `lib/commentary_security.php` | `implode(',', array_fill(0, count($ids), '?'))` | 1 | server | Placeholders, one per comment a press names (`resurrection_comments_theirs()`, maintenance task 89: at most 100 of a page, or the one of "Del"); the numbers are bound. |
+| `lib/commentary.php` | `resurrection_posts_from()` | 4 | server | The tables of the rule for what a player sees (`lib/posts.php`, maintenance task 95): fixed text, each table through `db_prefix()` of a literal name. |
+| `lib/commentary.php` | `resurrection_posts_shown()` | 4 | server | The rule's condition (`lib/posts.php`, maintenance task 95): fixed text, its table through `db_prefix()` of a literal name, and the reader bound. |
+| `lib/commentary_security.php` | `implode(',', array_fill(0, count($ids), '?'))` | 2 | server | Placeholders, one per comment a press names (`resurrection_comments_theirs()`, maintenance task 89: at most 100 of a page, or the one of "Del"); the numbers are bound. Since maintenance task 95 also in the read of whom a ban may meet (`resurrection_moderate_comments()`), of the same numbers, bound. |
 | `lib/configuration_descriptors.php` | `$bounded('oldmail')` | 1 | not SQL | Game Settings' declaration of `oldmail` (Maintenance task 12): its label, "Delete player mail older than this many days", then its bounds from `resurrection_bounded_settings()` (`int,1,3650`), not a query: the scan reads the label's first word as an SQL statement. The file holds no SQL text. |
 | `lib/content_editor.php` | `$lock ? ' FOR UPDATE' : ''` | 1 | server | Fixed lock clause chosen by a boolean argument. |
 | `lib/content_editor.php` | `$shop['id']` | 1 | server | Fixed column (`weaponid` or `armorid`) from `resurrection_equipment_shop()`. |
@@ -469,6 +471,12 @@ are not listed.
 | `lib/player_mail.php` | `$lock ? ' FOR UPDATE' : ''` | 2 | server | Fixed lock clause chosen by a boolean argument. |
 | `lib/player_mail.php` | `$lock ? ' LOCK IN SHARE MODE' : ''` | 1 | server | Fixed lock clause chosen by a boolean argument. |
 | `lib/player_mutation.php` | `implode(',', $sets)` | 1 | server | `db_identifier()` of account columns present in the base row, with placeholders; the values are bound. |
+| `lib/posts.php` | `$column` | 3 | server | A fixed column name from the callers in the same file: `commentid`, or one of `resurrection_posts_sweep()`'s own list (`acctid`, `reporter`, `follower`, `followed`, `blocker`, `blocked`). Maintenance task 95. |
+| `lib/posts.php` | `$statement` | 1 | server | `resurrection_posts_by_number()`'s fixed DELETE head from its callers in the same file, a table through `db_prefix()`. Maintenance task 95. |
+| `lib/posts.php` | `db_prefix($table)` | 4 | server | `db_prefix()` of a fixed table name from `resurrection_posts_sweep()`'s own lists (`commentary_likes`, `commentary_reports`, `account_follows`, `account_blocks`). Maintenance task 95. |
+| `lib/posts.php` | `implode(',', array_fill(0, count($some), '?'))` | 2 | server | Placeholders, one per number of a chunk of at most 500; the numbers are bound. Maintenance task 95. |
+| `lib/posts.php` | `resurrection_posts_from()` | 1 | server | The tables of the rule, as in `lib/commentary.php`. Maintenance task 95. |
+| `lib/posts.php` | `resurrection_posts_shown()` | 1 | server | The rule's condition, as in `lib/commentary.php`. Maintenance task 95. |
 | `lib/pvp_combat.php` | `implode(',',array_fill(0,count($targets),'?'))` | 1 | server | Placeholders, one per opponent on the list, whose account IDs are integers from the database or the checked `name`; they are bound (maintenance task 57). |
 | `lib/pvpsupport.php` | `$badguy['acctid']` | 1 | server | Cast with `(int)` at the top of `pvpdefeat()`. |
 | `lib/pvpsupport.php` | `$winamount` | 1 | server | `round()` of the account's level and gold. |
@@ -564,6 +572,7 @@ are not listed.
 | `upgrades/0008-game-settings-cleanup.php` | `$settings` | 7 | server | `db_identifier(db_prefix('settings'))`, a fixed table name (the step deletes eight literal setting names where present, stores `charset` as `UTF-8`, and replaces `serverlanguages` only where it still holds the old default list, byte for byte; the names and values are literals or bound). |
 | `upgrades/0009-instantexp-stored-as-shown.php` | `db_identifier(db_prefix('settings'))` | 1 | server | `db_identifier()` of a fixed table name (Maintenance task 12: the step stores `0` in the `instantexp` row only where its value is empty; the setting name and both values are literals). |
 | `upgrades/0010-mail-from-name.php` | `db_identifier(db_prefix('settings'))` | 2 | server | `db_identifier()` of a fixed table name (Maintenance task 19: the step looks for the `mailfromname` row and adds it, as the game's name, when it is missing; the name and the value are bound). |
+| `upgrades/0018-one-feed-ground.php` | `db_prefix($table)` | 1 | server | `db_prefix()` of a fixed table name (`commentary` or `moderatedcomments`) from the step's own calls, which read its columns. Maintenance task 95. |
 <!-- /sql-sweep-table -->
 
 ## Acceptance, 2026-10-23

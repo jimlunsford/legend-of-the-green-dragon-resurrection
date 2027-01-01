@@ -211,7 +211,7 @@ A hook not in this list never fires, and a module that registers it is never cal
 `moderatepages`, `modify-armor`, `modify-buff`, `modify-weapon`, `modifyuserview`, `mountfeatures`, `mundanenav`, `newday`,
 `newday-intercept`, `newday-runonce`, `news-intercept`, `notifyuserprefchange`, `onlinecharlist`, `pdkpointrecalc`,
 `petitionform`, `petitions-descriptions`, `player-login`, `player-logout`, `playerportrait`, `pointsdesc`, `potion`,
-`pre-newday`, `pre-travel`, `process-create`, `process-createclan`, `pvpadjust`, `pvpcount`, `pvploss`,
+`pre-newday`, `pre-travel`, `process-create`, `process-createclan`, `publicplaces`, `pvpadjust`, `pvpcount`, `pvploss`,
 `pvpmodifytargets`, `pvpstart`, `pvpwarning`, `pvpwin`, `raceminedeath`, `ramiusfavors`, `rock`, `runevent_{module}`,
 `scene`, `set-specialty`, `setrace`, `shades`, `showformextensions`, `showsettings`, `soberup`, `soldmount`,
 `specialtycolor`, `specialtynames`, `stable-mount`, `stablelocs`, `stables-desc`, `stables-nav`, `stabletext`,
@@ -609,6 +609,16 @@ Since maintenance task 55 a page may put its talk first, and a comment's row has
   the comment's date from the `<time>` element's `datetime`, never from its text.
 - **The `gardens` and `rock` hooks** run after the talk now: what they print stands under the page's story, the last thing on
   the page. Until this task they ran before the talk.
+- **A comment may be an answer to another** since maintenance task 95: `commentary.parent` is the number of the comment it
+  answers, 0 for one that answers nothing. No page writes or shows one yet. A module that reads the lines of `commentary`
+  itself, to show them or to count them, takes those with `parent=0`, so that an answer never stands as a line of its own,
+  and remembers that `comment` can hold 400 letters. What a player sees also leaves out a locked author and, but in Staff Chat and a
+  petition's notes, anyone in a block with the reader: `resurrection_posts_from()` and `resurrection_posts_shown()`
+  (`lib/posts.php`) are that rule, for your own query too.
+- **A module that deletes lines of `commentary` itself** has nothing more to do: their likes, their reports and the answers to
+  them go at the next daily maintenance, once the line is neither in `commentary` nor in the staff's record of deleted comments.
+- **A comment is taken only from a page that still stands** (`addcommentary()`). Where the player may not speak at the place any
+  more it is refused with 409, what was typed kept. Call `viewcommentary()` or `talkform()` on your page as before, and it is right.
 - **`recentcomments`** keeps its meaning, the time a new day gives it, for your module. The talk no longer reads it, nor does the
   staff's list of bios since maintenance task 76.
 
@@ -908,6 +918,21 @@ hook that fires (above):
 - The `specialtynames` hook and the `clanranks` hook: Accounts' edit form, for the names it shows.
 - The `moderate` hook: Moderation's list of places, to add a module's own comment sections. They stand under "Modules" in its choice
   "Where", and the page shows no section that isn't in the choice (maintenance task 76).
+- The `publicplaces` hook (maintenance task 95): which places to talk are public. What is said at a public place will be in the
+  game's one feed, for every player, when the pages of it come; any player may like and report it, and the living may speak there. A
+  place nobody names is closed: what is said there is for who is shown its page. So name yours only when anybody may read it. The
+  hook takes the list, a place's section with its name as plain text, and you give it back with your own added:
+
+  ```php
+  case "publicplaces":
+      $args['mymodule'] = translate_inline("The Old Mill");
+      break;
+  ```
+
+  A section is at most 20 letters, digits, `-` or `_`, and the name loses its color codes. The game's own closed places stay closed:
+  `superuser`, `shade`, `veterans`, `hunterlodge`, and every section that begins with `clan-` or `pet-` is left out, in capitals or not.
+  What is on the list already can't be renamed or taken out. The five public places of the game are `village`, `inn`, `gardens`, `motd`
+  and `waiting`; `darkhorse` and the four races' villages are on it while their module names them through the `moderate` hook.
 - The `moderatepages` hook (maintenance task 41): a staff page of the module's own for moderation, with how many reports
   wait on it. Add one entry under your module's own name:
 
@@ -1043,7 +1068,7 @@ form on such a page.
 **The game's limits on comments and mail** (maintenance task 4). A comment a player posts through the comment form
 (`addcommentary()`) is refused, with nothing stored, once the player has posted the number the `comment_post_limit`
 setting allows within the seconds the `comment_post_window` setting gives; a comment your module stores for the
-player with `injectcommentary()` is not checked, but it is counted among them. A message a player sends from the mail
+player with `injectcommentary()` is not checked, but it is counted among them. So is a comment its author took down since. A message a player sends from the mail
 form is refused over the `mail_send_limit` setting within the `mail_send_window` setting's seconds; mail your module
 sends with `systemmail()` is never refused by that limit, but unless it is the game's own mail (sender 0) it is counted
 for the player whose request sent it. Either way, what your module posts or sends for a player uses up that player's

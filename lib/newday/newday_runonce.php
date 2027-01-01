@@ -80,6 +80,9 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		db_query($sql);
 		gamelog("Deleted ".db_affected_rows()." old moderated comments.","comment expiration");
 	}
+	// What hangs on a line, a record or an account that is gone by now, whatever let it go (maintenance task 95, lib/posts.php).
+	require_once("lib/posts.php");
+	resurrection_posts_sweep();
 	if (strtotime(getsetting("lastdboptimize", date("Y-m-d H:i:s", strtotime("-1 day")))) < strtotime("-1 day"))
 	require_once("lib/newday/dbcleanup.php");
 ?>

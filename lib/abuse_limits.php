@@ -11,8 +11,9 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  *   maintenance task 84 each counts once its form is in order, whether or not it makes an account, and create.php asks
  *   the limit before it does anything else with one.
  * - Commentary: the comments one account has posted in the last comment_post_window seconds (60), every section
- *   together, at most comment_post_limit (6), counted in the commentary table. Moderators (SU_EDIT_COMMENTS) are not
- *   limited. A game master's /game post is stored as the game's own comment (author 0) and is never counted.
+ *   together, at most comment_post_limit (6), counted in the commentary table and, for the lines their author took down, in
+ *   commentary_taken (maintenance task 95). Moderators (SU_EDIT_COMMENTS) are not limited. A game master's /game post is
+ *   stored as the game's own comment (author 0) and is never counted.
  * - Player mail: the messages one account has sent through the mail form in the last mail_send_window seconds (600),
  *   at most mail_send_limit (10), counted in the mail table by its sender (originator) without the game's own mail
  *   (msgfrom '0'). The game's own mail never goes through the mail form, so it is never limited; neither is the abuse
@@ -53,14 +54,16 @@ function resurrection_limit_duration(int $seconds): string {
 /**
  * The seconds an account must wait before its next comment is stored (0: it may post now). Moderators
  * (SU_EDIT_COMMENTS) never wait; for anyone else, the comments stored under the account in the last
- * comment_post_window seconds, every section together, against comment_post_limit.
+ * comment_post_window seconds, every section together, against comment_post_limit. A reply is one of them, and so is a line its author took down
+ * since (commentary_taken, maintenance task 95): taking one down makes no room for another.
  */
 function resurrection_comment_wait(int $acctid, int $superuser, ?int $now = null): int {
     if (($superuser & SU_EDIT_COMMENTS) !== 0 || $acctid < 1) return 0;
     $now ??= time();
     $window = (int)getsetting('comment_post_window', 60);
-    $rows = db_query('SELECT postdate FROM ' . db_prefix('commentary') . ' WHERE author=? AND postdate>? ORDER BY postdate', true,
-        [$acctid, date('Y-m-d H:i:s', $now - $window)]);
+    $from = date('Y-m-d H:i:s', $now - $window);
+    $rows = db_query('SELECT postdate FROM ' . db_prefix('commentary') . ' WHERE author=? AND postdate>? UNION ALL SELECT postdate FROM ' . db_prefix('commentary_taken')
+        . ' WHERE author=? AND postdate>? ORDER BY postdate', true, [$acctid, $from, $acctid, $from]);
     return resurrection_limit_wait(array_map(static fn (array $row): int => (int)strtotime((string)$row['postdate']), $rows),
         (int)getsetting('comment_post_limit', 6), $window, $now);
 }

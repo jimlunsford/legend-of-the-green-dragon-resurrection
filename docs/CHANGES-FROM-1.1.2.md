@@ -3443,3 +3443,23 @@ stays `1.2.0-rc.1`. No page, rule or number of the game changes, and no table, r
 | What | 1.1.2 | Resurrection | Why | Record |
 |---|---|---|---|---|
 | CI (not part of the game) | n/a | Modern core runs PHP 8.5 with MySQL 8.4 alone on a pull request and on a push to `main`, no pair on a merge whose files are exactly those of the merged branch's head, and all three on a pull request that touches the upgrade, the install, the database layer, Composer's files or CI itself, on a push that changes the version, by hand, and each night `main` has moved. The web tests go in ten groups a pair in place of five. The release cut refuses a commit on which a pair's result or Baseline integrity is missing or not green, so all three are still tested before every release | A run took about 47 minutes and ran again after each merge, on the same files; the leg with MySQL was red in every real failure since there have been three. It replaces his decisions of three legs on every pull request and of no sixth shard | `scripts/ci-legs.py`, `.github/workflows/modern-core.yml`, `MAINT92-20270101.md` |
+
+### Maintenance task 95: the ground of the one feed
+
+Jim's decision of 2026-12-31: everything players say in the open becomes one feed. This is its ground, the first of seven tasks
+(`CLAUDE.md`, "The one feed"; `docs/history/maintenance/MAINT95-20270101.md`): the database, the rule for what a player sees, and the
+actions, with no page using them yet. One upgrade step, `0018-one-feed-ground`, and one hook, `publicplaces`. The version stays
+`1.2.0-rc.1`. The pages are as they were but for the first three rows.
+
+| What | Now | Why | Record |
+|---|---|---|---|
+| A comment sent from a page that is out of date | 409, "Your comment was not posted: the page you wrote it on is out of date. Go back to it and send it again. Nothing was changed.", in the game's frame or the paper's, with what was typed kept and the way back to the page. A page of a closed place is out of date once the player's clan, clan rank, staff flags or life changed since it was shown, or after `LOGINTIMEOUT` seconds; the living may speak at a public one whatever changed. A place whose page was never shown is "Invalid comment." (400), as before | A line goes only where its page still stands | `test_one_feed_http.py` |
+| "Put Back" on the Moderation Record, for a line that can't come back | Two more reasons, for one and for many: "1 is a reply to a post that's gone, so it can't be put back." and "1 was taken down by its author, so it can't be put back." | What an answer hangs on can be gone, and a player's own decision stands | `testWhatPutBackRefusesAndWhatItSays`, `test_staff_delete_a_post_with_a_reply_and_likes_and_put_it_back` |
+| The limit on comments | Also counts a comment its author took down since | Taking one down makes no room for another | `testRepliesAndLinesTakenDownCountInTheLimitOfWhichAModeratorIsFree` |
+| What a comment is, in the database | A post, or an answer to one (`commentary.parent`), of up to 400 letters, where 1.1.2's column held 200. The box still takes 200 | Room for 280 letters and a place's verb round them | `testOneFeedStepMakesTheGroundAndKeepsEveryLineAndRecord` |
+| What a player sees of the talk | No line of a locked account, as before; no line across a block, either way, but in Staff Chat and a petition's notes; an answer only while its post is seen. Nobody can block anyone yet | One rule for every page that shows talk | `testTheRuleForEveryPairOfReaderAndAuthorInEveryQueryOfTheTalk` |
+| A deleted character | Their comments go with every answer to them, and with their likes, reports, follows and blocks. 1.1.2 deleted the comments | What exists only about them goes | `test_a_deleted_character_takes_all_of_it` |
+| Daily maintenance | Also takes what hangs on nothing: an answer whose post, and a like or a report whose line, is neither in the talk nor in the record; a follow, a block, a like or a report of an account that is gone; and the times no limit counts any more. It does so with `expirecontent` at 0 too, and the game log says nothing of it | Nothing stays behind | `test_daily_maintenance_takes_what_hangs_on_nothing` |
+| A module's place to talk | Closed, unless the module names it through the new hook `publicplaces`. What is said at a closed place will stay out of the feed | A host's own module decides for its place, and can't open one of the game's closed ones | `testThePublicPlacesAreTheGamesOwnTheBundledModulesWhileTheyAreOnAndWhatAModuleSaysIs` |
+
+New texts, for a translation: the four of "Put Back" under "moderate", and the 409's line, which is looked up on the page the player was on.
