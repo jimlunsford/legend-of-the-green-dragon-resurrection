@@ -3463,3 +3463,35 @@ actions, with no page using them yet. One upgrade step, `0018-one-feed-ground`, 
 | A module's place to talk | Closed, unless the module names it through the new hook `publicplaces`. What is said at a closed place will stay out of the feed | A host's own module decides for its place, and can't open one of the game's closed ones | `testThePublicPlacesAreTheGamesOwnTheBundledModulesWhileTheyAreOnAndWhatAModuleSaysIs` |
 
 New texts, for a translation: the four of "Put Back" under "moderate", and the 409's line, which is looked up on the page the player was on.
+
+### Maintenance task 96: the same post in every chat
+
+The second of the one feed's seven tasks (`CLAUDE.md`, "The one feed"; `docs/history/maintenance/MAINT96-20270101.md`), to the drawing Jim approved.
+Every talk of the game, at fourteen places and in the races' four villages, has the same post, the same box and the same foot; a closed place has them on
+its own page alone. One upgrade step, `0019-half-of-a-place`, and no new setting, hook, module or table. The version stays `1.2.0-rc.1`.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A line of a talk | A line of text | A row: portrait, name, clan, verb, time and words | The same row, with a heart and a bubble under it, each with its count, and three dots at its right. Like and Reply, and behind the dots Follow, Block and Report This, or Take Down on your own. All of it works without a script | What anybody says anywhere can be answered and liked | `test_same_post_http.py` |
+| The order | The newest last, the box under it | The same | The newest first, the box on top of the list | As the feed will have it, and the newest is beside the box | `test_every_place_has_the_same_post_the_same_box_and_the_same_foot` |
+| Answers | None | A table with no page | Under their post, the oldest first, at most 50. One or two are shown whole; from three on the first, and "See All 3 Replies". An answer gets its place's verb, as a line does | One level, so that a talk stays readable | `test_each_press_at_six_places` |
+| The line between new and old | A small picture on each new one | "New since you were here", over the first new one | "Before your last visit", under the last new one. By the same rule; answers don't count | The order is turned round | `test_the_line_stands_under_the_last_new_comment` |
+| The box's button | "Add" | "Send" | "Post". Moderation's box has it too, being the same box | One word for one thing | `test_no_talk_of_its_own.py` |
+| The foot | Links | Older, Refresh and Newer | Older and Newer, and at the right "Powered by Bonumark Stream". Refresh is there only for a browser without scripts | New posts come by themselves | the same |
+| The Dark Horse's tables | "You examine the etchings in the table:", then the talk | The same | "Etchings in the Table", the box "Add your own etching", the talk, then "You examine the etchings in the table." | As every place to talk has it | `test_the_tables_are_the_talk` |
+| The clans' waiting area | Its story, then the talk | The same | "The Waiting Area", the talk, then its story, whole | The same | `test_clan_pages_http.py` |
+| How long a line can be | 200 letters, the place's verb counted in | The same | 280 letters typed, color codes counted, and the verb put round them after that | Jim's rule | `test_the_fiftieth_reply_and_what_280_letters_hold` |
+| Half of a place | A player who wrote half of what a place shows from today had no box (`postinglimit`) | The same, as a switch | Gone, with its setting, its help and its sentences. 6 lines in 60 seconds is the only limit | One limit, which says how long to wait | `testTheOlderLimitsSettingGoesWhateverItHolds`, `TalkTest.php` |
+| How long a line is kept | `expirecontent` days (180) everywhere | The same | At the closed places alone. In the open a line stays until its author or staff take it down, or its author's character is deleted. The setting is named "Delete closed rooms' talk, and news, older than this many days", and its question counts those lines alone | Jim's rule. A bundled module's places are kept with the module off too | `testWhatIsSaidAtAPublicPlaceStaysAndAtAClosedOneGoesWithAge`, `test_what_was_said_in_the_open_stays_and_at_closed_places_goes_with_age` |
+| About This Game | "Days to keep comments and news?" | "Talk and news", 180 days | "Talk in the open", "For good", and "Talk in closed rooms, and news", 180 days | It says what is so | `test_help_and_about_http.py` |
+| A moderator's Del | A link | A button at the row's end | "Delete", among the dots. It does what it did, and the page that comes after is opened anew, so that a reload sends nothing | The dots are where a line's actions are | `test_deleting_from_the_dots` |
+| Taking back | None | None | Take Down asks on a page, with how many answers go with it. Your own line can always be taken down, whoever blocked whom and wherever it was said | It is yours | `test_each_press_at_six_places`, `testTakingDownAPostTakesItsRepliesTheirLikesAndReportsAndTheRecordKeepsWhatWasReported` |
+| Following, blocking, reporting | None | Only on The Crier's Board | From the dots of any line. What a press did stands over the box, with Unfollow or Unblock beside it, once. Follows and blocks show nowhere else but for Unblock on a blocked player's page: the dots always say Follow and Block, and the kept page, the links and the addresses say nothing of whom | Whom a player follows, blocks or reports is theirs alone | `test_nothing_tells_whom_a_player_follows_blocks_or_reports`, `test_a_blocked_players_page` |
+| A line said twice in a row | Dropped | Dropped, compared with the last line of any kind | Compared with the place's last post, answers left out | An answer in between says nothing of it | `testALineSaidTwiceInARowReadsThePostsAlone` |
+| Deleting your character | Comments go | The question says so | It says that the answers to them go too, in its short words and in the exact ones, and so does the staff's question before an account is deleted | It is what happens | `test_deleting_your_own_character_asks_on_a_page_from_the_server` |
+| The chat feed | None | New lines | New posts with every button, and for the posts on the page the buttons, counts and answers as they are now, and which are gone. A heart changes in place | An open page shows a like, an answer, a post taken down and a block within one round | `test_an_open_page_is_told_of_what_everybody_does` |
+| An older page of a long talk | Counted every newer line | The same | Asks only whether there is one more page | In a talk of 34,000 lines that count took 226 ms | the record, section 8 |
+
+Gone from the language of a host's translation, under "commentary": the sentences of the older limit ("Sorry, you've exhausted your posts in this section for now.", "You are out of posts for the time being.", "You'd be out
+of posts if you weren't a superuser or moderator." and "You have ... posts left today"), "New since you were here" but on Moderation's list, "Send" and "Del" but there. New: what the buttons, the line over the box, the two pages and the
+refusals say.

@@ -17,6 +17,8 @@ checkday();
 require_once("lib/return_links.php");
 $ret = httpget('ret');
 $return = resurrection_bio_return($ret);
+// Unblock, pressed here (maintenance task 96).
+resurrection_bio_unblock();
 
 $char = httpget('char');
 // The value is bound as plain text: 1.1.2 pasted it into the SQL. A missing or non-text char finds nobody, as 1.1.2's
@@ -124,6 +126,8 @@ if ($target = db_fetch_assoc($result)) {
   $send = $mine ? "" : "<a href='mail.php?op=write&amp;to={$target['login']}' class='".resurrection_button_class(true)."'>".resurrection_plain_text(translate_inline("Send Mail"))."</a>";
   $acts = resurrection_village_heard(static function () use ($target): void { modulehook("bioactions", $target); });
   if ($send.$acts !== "") rawoutput("<div class='rz-person-acts'>$send$acts</div>");
+  // That the player blocks them, with Unblock: theirs alone, and there, with nothing in it, on every page but their own (maintenance task 96).
+  if (!$mine) resurrection_bio_block($target, $return);
 
   // The numbers: the game's, a module's, then the rest of the game's. The title is one only when the name does not begin with it.
   $facts = array(array(translate_inline("Dragon kills"), number_format((int)$target['dragonkills'])));

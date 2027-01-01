@@ -269,7 +269,7 @@ function resurrection_about_settings(): array {
         'The Bank' => $bank,
         'Mail' => [['Longest letter', $letters === 1 ? $said('about 1 letter') : resurrection_shop_format('about %s letters', [number_format($letters)])],
             ['Letters that fill a mailbox', $now('onlyunreadmails') ? resurrection_shop_format('%s unread', [$number('inboxlimit')]) : $number('inboxlimit')], ['Days a letter is kept', $number('oldmail')]],
-        'How Long Things Are Kept' => [['Talk and news', resurrection_about_days((int)$now('expirecontent'))], ['A character nobody ever played', resurrection_about_days((int)$now('expiretrashacct'))],
+        'How Long Things Are Kept' => [['Talk in the open', $said('For good')], ['Talk in closed rooms, and news', resurrection_about_days((int)$now('expirecontent'))], ['A character nobody ever played', resurrection_about_days((int)$now('expiretrashacct'))],
             ['A character at level 1 with no dragon kills', resurrection_about_days((int)$now('expirenewacct'))], ['Any other character nobody plays', resurrection_about_days((int)$now('expireoldacct'))],
             ["Time until you're logged out", resurrection_shop_format('%s minutes', [resurrection_shop_number(round($minutes, 1))])]],
     ];

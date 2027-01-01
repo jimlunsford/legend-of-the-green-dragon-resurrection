@@ -75,8 +75,6 @@ function resurrection_core_layout(): array {
 		"Comments,subtitle",
 		"soap"=>"Filter bad words,bool",
 		"maxcolors"=>"Color codes allowed in one comment,range,5,40,1",
-		"Two limits keep one player from flooding the comments, and a comment must pass both: the first counts a player's share of the comments a section shows from today, the second counts their comments in every section over time.,note",
-		"postinglimit"=>"Limit a player to half of a section's comments today,bool",
 		// Maintenance task 4 (J3): comments per account over time, in every section (lib/abuse_limits.php); bounded.
 		"comment_post_limit"=>"Comments one player can post in the time below,".$bounded('comment_post_limit'),
 		"comment_post_window"=>"Seconds the comment limit counts back,".$bounded('comment_post_window'),
@@ -207,7 +205,8 @@ function resurrection_core_layout(): array {
 
 		"Housekeeping,title",
 		"Daily maintenance deletes what these allow, at its next run after a change. A lower number deletes more. A save that changes one of them asks first and says how much it would delete.,note",
-		"expirecontent"=>"Delete comments and news older than this many days,int",
+		// Its name has commas, which a declaration can't hold: RESURRECTION_GAME_SETTINGS_NAMES (lib/game_settings.php).
+		"expirecontent"=>"Delete closed rooms' talk and news older than this many days,int",
 		// Maintenance task 12: bounded (lib/settings.php), so mail is always kept at least a day; 0 deleted all of it.
 		"oldmail"=>"Delete player mail older than this many days,".$bounded('oldmail'),
 		"expiretrashacct"=>"Delete accounts never signed in to after this many days,int",
@@ -259,7 +258,7 @@ function resurrection_core_defaults(): array {
 		'allowcreation' => '1', 'signup_hourly' => '5', 'requireemail' => '0', 'requirevalidemail' => '0', 'blockdupeemail' => '0',
 		'selfdelete' => '0', 'edittitles' => '1', 'spaceinname' => '0', 'allowoddadminrenames' => '0',
 		// Chat and player mail
-		'soap' => '1', 'maxcolors' => '10', 'postinglimit' => '1', 'comment_post_limit' => '6', 'comment_post_window' => '60',
+		'soap' => '1', 'maxcolors' => '10', 'comment_post_limit' => '6', 'comment_post_window' => '60',
 		'officermoderate' => '0', 'mailsizelimit' => '1024', 'inboxlimit' => '50', 'onlyunreadmails' => '1', 'mail_send_limit' => '10',
 		'mail_send_window' => '600',
 		'superuseryommessage' => 'Asking an admin for gems, gold, weapons, armor, or anything else which you have not earned will not be honored.  If you are experiencing problems with the game, please use the Petition for Help link instead of contacting an admin directly.',

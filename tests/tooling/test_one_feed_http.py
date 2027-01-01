@@ -6,7 +6,7 @@
 - A deleted character takes their posts with every reply, their likes, reports, follows and blocks.
 - Daily maintenance takes what hangs on nothing, whether or not the game lets old talk go.
 
-No page draws a reply, a like or a follow yet, so these tests put them in the tables. The functions are tests/unit/PostsTest.php's. The fixtures are
+These tests put replies, likes and follows in the tables; the pages that make them are test_same_post_http.py's (maintenance task 96). The functions are tests/unit/PostsTest.php's. The fixtures are
 test_fight_page_http.py's, and how a talk and the staff's rows are read is test_talk_http.py's and test_moderation_pages_http.py's. The commentary
 and the record are this file's own while it runs, and are put back.
 """
@@ -57,7 +57,7 @@ class OneFeedHttpTests(unittest.TestCase):
 
     def setUp(self):
         fights.FightPageHttpTests.__dict__['setUp'](self)
-        for name, value in (('villagechance', 0), ('postinglimit', 1), ('comment_post_limit', 100), ('selfdelete', 1)):
+        for name, value in (('villagechance', 0), ('comment_post_limit', 100), ('selfdelete', 1)):
             self.setting(name, value)
         self.clear()
 
@@ -214,8 +214,10 @@ class OneFeedHttpTests(unittest.TestCase):
         hangs = lambda: (self.pairs('commentary_likes', 'commentid', 'acctid'), self.pairs('commentary_reports', 'commentid', 'reporter'))
         hanging = hangs()
         self.assertEqual((4, 1), tuple(map(len, hanging)))
-        # A player's page shows the posts, and no reply as a line of its own; the staff's list shows every line.
-        self.assertEqual([['The post.', 'Beside it.']], self.shown(self.show(reader, 'village.php')))
+        # A player's page shows the posts, the newest first, and the reply under its own; the staff's list shows every line, as it was said.
+        body = self.show(reader, 'village.php')
+        self.assertEqual([['Beside it.', 'The post.']], self.shown(body))
+        self.assertEqual({post: ['The answer.'], beside: []}, talk.replies(body))
         self.assertEqual(['The post.', 'The answer.', 'Beside it.'], moderation.said(self.show(keeper, 'moderate.php', 'Moderation')))
         body = self.delete(keeper, '', 0, post)
         self.assertEqual(['The answer.', 'Beside it.'], moderation.said(body))
@@ -228,7 +230,7 @@ class OneFeedHttpTests(unittest.TestCase):
         body, says = self.record(keeper, int(kept[0]['modid']))
         self.assertIn('1 line is back in its place.', says)
         self.assertEqual((before, hanging, []), (self.talked(), hangs(), self.query('SELECT modid FROM moderatedcomments')))
-        self.assertEqual([['The post.', 'Beside it.']], self.shown(self.show(reader, 'village.php')))
+        self.assertEqual([['Beside it.', 'The post.']], self.shown(self.show(reader, 'village.php')))
         # A reply deleted comes back to its post, and not without one; what its author took down doesn't come back either.
         self.delete(keeper, '', 0, reply, beside)
         ids = {int(row['commentid']): int(row['modid']) for row in self.query('SELECT modid,commentid FROM moderatedcomments')}
@@ -283,7 +285,8 @@ class OneFeedHttpTests(unittest.TestCase):
             with self.subTest(expirecontent=days):
                 self.setting('expirecontent', days)
                 self.clear()
-                old = self.says('village', me, 'Long ago.', 181 * 1440)
+                # At a closed place: what is said at a public one stays (maintenance task 96).
+                old = self.says('shade', me, 'Long ago.', 181 * 1440)
                 answer = self.reply(old, you, 'Not so long ago.')
                 post = self.says('village', me, 'Today.')
                 fresh = self.reply(post, you, 'Today too.')

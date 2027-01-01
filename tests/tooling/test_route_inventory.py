@@ -249,7 +249,8 @@ class RouteInventoryTests(unittest.TestCase):
         expected = {
             'badword.php?op=add|remove|addgood|removegood': 'CLOSED', 'referers.php?op=rebuild': 'CLOSED',
             'superuser.php?op=newsdelete': 'CLOSED', 'translatortool.php?op=save|del': 'CLOSED', 'untranslated.php?op=save|del|step2': 'CLOSED',
-            'bio.php': 'READ-ONLY', 'gamelog.php': 'READ-ONLY', 'referers.php': 'READ-ONLY', 'superuser.php?op=keepalive': 'READ-ONLY',
+            # Since maintenance task 96 a player takes a block back there, by POST.
+            'bio.php': 'CLOSED', 'gamelog.php': 'READ-ONLY', 'referers.php': 'READ-ONLY', 'superuser.php?op=keepalive': 'READ-ONLY',
             'translatortool.php': 'READ-ONLY', 'translatortool.php?op=list': 'READ-ONLY', 'untranslated.php': 'READ-ONLY',
         }
         for entry, status in expected.items():

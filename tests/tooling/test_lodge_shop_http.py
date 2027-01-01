@@ -581,7 +581,9 @@ class LodgeShopHttpTests(unittest.TestCase):
         body = self.page(moderator.request(*self.form(self.lodge(moderator), NIGHTS)), 200, LODGE)
         self.assertRegex(body, r"data-rz-feed='chatfeed\.php\?section=hunterlodge'")
         self.assertIn('lodge.php?refresh=1', self.allowed(moderator))
-        self.assertEqual(['lodge.php'], [html.unescape(action) for action in re.findall(r'<form action="([^"]+)" method="POST" class="rz-inline">', body)])
+        # Delete is a button of the talk's one form since maintenance task 96, and that form leads to the lodge.
+        self.assertEqual(['lodge.php?comment=1'], [html.unescape(action) for action in re.findall(r"<form id='rz-press-hunterlodge' class='rz-press' method='POST' action='([^']+)' hidden>", body)])
+        self.assertEqual(1, len(re.findall(r"<button type='submit' form='rz-press-hunterlodge' name='removecomment' value='\d+'>Delete</button>", body)))
         self.assertNotIn(NIGHTS + '&', body)
 
     # Where a name shows -----------------------------------------------------------------------------------------------

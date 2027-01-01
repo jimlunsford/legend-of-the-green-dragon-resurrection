@@ -588,29 +588,35 @@ then "What Else He Has", then his talk; a room is one press; the elixirs are row
 
 ### The talk
 
-Since maintenance task 55 a page may put its talk first, and a comment's row has a new look (`docs/UI-DESIGN-SPEC.md`,
-"Commentary").
+Since maintenance task 55 a page may put its talk first, and a comment's row has a new look. Since maintenance task 96 each line of a talk is a post that can be
+liked and answered, its author followed, blocked or reported, the newest on top and the box over it, and a talk of yours gets all of it from the same
+call (`docs/UI-DESIGN-SPEC.md`, "Commentary"). Draw no list of lines and no box of your own.
 
 - **`commentdisplay()`, `viewcommentary()` and `talkform()`** take what they took in 1.1.2, and a page of yours that calls them
-  shows the talk where it did. `viewcommentary()` has two more arguments, the last ones, which a place to talk gives it: leave
-  them out.
+  shows the talk where it did, with the post, its buttons and its foot. `viewcommentary()` has two more arguments, the last ones, which a place to talk gives it: leave
+  them out. `$limit` is how many posts a page shows; a player's share of them is limited no more.
+- **`addcommentary()`** comes first on a page that shows a talk, before `page_header()`, as in 1.1.2: it takes a line, and since maintenance task 96 every press on
+  a post, each a POST to the address your box posts to (`comment=1` added to your page's). After a press it sends the player back to your page with `refresh=1` in the
+  address, or draws a page of its own and ends the request. So let nothing happen on your page before it, and run no event where `comment` or `refresh`
+  is in the address.
 - **`resurrection_talk_place()`** (`lib/commentary.php`) is for a page whose talk is what a player comes for: a heading, the
   talk, and a short line right under the box. Print it first, and your story under it in an `rz-daystory` block. The heading and
   the short line are plain words, translated in your page's namespace; the arguments between them are `commentdisplay()`'s,
   and so are the hooks that run. It answers false where a module closed the talk: then the heading and the line are not there
   either, and your page leaves out what it says of the talk. The line shows only where the box does.
 - **The `viewcommentary` hook** gets each comment once, before it is printed, as `commentline`: the row's own markup, the
-  portrait, then the head line (`.rz-comment-head`: the name, the clan's tag, the area's verb, the time), then the words
-  (`.rz-comment-text`), where an emote's action stands too now, and a moderator's controls at the end. What you return is
+  portrait, then the head line (`.rz-comment-head`: the name, the clan's tag, the area's verb, the time) with the three dots beside it, then the words
+  (`.rz-comment-text`), where an emote's action stands too now, and the buttons. A reply that is shown passes through it once too, after the post it
+  answers, as a row of its own (maintenance task 96). Where a post's replies stand, its row has the comment `<!--rz-post-under-->`, which you leave in. What you return is
   printed. The words and the name hold no color code of the game's any more, only what the player typed: the stylesheet
-  gives them their color. No comment is marked as new. "New since you were here" is an item of the list and no comment, so the
+  gives them their color. No comment is marked as new. "Before your last visit" is an item of the list and no comment, so the
   hook never gets it; a comment that comes in while the page is open does pass through it, as before.
 - **The time in a row** is one number ("9m", "1h", "3d"), and on a page that stays open the game's script writes it anew. Read
   the comment's date from the `<time>` element's `datetime`, never from its text.
 - **The `gardens` and `rock` hooks** run after the talk now: what they print stands under the page's story, the last thing on
   the page. Until this task they ran before the talk.
 - **A comment may be an answer to another** since maintenance task 95: `commentary.parent` is the number of the comment it
-  answers, 0 for one that answers nothing. No page writes or shows one yet. A module that reads the lines of `commentary`
+  answers, 0 for one that answers nothing. Players answer under the post since maintenance task 96, one level deep, at most 50 to a post. A module that reads the lines of `commentary`
   itself, to show them or to count them, takes those with `parent=0`, so that an answer never stands as a line of its own,
   and remembers that `comment` can hold 400 letters. What a player sees also leaves out a locked author and, but in Staff Chat and a
   petition's notes, anyone in a block with the reader: `resurrection_posts_from()` and `resurrection_posts_shown()`
@@ -618,7 +624,8 @@ Since maintenance task 55 a page may put its talk first, and a comment's row has
 - **A module that deletes lines of `commentary` itself** has nothing more to do: their likes, their reports and the answers to
   them go at the next daily maintenance, once the line is neither in `commentary` nor in the staff's record of deleted comments.
 - **A comment is taken only from a page that still stands** (`addcommentary()`). Where the player may not speak at the place any
-  more it is refused with 409, what was typed kept. Call `viewcommentary()` or `talkform()` on your page as before, and it is right.
+  more it is refused with 409, what was typed kept. A module that mutes a player (the hook `insertcomment`) takes the box for a reply away too, and a reply sent from
+  an older page is refused with your words (maintenance task 96). Call `viewcommentary()` or `talkform()` on your page as before, and it is right.
 - **`recentcomments`** keeps its meaning, the time a new day gives it, for your module. The talk no longer reads it, nor does the
   staff's list of bios since maintenance task 76.
 
@@ -919,7 +926,8 @@ hook that fires (above):
 - The `moderate` hook: Moderation's list of places, to add a module's own comment sections. They stand under "Modules" in its choice
   "Where", and the page shows no section that isn't in the choice (maintenance task 76).
 - The `publicplaces` hook (maintenance task 95): which places to talk are public. What is said at a public place will be in the
-  game's one feed, for every player, when the pages of it come; any player may like and report it, and the living may speak there. A
+  game's one feed, for every player, when the pages of it come; any player may like and report it, and the living may speak there. Since maintenance task 96 it is also kept
+  until its author or staff take it down, as long as your module names the place, where the lines of a closed one go after `expirecontent` days. A
   place nobody names is closed: what is said there is for who is shown its page. So name yours only when anybody may read it. The
   hook takes the list, a place's section with its name as plain text, and you give it back with your own added:
 

@@ -48,6 +48,8 @@ final class UpgradeTest extends TestCase
     private const string LONGERVALUES = '- step 0017-longer-values-and-a-comma: Let a setting hold a long text (settings.value) and an account a mount above 255 (accounts.hashorse), and put the space in "Vampirus, the Bat God"';
     /** Step 0018 as the upgrade's list of pending steps has it (Maintenance task 95). */
     private const string ONEFEED = "- step 0018-one-feed-ground: The ground of the one feed: who answers whom (commentary.parent), a line of 400 letters, the record's commentid, author and byauthor, and five tables (commentary_likes, commentary_reports, commentary_taken, account_follows, account_blocks)";
+    /** Step 0019 as the upgrade's list of pending steps has it (Maintenance task 96). */
+    private const string HALF = '- step 0019-half-of-a-place: Delete the setting of the older limit on talk (postinglimit)';
     private static ?string $config = null;
 
     public static function setUpBeforeClass(): void
@@ -142,7 +144,7 @@ final class UpgradeTest extends TestCase
 
     public function testCatalogOrdersStepsByNumberAndChecksTheirFiles(): void
     {
-        self::assertSame(['0001-account-mail', '0002-signin-limits', '0003-utf8-seed-text', '0004-anonymous-form-secret', '0005-abuse-limits', '0006-plain-login-banner', '0007-update-check', '0008-game-settings-cleanup', '0009-instantexp-stored-as-shown', '0010-mail-from-name', '0011-haberdasher', '0012-cities', '0013-gallery', '0014-criersboard', '0015-lodgebook', '0016-ban-address-length', '0017-longer-values-and-a-comma', '0018-one-feed-ground'], StepCatalog::ids(dirname(__DIR__, 2) . '/upgrades'), 'The real steps, in number order (Phase 6 task 13a added the first, task 18\'s fix the second, task 20 the third, Maintenance task 2 the fourth, Maintenance task 4 the fifth, Maintenance task 5 the sixth, Maintenance task 7 the seventh, Maintenance task 11 the eighth, Maintenance task 12 the ninth, Maintenance task 19 the tenth, Maintenance task 26 the eleventh, Maintenance task 28 the twelfth, Maintenance task 31 the thirteenth, Maintenance task 39 the fourteenth, Maintenance task 87 the fifteenth, Maintenance task 77 the sixteenth, Maintenance task 89 the seventeenth).');
+        self::assertSame(['0001-account-mail', '0002-signin-limits', '0003-utf8-seed-text', '0004-anonymous-form-secret', '0005-abuse-limits', '0006-plain-login-banner', '0007-update-check', '0008-game-settings-cleanup', '0009-instantexp-stored-as-shown', '0010-mail-from-name', '0011-haberdasher', '0012-cities', '0013-gallery', '0014-criersboard', '0015-lodgebook', '0016-ban-address-length', '0017-longer-values-and-a-comma', '0018-one-feed-ground', '0019-half-of-a-place'], StepCatalog::ids(dirname(__DIR__, 2) . '/upgrades'), 'The real steps, in number order (Phase 6 task 13a added the first, task 18\'s fix the second, task 20 the third, Maintenance task 2 the fourth, Maintenance task 4 the fifth, Maintenance task 5 the sixth, Maintenance task 7 the seventh, Maintenance task 11 the eighth, Maintenance task 12 the ninth, Maintenance task 19 the tenth, Maintenance task 26 the eleventh, Maintenance task 28 the twelfth, Maintenance task 31 the thirteenth, Maintenance task 39 the fourteenth, Maintenance task 87 the fifteenth, Maintenance task 77 the sixteenth, Maintenance task 89 the seventeenth).');
         self::assertSame(['0001-first', '0002-second', '0010-tenth'], StepCatalog::ids(self::directory('order')));
         $directory = sys_get_temp_dir() . '/resurrection-steps-' . bin2hex(random_bytes(6));
         mkdir($directory, 0700);
@@ -211,7 +213,7 @@ final class UpgradeTest extends TestCase
         $before = resurrection_database_snapshot();
         $refusal = 'Upgrade refused. Take a fresh backup of the database first, then run again with --backup-confirmed. Some upgrade changes cannot be rolled back: MySQL and MariaDB commit a table change the moment it runs, so if an upgrade stops partway, the backup is the way back. To see what would change without changing anything, use --dry-run. The host guide says how to take and restore a backup ("Backups and restore": ' . self::guide() . '#10-backups-and-restore). Nothing was changed.' . "\n";
         self::assertSame([1, '', $refusal], $this->command());
-        $current = "The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.\n";
+        $current = "The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.\n";
         self::assertSame([0, $current, ''], $this->command('--dry-run'));
         self::assertSame([0, $current, ''], $this->command('--backup-confirmed'));
         self::assertSame([1, '', "Upgrade refused. Give --dry-run or --backup-confirmed, not both. Nothing was changed.\n"], $this->command('--dry-run', '--backup-confirmed'));
@@ -280,6 +282,7 @@ final class UpgradeTest extends TestCase
         self::forget(['0002-signin-limits']);
         // And from before 0018 (Maintenance task 95): a talk of posts alone. And from before 0016 (Maintenance task 77): a ban holds 15 letters
         // of an address.
+        self::undoHalf();
         self::undoOneFeed();
         self::undoLongerValues();
         self::undoBanAddress();
@@ -799,6 +802,28 @@ final class UpgradeTest extends TestCase
             $snapshot['rows']['commentary'] = preg_replace('/,"parent":"0"\}\z/', '}', $snapshot['rows']['commentary']);
             $snapshot['rows']['moderatedcomments'] = preg_replace('/,"commentid":"0","author":"0","byauthor":"0"\}\z/', '}', $snapshot['rows']['moderatedcomments']);
         }
+        return self::withoutHalf($snapshot);
+    }
+
+    /** A database from before step 0019 (Maintenance task 96): the older limit's setting, as every install before it stored it, and the step's ledger row removed. */
+    private static function undoHalf(): void
+    {
+        self::assertSame([], db_query("SELECT setting FROM settings WHERE setting='postinglimit'"), 'Fixture invalid: the install has the older limit.');
+        db_query("INSERT INTO settings (setting,value) VALUES ('postinglimit','1')");
+        self::forget(['0019-half-of-a-place']);
+    }
+
+    /** Take away what undoHalf() put back, if a failure left it. */
+    private static function restoreHalf(): void { (StepCatalog::load(dirname(__DIR__, 2) . '/upgrades', '0019-half-of-a-place')['apply'])(); }
+
+    /**
+     * A snapshot without the row step 0019 deletes. Every other row stays.
+     * @param array{tables: array<string, mixed>, rows: array<string, list<string>>} $snapshot
+     * @return array{tables: array<string, mixed>, rows: array<string, list<string>>}
+     */
+    private static function withoutHalf(array $snapshot): array
+    {
+        if (isset($snapshot['rows']['settings'])) $snapshot['rows']['settings'] = array_values(array_filter($snapshot['rows']['settings'], static fn (string $row): bool => !str_contains($row, '"postinglimit"')));
         return $snapshot;
     }
 
@@ -852,13 +877,13 @@ final class UpgradeTest extends TestCase
             self::assertSame('behind', resurrection_database_state());
             self::assertSame(['Pending:', '- step 0001-account-mail: Add account mail: the account_tokens and account_mail_log tables and the accounts.emailverified column',
                 '- step 0002-signin-limits: Add the sign-in limit settings with their defaults: signin_fail_pair, signin_fail_address and signin_fail_account', '- step 0003-utf8-seed-text: Write the UTF-8 text 1.1.2 meant into three seed values: master 5 (Unélith), serverlanguages (Français, Español) and the nasty word list (kyrpä*)',
-                '- step 0004-anonymous-form-secret: Add the anonymous form secret: 32 random bytes that sign the form tokens of visitors who are not signed in', '- step 0005-abuse-limits: Add the limits on sign-ups, comments and player mail: five settings with their defaults (signup_hourly, comment_post_limit, comment_post_window, mail_send_limit, mail_send_window) and an index on mail by sender', '- step 0006-plain-login-banner: Replace 1.1.2\'s default login banner ("*BETA* This is a BETA of this website ...") with the plain welcome a fresh install stores, only where the stored banner is still exactly that default', '- step 0007-update-check: Add the update check setting (update_check), on by default', self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'],
+                '- step 0004-anonymous-form-secret: Add the anonymous form secret: 32 random bytes that sign the form tokens of visitors who are not signed in', '- step 0005-abuse-limits: Add the limits on sign-ups, comments and player mail: five settings with their defaults (signup_hourly, comment_post_limit, comment_post_window, mail_send_limit, mail_send_window) and an index on mail by sender', '- step 0006-plain-login-banner: Replace 1.1.2\'s default login banner ("*BETA* This is a BETA of this website ...") with the plain welcome a fresh install stores, only where the stored banner is still exactly that default', '- step 0007-update-check: Add the update check setting (update_check), on by default', self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'],
                 $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
             self::assertSame(['Pending:', '- step 0001-account-mail: Add account mail: the account_tokens and account_mail_log tables and the accounts.emailverified column',
                 '- step 0002-signin-limits: Add the sign-in limit settings with their defaults: signin_fail_pair, signin_fail_address and signin_fail_account', '- step 0003-utf8-seed-text: Write the UTF-8 text 1.1.2 meant into three seed values: master 5 (Unélith), serverlanguages (Français, Español) and the nasty word list (kyrpä*)',
-                '- step 0004-anonymous-form-secret: Add the anonymous form secret: 32 random bytes that sign the form tokens of visitors who are not signed in', '- step 0005-abuse-limits: Add the limits on sign-ups, comments and player mail: five settings with their defaults (signup_hourly, comment_post_limit, comment_post_window, mail_send_limit, mail_send_window) and an index on mail by sender', '- step 0006-plain-login-banner: Replace 1.1.2\'s default login banner ("*BETA* This is a BETA of this website ...") with the plain welcome a fresh install stores, only where the stored banner is still exactly that default', '- step 0007-update-check: Add the update check setting (update_check), on by default', self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0001-account-mail', '- applied and recorded step 0002-signin-limits', '- applied and recorded step 0003-utf8-seed-text',
-                '- applied and recorded step 0004-anonymous-form-secret', '- applied and recorded step 0005-abuse-limits', '- applied and recorded step 0006-plain-login-banner', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', 'Upgrade complete: applied 18 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+                '- step 0004-anonymous-form-secret: Add the anonymous form secret: 32 random bytes that sign the form tokens of visitors who are not signed in', '- step 0005-abuse-limits: Add the limits on sign-ups, comments and player mail: five settings with their defaults (signup_hourly, comment_post_limit, comment_post_window, mail_send_limit, mail_send_window) and an index on mail by sender', '- step 0006-plain-login-banner: Replace 1.1.2\'s default login banner ("*BETA* This is a BETA of this website ...") with the plain welcome a fresh install stores, only where the stored banner is still exactly that default', '- step 0007-update-check: Add the update check setting (update_check), on by default', self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0001-account-mail', '- applied and recorded step 0002-signin-limits', '- applied and recorded step 0003-utf8-seed-text',
+                '- applied and recorded step 0004-anonymous-form-secret', '- applied and recorded step 0005-abuse-limits', '- applied and recorded step 0006-plain-login-banner', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place', 'Upgrade complete: applied 19 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::keepFormSecret();
             self::keepUpdateCheck();
             self::keepHaberdasher();
@@ -869,7 +894,7 @@ final class UpgradeTest extends TestCase
             self::assertSame($fresh, self::withoutLedgerTimes());
             // Run again: the database is current and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             (StepCatalog::load($real, '0001-account-mail')['apply'])();
             self::assertSame($upgraded, resurrection_database_snapshot());
         } finally {
@@ -904,6 +929,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
         }
         self::assertSame($original, resurrection_database_snapshot());
         // The step writes its definitions out and reads none from shared code.
@@ -936,6 +962,7 @@ final class UpgradeTest extends TestCase
             self::forget(['0002-signin-limits']);
             // And from before 0009 and 0008, undone first: 0008 replaces the list 0003 writes.
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -961,10 +988,10 @@ final class UpgradeTest extends TestCase
             $abuse = '- step 0005-abuse-limits: Add the limits on sign-ups, comments and player mail: five settings with their defaults (signup_hourly, comment_post_limit, comment_post_window, mail_send_limit, mail_send_window) and an index on mail by sender';
             $check = '- step 0007-update-check: Add the update check setting (update_check), on by default';
             $banner = '- step 0006-plain-login-banner: Replace 1.1.2\'s default login banner ("*BETA* This is a BETA of this website ...") with the plain welcome a fresh install stores, only where the stored banner is still exactly that default';
-            self::assertSame(['Pending:', $pending, $seed, $secret, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', $pending, $seed, $secret, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', $pending, $seed, $secret, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0002-signin-limits', '- applied and recorded step 0003-utf8-seed-text',
-                '- applied and recorded step 0004-anonymous-form-secret', '- applied and recorded step 0005-abuse-limits', '- applied and recorded step 0006-plain-login-banner', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', 'Upgrade complete: applied 17 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', $pending, $seed, $secret, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0002-signin-limits', '- applied and recorded step 0003-utf8-seed-text',
+                '- applied and recorded step 0004-anonymous-form-secret', '- applied and recorded step 0005-abuse-limits', '- applied and recorded step 0006-plain-login-banner', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place', 'Upgrade complete: applied 18 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::keepFormSecret();
             self::keepUpdateCheck();
             self::keepHaberdasher();
@@ -975,7 +1002,7 @@ final class UpgradeTest extends TestCase
             self::assertSame($fresh, self::withoutLedgerTimes());
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             (StepCatalog::load($real, '0002-signin-limits')['apply'])();
             self::assertSame($upgraded, resurrection_database_snapshot());
             // An administrator already set the pair limit to 8 and the address limit to its lowest, 5, and one row is
@@ -1023,6 +1050,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -1050,6 +1078,7 @@ final class UpgradeTest extends TestCase
             // (Maintenance task 5), 0007 (Maintenance task 7), 0008 (Maintenance task 11) and 0009 (Maintenance task 12)
             // too; 0009 and 0008 are undone first, because 0008 replaces the list 0003 writes.
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -1072,10 +1101,10 @@ final class UpgradeTest extends TestCase
             $abuse = '- step 0005-abuse-limits: Add the limits on sign-ups, comments and player mail: five settings with their defaults (signup_hourly, comment_post_limit, comment_post_window, mail_send_limit, mail_send_window) and an index on mail by sender';
             $check = '- step 0007-update-check: Add the update check setting (update_check), on by default';
             $banner = '- step 0006-plain-login-banner: Replace 1.1.2\'s default login banner ("*BETA* This is a BETA of this website ...") with the plain welcome a fresh install stores, only where the stored banner is still exactly that default';
-            self::assertSame(['Pending:', $pending, $secret, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', $pending, $secret, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', $pending, $secret, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0003-utf8-seed-text', '- applied and recorded step 0004-anonymous-form-secret',
-                '- applied and recorded step 0005-abuse-limits', '- applied and recorded step 0006-plain-login-banner', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', 'Upgrade complete: applied 16 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', $pending, $secret, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0003-utf8-seed-text', '- applied and recorded step 0004-anonymous-form-secret',
+                '- applied and recorded step 0005-abuse-limits', '- applied and recorded step 0006-plain-login-banner', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place', 'Upgrade complete: applied 17 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::keepFormSecret();
             self::keepUpdateCheck();
             self::keepHaberdasher();
@@ -1089,7 +1118,7 @@ final class UpgradeTest extends TestCase
             self::assertSame('Unélith', $seed[0][3]());
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             (StepCatalog::load($real, '0003-utf8-seed-text')['apply'])();
             self::assertSame($upgraded, resurrection_database_snapshot());
             // An administrator renamed master 5 (to a name that still carries the replacement character) and edited the
@@ -1137,6 +1166,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -1173,6 +1203,7 @@ final class UpgradeTest extends TestCase
             self::undoLoginBanner();
             self::undoUpdateCheck();
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -1186,10 +1217,10 @@ final class UpgradeTest extends TestCase
             $old = resurrection_database_snapshot();
             self::assertSame([], $read());
             self::assertSame('behind', resurrection_database_state());
-            self::assertSame(['Pending:', $pending, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', $pending, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', $pending, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0004-anonymous-form-secret', '- applied and recorded step 0005-abuse-limits',
-                '- applied and recorded step 0006-plain-login-banner', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', 'Upgrade complete: applied 15 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', $pending, $abuse, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0004-anonymous-form-secret', '- applied and recorded step 0005-abuse-limits',
+                '- applied and recorded step 0006-plain-login-banner', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place', 'Upgrade complete: applied 16 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::keepFormSecret();
             self::keepUpdateCheck();
             self::keepHaberdasher();
@@ -1200,7 +1231,7 @@ final class UpgradeTest extends TestCase
             self::assertSame($fresh, self::withoutLedgerTimes());
             // Run again: current, and nothing changes. The step itself, run again, keeps the well-formed secret.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             (StepCatalog::load($real, '0004-anonymous-form-secret')['apply'])();
             self::assertSame($upgraded, resurrection_database_snapshot());
             self::assertSame([self::$formSecret], $read());
@@ -1249,6 +1280,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -1283,6 +1315,7 @@ final class UpgradeTest extends TestCase
             self::undoLoginBanner();
             self::undoUpdateCheck();
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -1297,10 +1330,10 @@ final class UpgradeTest extends TestCase
             self::assertSame([], self::abuseLimits());
             self::assertSame([], self::mailIndex());
             self::assertSame('behind', resurrection_database_state());
-            self::assertSame(['Pending:', $pending, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', $pending, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', $pending, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0005-abuse-limits', '- applied and recorded step 0006-plain-login-banner',
-                '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', 'Upgrade complete: applied 14 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', $pending, $banner, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0005-abuse-limits', '- applied and recorded step 0006-plain-login-banner',
+                '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place', 'Upgrade complete: applied 15 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::keepUpdateCheck();
             self::keepHaberdasher();
             self::keepCities();
@@ -1312,7 +1345,7 @@ final class UpgradeTest extends TestCase
             self::assertSame(['originator', 'sent'], self::mailIndex());
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             (StepCatalog::load($real, '0005-abuse-limits')['apply'])();
             self::assertSame($upgraded, resurrection_database_snapshot());
             // An administrator already set the comment limit to 3 and the mail window to its longest, a day, and two rows
@@ -1375,6 +1408,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -1414,6 +1448,7 @@ final class UpgradeTest extends TestCase
             self::undoLoginBanner();
             self::undoUpdateCheck();
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -1427,10 +1462,10 @@ final class UpgradeTest extends TestCase
             $old = resurrection_database_snapshot();
             self::assertSame([self::OLD_BANNER], self::loginBanner());
             self::assertSame('behind', resurrection_database_state());
-            self::assertSame(['Pending:', $pending, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', $pending, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', $pending, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0006-plain-login-banner', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground',
-                'Upgrade complete: applied 13 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', $pending, $check, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0006-plain-login-banner', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place',
+                'Upgrade complete: applied 14 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::keepUpdateCheck();
             self::keepHaberdasher();
             self::keepCities();
@@ -1441,7 +1476,7 @@ final class UpgradeTest extends TestCase
             self::assertSame([self::NEW_BANNER], self::loginBanner());
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             (StepCatalog::load($real, '0006-plain-login-banner')['apply'])();
             self::assertSame($upgraded, resurrection_database_snapshot());
             // An operator's own banner is kept, whatever it is: their own words, 1.1.2's default with a color code, a
@@ -1499,6 +1534,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -1535,6 +1571,7 @@ final class UpgradeTest extends TestCase
             // A database from before 0007 is from before 0008 (Maintenance task 11) and 0009 (Maintenance task 12) too.
             self::undoUpdateCheck();
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -1548,10 +1585,10 @@ final class UpgradeTest extends TestCase
             $old = resurrection_database_snapshot();
             self::assertSame([], $read());
             self::assertSame('behind', resurrection_database_state());
-            self::assertSame(['Pending:', $pending, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', $pending, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', $pending, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground',
-                'Upgrade complete: applied 12 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', $pending, self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0007-update-check', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place',
+                'Upgrade complete: applied 13 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             // The one row a fresh install has, on, and nothing else: no other settings row, and no other table but the
             // ledger's new row.
             // And what step 0008 changes (Maintenance task 11): English only in place of the old list, and the eight rows
@@ -1559,7 +1596,8 @@ final class UpgradeTest extends TestCase
             // (Maintenance task 19): the sender name added.
             $after = resurrection_database_snapshot();
             $row = static fn (string $setting, string $value): string => (string)json_encode(['setting' => $setting, 'value' => $value]);
-            $removed = [$row('instantexp', ''), $row('serverlanguages', self::OLD_LANGUAGES)];
+            // And step 0019's, the older limit on talk (Maintenance task 96).
+            $removed = [$row('instantexp', ''), $row('postinglimit', '1'), $row('serverlanguages', self::OLD_LANGUAGES)];
             foreach (self::UNREAD as $setting => $value) $removed[] = $row($setting, $value);
             sort($removed, SORT_STRING);
             self::assertSame([$row('instantexp', '0'), $row('mailfromname', self::NAME), $row('serverlanguages', self::LANGUAGES), $settingRow('1')], array_values(array_diff($after['rows']['settings'], $old['rows']['settings'])));
@@ -1577,7 +1615,7 @@ final class UpgradeTest extends TestCase
             self::assertSame($fresh, self::withoutLedgerTimes());
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             (StepCatalog::load($real, '0007-update-check')['apply'])();
             self::assertSame($upgraded, resurrection_database_snapshot());
             // A row that exists is kept, whatever it holds: off (an administrator's choice, and the suite's), on, or a
@@ -1614,6 +1652,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -1663,6 +1702,7 @@ final class UpgradeTest extends TestCase
         try {
             // A database from before 0008 is from before 0009 (Maintenance task 12) too.
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -1678,10 +1718,10 @@ final class UpgradeTest extends TestCase
             foreach (self::UNREAD as $setting => $value) self::assertSame($value, $stored[$setting] ?? null, $setting);
             self::assertSame(self::OLD_LANGUAGES, $stored['serverlanguages']);
             self::assertSame('behind', resurrection_database_state());
-            self::assertSame(['Pending:', self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground',
-                'Upgrade complete: applied 11 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', self::CLEANUP, self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place',
+                'Upgrade complete: applied 12 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::keepHaberdasher();
             self::keepCities();
             self::keepGallery();
@@ -1693,7 +1733,7 @@ final class UpgradeTest extends TestCase
             self::assertSame([self::LANGUAGES, 'UTF-8', 'en'], [$stored['serverlanguages'], $stored['charset'], $stored['defaultlanguage']]);
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             $step = StepCatalog::load($real, '0008-game-settings-cleanup')['apply'];
             $step();
             self::assertSame($upgraded, resurrection_database_snapshot());
@@ -1749,6 +1789,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -1787,6 +1828,7 @@ final class UpgradeTest extends TestCase
         $step = StepCatalog::load($real, '0009-instantexp-stored-as-shown')['apply'];
         try {
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -1799,15 +1841,15 @@ final class UpgradeTest extends TestCase
             $old = resurrection_database_snapshot();
             self::assertSame([''], $read());
             self::assertSame('behind', resurrection_database_state());
-            self::assertSame(['Pending:', self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground',
-                'Upgrade complete: applied 10 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', self::INSTANTEXP, self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place',
+                'Upgrade complete: applied 11 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             // The one row changed, from empty to 0, and nothing else but the ledger's new row (and step 0010's sender name,
             // Maintenance task 19, which a database from before 0009 lacks too).
             $after = resurrection_database_snapshot();
             self::assertSame([$settingRow('0'), (string)json_encode(['setting' => 'mailfromname', 'value' => self::NAME])], array_values(array_diff($after['rows']['settings'], $old['rows']['settings'])));
-            self::assertSame([$settingRow('')], array_values(array_diff($old['rows']['settings'], $after['rows']['settings'])), 'no other settings row changed or removed');
+            self::assertSame([$settingRow(''), (string)json_encode(['setting' => 'postinglimit', 'value' => '1'])], array_values(array_diff($old['rows']['settings'], $after['rows']['settings'])), 'no other settings row changed or removed, but for step 0019\'s');
             unset($old['rows']['settings'], $after['rows']['settings'], $old['rows']['upgrade_steps'], $after['rows']['upgrade_steps']);
             // Step 0011's rows (Maintenance task 26) are checked on their own, by keepHaberdasher(), step 0012's
             // (Maintenance task 28) by keepCities(), step 0013's (Maintenance task 31) by keepGallery(), and step 0014's (Maintenance task 39) by keepCriersboard().
@@ -1820,7 +1862,7 @@ final class UpgradeTest extends TestCase
             self::assertSame($fresh, self::withoutLedgerTimes());
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             $step();
             self::assertSame($upgraded, resurrection_database_snapshot());
             // Each stored value alone, on the upgraded database: only the empty one becomes 0; null is no row.
@@ -1860,6 +1902,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -1892,6 +1935,7 @@ final class UpgradeTest extends TestCase
         $settingRow = static fn (string $value): string => (string)json_encode(['setting' => 'mailfromname', 'value' => $value]);
         try {
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -1903,14 +1947,14 @@ final class UpgradeTest extends TestCase
             $old = resurrection_database_snapshot();
             self::assertSame([], $read());
             self::assertSame('behind', resurrection_database_state());
-            self::assertSame(['Pending:', self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground',
-                'Upgrade complete: applied 9 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', self::FROMNAME, self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place',
+                'Upgrade complete: applied 10 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             // The one row a fresh install has, and nothing else but the ledger's new row.
             $after = resurrection_database_snapshot();
             self::assertSame([$settingRow(self::NAME)], array_values(array_diff($after['rows']['settings'], $old['rows']['settings'])));
-            self::assertSame([], array_values(array_diff($old['rows']['settings'], $after['rows']['settings'])), 'no other settings row changed or removed');
+            self::assertSame([(string)json_encode(['setting' => 'postinglimit', 'value' => '1'])], array_values(array_diff($old['rows']['settings'], $after['rows']['settings'])), 'no other settings row changed or removed, but for step 0019\'s');
             unset($old['rows']['settings'], $after['rows']['settings'], $old['rows']['upgrade_steps'], $after['rows']['upgrade_steps']);
             // Step 0011's rows (Maintenance task 26) are checked on their own, by keepHaberdasher(), step 0012's
             // (Maintenance task 28) by keepCities(), step 0013's (Maintenance task 31) by keepGallery(), and step 0014's (Maintenance task 39) by keepCriersboard().
@@ -1923,7 +1967,7 @@ final class UpgradeTest extends TestCase
             self::assertSame($fresh, self::withoutLedgerTimes());
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             $step();
             self::assertSame($upgraded, resurrection_database_snapshot());
             // A row that exists is kept, whatever it holds: blank (the bare address), an administrator's own name, a
@@ -1953,6 +1997,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -1986,6 +2031,7 @@ final class UpgradeTest extends TestCase
         try {
             // Steps 0012 and 0013 come after it, so a database without step 0011 is one from before all three (the ledger's order).
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -1996,11 +2042,11 @@ final class UpgradeTest extends TestCase
             $old = resurrection_database_snapshot();
             self::assertSame([], db_query("SELECT modulename FROM modules WHERE modulename='haberdasher'"));
             self::assertSame('behind', resurrection_database_state());
-            self::assertSame(['Pending:', self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0011-haberdasher',
-                '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground',
-                'Upgrade complete: applied 8 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0011-haberdasher',
+                '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place',
+                'Upgrade complete: applied 9 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             // The modules' own rows, and nothing else but the ledger's new rows.
             $after = resurrection_database_snapshot();
             unset($old['rows']['upgrade_steps'], $after['rows']['upgrade_steps']);
@@ -2013,7 +2059,7 @@ final class UpgradeTest extends TestCase
             self::assertSame($fresh, self::withoutLedgerTimes());
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             $step();
             self::assertSame($upgraded, resurrection_database_snapshot());
             // A row already there is left alone, whatever its state: inactive (as an administrator who turned it off
@@ -2047,6 +2093,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -2086,6 +2133,7 @@ final class UpgradeTest extends TestCase
         self::assertSame('1.0', resurrection_bundled_module_versions()['cities']);
         try {
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -2095,10 +2143,10 @@ final class UpgradeTest extends TestCase
             $old = resurrection_database_snapshot();
             self::assertSame([], db_query("SELECT modulename FROM modules WHERE modulename='cities'"));
             self::assertSame('behind', resurrection_database_state());
-            self::assertSame(['Pending:', self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground',
-                'Upgrade complete: applied 7 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place',
+                'Upgrade complete: applied 8 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             // The module's own rows, and nothing else but the ledger's new row.
             $after = resurrection_database_snapshot();
             unset($old['rows']['upgrade_steps'], $after['rows']['upgrade_steps']);
@@ -2111,7 +2159,7 @@ final class UpgradeTest extends TestCase
             self::assertSame($fresh, self::withoutLedgerTimes());
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             $step();
             self::assertSame($upgraded, resurrection_database_snapshot());
             // A row already there is left alone, whatever its state: inactive (as the fresh install and this database
@@ -2136,6 +2184,7 @@ final class UpgradeTest extends TestCase
                 self::restoreBanAddress();
                 self::restoreLongerValues();
                 self::restoreOneFeed();
+                self::restoreHalf();
             }
             self::assertSame($upgraded, resurrection_database_snapshot());
         } finally {
@@ -2150,6 +2199,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -2199,6 +2249,7 @@ final class UpgradeTest extends TestCase
         };
         try {
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -2206,7 +2257,7 @@ final class UpgradeTest extends TestCase
             $old = resurrection_database_snapshot();
             self::assertSame([], db_query("SELECT modulename FROM modules WHERE modulename='criersboard'"));
             foreach (self::CRIERSBOARD_TABLES as $table) self::assertFalse(db_table_exists($table), $table);
-            self::assertSame(['Pending:', self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
             // A failure: nothing half made, the tables it made dropped again.
             $failing();
@@ -2242,8 +2293,8 @@ final class UpgradeTest extends TestCase
                 self::assertSame($old, resurrection_database_snapshot(), "a failure on $blocked leaves nothing");
             }
             // The rerun finishes it.
-            self::assertSame(['Pending:', self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground',
-                'Upgrade complete: applied 5 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place',
+                'Upgrade complete: applied 6 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             $after = resurrection_database_snapshot();
             unset($old['rows']['upgrade_steps'], $after['rows']['upgrade_steps']);
             self::assertSame(self::withoutOneFeed(self::withoutLongerValues(self::withoutBanAddress(self::withoutLodgebook(self::withoutCriersboard($old))))), self::withoutOneFeed(self::withoutLongerValues(self::withoutBanAddress(self::withoutLodgebook(self::withoutCriersboard($after))))), 'no other table changed');
@@ -2257,7 +2308,7 @@ final class UpgradeTest extends TestCase
             self::assertSame($fresh, self::withoutLedgerTimes());
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either, active or not.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             $step();
             self::assertSame($upgraded, resurrection_database_snapshot());
             db_query("UPDATE modules SET active=1 WHERE modulename='criersboard'");
@@ -2277,6 +2328,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -2343,7 +2395,7 @@ final class UpgradeTest extends TestCase
             db_query("UPDATE module_settings SET value='5000' WHERE modulename='gallery' AND setting='titleprice'");
             db_query("DELETE FROM module_userprefs WHERE modulename='gallery' AND setting='o:r:elf' AND userid=1");
             self::assertSame($fresh, self::withoutLedgerTimes());
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
         } finally {
             db_query("UPDATE modules SET version='1.1', infokeys=? WHERE modulename='gallery'", true, [$infokeys]);
             db_query("UPDATE module_settings SET value='5000' WHERE modulename='gallery' AND setting='titleprice'");
@@ -2375,6 +2427,7 @@ final class UpgradeTest extends TestCase
         self::assertSame('1.1', resurrection_bundled_module_versions()['gallery']);
         try {
             self::undoCriersboard();
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -2383,10 +2436,10 @@ final class UpgradeTest extends TestCase
             $old = resurrection_database_snapshot();
             self::assertSame([], db_query("SELECT modulename FROM modules WHERE modulename='gallery'"));
             self::assertSame('behind', resurrection_database_state());
-            self::assertSame(['Pending:', self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground',
-                'Upgrade complete: applied 6 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place',
+                'Upgrade complete: applied 7 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             // The module's own rows, and nothing else but the ledger's new row.
             $after = resurrection_database_snapshot();
             unset($old['rows']['upgrade_steps'], $after['rows']['upgrade_steps']);
@@ -2398,7 +2451,7 @@ final class UpgradeTest extends TestCase
             self::assertSame($fresh, self::withoutLedgerTimes());
             // Run again: current, and nothing changes. The step itself, run again, changes nothing either.
             $upgraded = resurrection_database_snapshot();
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             $step();
             self::assertSame($upgraded, resurrection_database_snapshot());
             // A row already there is left alone, whatever its state: inactive (as a host who turned it off leaves it, and
@@ -2422,6 +2475,7 @@ final class UpgradeTest extends TestCase
                 self::restoreBanAddress();
                 self::restoreLongerValues();
                 self::restoreOneFeed();
+                self::restoreHalf();
             }
             self::assertSame($upgraded, resurrection_database_snapshot());
         } finally {
@@ -2435,6 +2489,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -2471,6 +2526,7 @@ final class UpgradeTest extends TestCase
         self::assertSame('1.0', resurrection_bundled_module_versions()['lodgebook']);
         self::assertContains('lodgebook', resurrection_recommended_modules());
         try {
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -2485,7 +2541,7 @@ final class UpgradeTest extends TestCase
             }
             $old = resurrection_database_snapshot();
             // Shown first, and nothing changes.
-            self::assertSame(['Pending:', self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', self::HABERDASHER, self::CITIES, self::GALLERY, self::CRIERSBOARD, self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
             // Stopped halfway, while it pays: neither the module nor a point of it is there.
             db_query("ALTER TABLE accounts ADD CONSTRAINT fixture_lodgebook CHECK (login<>'LodgeForty' OR donation<1000)");
@@ -2500,14 +2556,14 @@ final class UpgradeTest extends TestCase
             self::assertNotContains('0015-lodgebook', self::ledger());
             // Run: the module as the fresh install has it, and each kill paid; what was spent is as it was.
             unset($GLOBALS['module_settings']['lodgebook']);
-            self::assertSame(['Pending:', self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', 'Upgrade complete: applied 4 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', self::LODGEBOOK, self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place', 'Upgrade complete: applied 5 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::assertSame($paid, $points());
             self::assertSame('1', (string)db_query("SELECT active FROM modules WHERE modulename='lodgebook'")[0]['active']);
             self::assertSame(['armorprice' => '50', 'changeprice' => '25', 'colorprice' => '100', 'killpoints' => '25', 'mountprice' => '50', 'nightsprice' => '25', 'weaponprice' => '50'],
                 array_column(db_query("SELECT setting,value FROM module_settings WHERE modulename='lodgebook' ORDER BY setting"), 'value', 'setting'));
             // Run again; run after a stop between the step and its record; and the step by itself: nobody is paid twice.
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
-            self::forget(['0015-lodgebook', '0016-ban-address-length', '0017-longer-values-and-a-comma', '0018-one-feed-ground']);
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::forget(['0015-lodgebook', '0016-ban-address-length', '0017-longer-values-and-a-comma', '0018-one-feed-ground', '0019-half-of-a-place']);
             self::assertSame('behind', resurrection_database_state());
             $this->upgrade($real, true);
             $step();
@@ -2538,6 +2594,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             $GLOBALS['settings'] = null;
         }
         self::assertSame($original, resurrection_database_snapshot());
@@ -2559,6 +2616,7 @@ final class UpgradeTest extends TestCase
         self::assertSame('varchar(40)', self::banAddressType(), 'the fresh install');
         self::assertSame('varchar(40)', (string)array_column(db_query('SHOW COLUMNS FROM accounts'), 'Type', 'Field')['lastip']);
         try {
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -2573,9 +2631,9 @@ final class UpgradeTest extends TestCase
             self::assertSame($was, $stored());
             $old = resurrection_database_snapshot();
             // Shown first, and nothing changes; then run.
-            self::assertSame(['Pending:', self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', 'Upgrade complete: applied 3 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', self::BANADDRESS, self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place', 'Upgrade complete: applied 4 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::assertSame('varchar(40)', self::banAddressType());
             self::assertSame($was, $stored(), 'every ban is as it was');
             $after = resurrection_database_snapshot();
@@ -2583,7 +2641,7 @@ final class UpgradeTest extends TestCase
             // The step a second time, by itself, and one stopped before its record: nothing changes.
             $step();
             self::assertSame($after, resurrection_database_snapshot());
-            self::forget(['0016-ban-address-length', '0017-longer-values-and-a-comma', '0018-one-feed-ground']);
+            self::forget(['0016-ban-address-length', '0017-longer-values-and-a-comma', '0018-one-feed-ground', '0019-half-of-a-place']);
             $this->upgrade($real, true);
             self::assertSame($was, $stored());
             // A host's own longer column is not cut.
@@ -2604,6 +2662,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
         }
         self::assertSame($original, resurrection_database_snapshot());
     }
@@ -2640,6 +2699,7 @@ final class UpgradeTest extends TestCase
         self::assertSame(['text', $mountid], self::longerTypes(), 'the fresh install');
         self::assertSame(['Vampirus, the Bat God'], $names());
         try {
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::assertSame(['varchar(255)', str_replace('int', 'tinyint', str_replace('(11)', '(4)', $mountid))], self::longerTypes());
@@ -2652,9 +2712,9 @@ final class UpgradeTest extends TestCase
             self::assertCount(3, $was);
             $old = resurrection_database_snapshot();
             // Shown first, and nothing changes; then run.
-            self::assertSame(['Pending:', self::LONGERVALUES, self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', self::LONGERVALUES, self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', self::LONGERVALUES, self::ONEFEED, 'Applying:', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', 'Upgrade complete: applied 2 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', self::LONGERVALUES, self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place', 'Upgrade complete: applied 3 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::assertSame(['text', $mountid], self::longerTypes());
             self::assertSame($was, $values(), 'every setting is as it was');
             self::assertSame('255', (string)db_query('SELECT hashorse FROM accounts WHERE acctid=?', true, [$player])[0]['hashorse']);
@@ -2666,13 +2726,13 @@ final class UpgradeTest extends TestCase
             $after = resurrection_database_snapshot();
             $step();
             self::assertSame($after, resurrection_database_snapshot());
-            self::forget(['0017-longer-values-and-a-comma', '0018-one-feed-ground']);
+            self::forget(['0017-longer-values-and-a-comma', '0018-one-feed-ground', '0019-half-of-a-place']);
             $once = self::withoutLedgerTimes();
             $this->upgrade($real, true);
             $twice = self::withoutLedgerTimes();
             unset($once['rows']['upgrade_steps'], $twice['rows']['upgrade_steps']);
             self::assertSame($once, $twice);
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             // The ledger has the time of the step's second run (maintenance task 89b: until then it was compared with the first's, and differed when the
             // clock's second had turned).
             $after['rows']['upgrade_steps'] = resurrection_database_snapshot()['rows']['upgrade_steps'];
@@ -2701,6 +2761,7 @@ final class UpgradeTest extends TestCase
             $clean();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             foreach ($times as $row) {
                 db_query('DELETE FROM upgrade_steps WHERE step=?', true, [$row['step']]);
                 db_query('INSERT INTO upgrade_steps (step,applied) VALUES (?,?)', true, [$row['step'], $row['applied']]);
@@ -2737,6 +2798,7 @@ final class UpgradeTest extends TestCase
         self::assertSame('varchar(400)', $length(), 'the fresh install');
         try {
             // 1.2.0-rc.1's shape.
+            self::undoHalf();
             self::undoOneFeed();
             self::assertSame('varchar(200)', $length());
             self::assertSame([], db_query("SHOW TABLES LIKE 'account\\_follows'"));
@@ -2744,9 +2806,9 @@ final class UpgradeTest extends TestCase
             $stored = $was();
             $old = resurrection_database_snapshot();
             // Shown first, and nothing changes; then run.
-            self::assertSame(['Pending:', self::ONEFEED, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame(['Pending:', self::ONEFEED, self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            self::assertSame(['Pending:', self::ONEFEED, 'Applying:', '- applied and recorded step 0018-one-feed-ground', 'Upgrade complete: applied 1 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame(['Pending:', self::ONEFEED, self::HALF, 'Applying:', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place', 'Upgrade complete: applied 2 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::assertSame($stored, $was(), 'every line and every record is as it was');
             self::assertSame([['n' => (string)count($stored[0])]], db_query('SELECT COUNT(*) AS n FROM commentary WHERE parent=0'));
             self::assertSame([['n' => (string)count($stored[1])]], db_query('SELECT COUNT(*) AS n FROM moderatedcomments WHERE commentid=0 AND author=0 AND byauthor=0'));
@@ -2757,10 +2819,10 @@ final class UpgradeTest extends TestCase
             $after = resurrection_database_snapshot();
             $step();
             self::assertSame($after, resurrection_database_snapshot());
-            self::forget(['0018-one-feed-ground']);
+            self::forget(['0018-one-feed-ground', '0019-half-of-a-place']);
             $this->upgrade($real, true);
             self::assertSame($stored, $was());
-            self::assertSame(['The database is current: 18 of 18 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+            self::assertSame(['The database is current: 19 of 19 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
             // What a host made longer still is left as it is, and a key of the same name on other columns is put right.
             db_query("ALTER TABLE commentary MODIFY COLUMN comment varchar(500) NOT NULL DEFAULT ''");
             db_query('ALTER TABLE commentary DROP KEY author, ADD KEY author (author), DROP KEY parent, ADD KEY parent (parent,postdate)');
@@ -2777,17 +2839,19 @@ final class UpgradeTest extends TestCase
             $changes = array_keys(self::ONE_FEED_CHANGES);
             self::assertCount(13, $changes);
             foreach (range(1, 13) as $made) {
+                self::undoHalf();
                 self::undoOneFeed($made);
                 $store();
                 $stored = $was();
                 self::assertSame('behind', resurrection_database_state(), $changes[$made - 1]);
-                self::assertSame('- applied and recorded step 0018-one-feed-ground', $this->upgrade($real, true)[3], $changes[$made - 1]);
+                self::assertSame('- applied and recorded step 0018-one-feed-ground', $this->upgrade($real, true)[4], $changes[$made - 1]);
                 self::assertSame($stored, $was(), $changes[$made - 1]);
                 $clean();
                 self::assertSame($fresh, self::withoutLedgerTimes(), 'stopped after ' . $changes[$made - 1]);
             }
 
             // 1.1.0's shape: from before 0011, the last step it has being 0010.
+            self::undoHalf();
             self::undoOneFeed();
             self::undoLongerValues();
             self::undoBanAddress();
@@ -2800,7 +2864,7 @@ final class UpgradeTest extends TestCase
             $store();
             $stored = $was();
             $done = $this->upgrade($real, true);
-            self::assertSame('Upgrade complete: applied 8 upgrade step(s) and 0 module upgrade(s). The database is current.', end($done));
+            self::assertSame('Upgrade complete: applied 9 upgrade step(s) and 0 module upgrade(s). The database is current.', end($done));
             self::assertSame($stored, $was());
             $clean();
             self::keepHaberdasher();
@@ -2819,11 +2883,51 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
             foreach ($times as $row) {
                 db_query('DELETE FROM upgrade_steps WHERE step=?', true, [$row['step']]);
                 db_query('INSERT INTO upgrade_steps (step,applied) VALUES (?,?)', true, [$row['step'], $row['applied']]);
             }
             $GLOBALS['settings'] = null;
+        }
+        self::assertSame($original, resurrection_database_snapshot());
+    }
+
+    public function testTheOlderLimitsSettingGoesWhateverItHolds(): void
+    {
+        // Maintenance task 96: step 0019 deletes postinglimit, which a fresh install has no more, whatever a host had it at, and nothing else.
+        $this->connect();
+        $real = dirname(__DIR__, 2) . '/upgrades';
+        $times = db_query('SELECT step,applied FROM upgrade_steps ORDER BY step');
+        $original = resurrection_database_snapshot();
+        $fresh = self::withoutLedgerTimes();
+        $step = StepCatalog::load($real, '0019-half-of-a-place')['apply'];
+        self::assertSame([], db_query("SELECT setting FROM settings WHERE setting='postinglimit'"), 'the fresh install');
+        try {
+            foreach (['1', '0', '', 'anything'] as $value) {
+                self::undoHalf();
+                db_query("UPDATE settings SET value=? WHERE setting='postinglimit'", true, [$value]);
+                db_query("INSERT INTO settings (setting,value) VALUES ('postinglimits','kept')");
+                $old = resurrection_database_snapshot();
+                self::assertSame(['Pending:', self::HALF, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+                self::assertSame($old, resurrection_database_snapshot());
+                self::assertSame(['Pending:', self::HALF, 'Applying:', '- applied and recorded step 0019-half-of-a-place', 'Upgrade complete: applied 1 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+                $after = resurrection_database_snapshot();
+                self::assertSame(array_values(array_diff($old['rows']['settings'], $after['rows']['settings'])), array_values(array_filter($old['rows']['settings'], static fn (string $row): bool => str_contains($row, '"postinglimit"'))));
+                self::assertSame([], array_diff($after['rows']['settings'], $old['rows']['settings']));
+                // A second run changes nothing.
+                $step();
+                self::assertSame($after, resurrection_database_snapshot());
+                db_query("DELETE FROM settings WHERE setting='postinglimits'");
+                self::assertSame($fresh, self::withoutLedgerTimes(), 'an upgraded database and a fresh one are the same');
+            }
+        } finally {
+            db_query("DELETE FROM settings WHERE setting='postinglimits'");
+            self::restoreHalf();
+            foreach ($times as $row) {
+                db_query('DELETE FROM upgrade_steps WHERE step=?', true, [$row['step']]);
+                db_query('INSERT INTO upgrade_steps (step,applied) VALUES (?,?)', true, [$row['step'], $row['applied']]);
+            }
         }
         self::assertSame($original, resurrection_database_snapshot());
     }
@@ -2852,7 +2956,7 @@ final class UpgradeTest extends TestCase
                 $lines = $this->upgrade($real, true);
                 self::assertSame(['- applied and recorded step 0001-account-mail', '- applied and recorded step 0002-signin-limits', '- applied and recorded step 0003-utf8-seed-text',
                     '- applied and recorded step 0004-anonymous-form-secret', '- applied and recorded step 0005-abuse-limits', '- applied and recorded step 0006-plain-login-banner', '- applied and recorded step 0007-update-check',
-                    '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground'], array_slice($lines, 20, 18), $state);
+                    '- applied and recorded step 0008-game-settings-cleanup', '- applied and recorded step 0009-instantexp-stored-as-shown', '- applied and recorded step 0010-mail-from-name', '- applied and recorded step 0011-haberdasher', '- applied and recorded step 0012-cities', '- applied and recorded step 0013-gallery', '- applied and recorded step 0014-criersboard', '- applied and recorded step 0015-lodgebook', '- applied and recorded step 0016-ban-address-length', '- applied and recorded step 0017-longer-values-and-a-comma', '- applied and recorded step 0018-one-feed-ground', '- applied and recorded step 0019-half-of-a-place'], array_slice($lines, 21, 19), $state);
                 self::keepFormSecret();
                 self::keepUpdateCheck();
                 self::keepHaberdasher();
@@ -2894,6 +2998,7 @@ final class UpgradeTest extends TestCase
             self::restoreBanAddress();
             self::restoreLongerValues();
             self::restoreOneFeed();
+            self::restoreHalf();
         }
         self::assertSame($original, resurrection_database_snapshot());
     }

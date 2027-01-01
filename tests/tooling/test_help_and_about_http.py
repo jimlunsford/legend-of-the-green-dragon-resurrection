@@ -111,7 +111,7 @@ SETTINGS = {
     'maxtransferout': ('Most you can send a day, for each of your levels', [('25', '25'), ('0', '0'), ('1', '1')]),
     'mailsizelimit': ('Longest letter', [('1024', 'about 1,000 letters'), ('0', 'about 1 letter'), ('1', 'about 1 letter'), ('99', 'about 99 letters'), ('65535', 'about 65,000 letters')]),
     'inboxlimit': ('Letters that fill a mailbox', [('50', '50 unread'), ('0', '1 unread'), ('1', '1 unread'), ('2000', '2,000 unread')]), 'oldmail': ('Days a letter is kept', [('14', '14'), ('0', '1'), ('1', '1')]),
-    'expirecontent': ('Talk and news', [('180', '180 days'), ('0', 'For good'), ('1', '1 day'), ('3650', '3,650 days')]), 'expiretrashacct': ('A character nobody ever played', [('1', '1 day'), ('0', 'For good'), ('2', '2 days')]),
+    'expirecontent': ('Talk in closed rooms, and news', [('180', '180 days'), ('0', 'For good'), ('1', '1 day'), ('3650', '3,650 days')]), 'expiretrashacct': ('A character nobody ever played', [('1', '1 day'), ('0', 'For good'), ('2', '2 days')]),
     'expirenewacct': ('A character at level 1 with no dragon kills', [('10', '10 days'), ('0', 'For good'), ('1', '1 day')]), 'expireoldacct': ('Any other character nobody plays', [('45', '45 days'), ('0', 'For good'), ('1', '1 day')]),
     # Held between five minutes and a day whatever is stored.
     'LOGINTIMEOUT': ("Time until you're logged out", [('900', '15 minutes'), ('0', '5 minutes'), ('1', '5 minutes'), ('450', '7.5 minutes'), ('86400', '1,440 minutes')]),
@@ -573,7 +573,8 @@ class HelpAndAboutHttpTests(unittest.TestCase):
         for who in (self.visitor, self.hero('AboutDefaults')):
             forget()
             shown = groups(self.show(who, 'about.php?op=setup'))
-            self.assertEqual([(title, [(SETTINGS[name][0], SETTINGS[name][1][0][1]) for name in rows]) for title, rows in GROUPS.items()], shown[:-1])
+            # What is said in the open is kept for good, and no setting says otherwise (maintenance task 96).
+            self.assertEqual([(title, [*([('Talk in the open', 'For good')] if 'expirecontent' in rows else []), *((SETTINGS[name][0], SETTINGS[name][1][0][1]) for name in rows)]) for title, rows in GROUPS.items()], shown[:-1])
             self.assertEqual(('The Clock', CLOCK), (shown[-1][0], [name for name, _ in shown[-1][1]]))
             self.assertEqual(frame, stored())
 

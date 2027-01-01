@@ -1251,10 +1251,12 @@ query, so the template writes the two breakpoints as literals equal to these tok
   the Green Dragon's story of the cave's inside and its last line) follows the battle screen as ordinary content (until
   maintenance task 63 the Dragon's epilogue did too).
 - **Commentary** (task 10, `lib/commentary.php`; the row since Jim, 2026-12-19, maintenance task 36; as maintenance task 55
-  drew it, approved by Jim on 2026-12-22, with what each rule was until then beside it). The comments are a list
+  drew it, approved by Jim on 2026-12-22, with what each rule was until then beside it; a talk's lines are posts since maintenance
+  task 96, "The post" below, each drawn round this row). The comments are a list
   (`rz-comments`), one row per comment (`li.rz-comment`) with a 1px `--border` line under each (before: between them), built
-  in one place, `resurrection_comment_row()` (since maintenance task 37; until then inside `viewcommentary()`), for the page,
-  for the chat feed and for the Crier's Board. A row with one line of words is 66px tall at every width, its line in it
+  in one place, `resurrection_comment_row()` (since maintenance task 37; until then inside `viewcommentary()`), for Moderation's
+  lists and the Crier's Board; its parts, `resurrection_comment_parts()`, are a post's too (until maintenance task 96 the row was the
+  page's and the chat feed's itself). A row with one line of words is 66px tall at every width, its line in it
   (before: 85 to 88px on a phone):
   1. The author's portrait, `--portrait-width-chat` (36px; before: 32px) wide at the character panel's 200x240 aspect, its
      `alt` what it shows: the portrait the `playerportrait` hook chooses for the author (the hook's `acctid`), else the
@@ -1283,73 +1285,107 @@ query, so the template writes the two breakpoints as literals equal to these tok
   portrait and no name; its text is `--muted` italics (`rz-comment-game`). Each part of the row is
   escaped on its own (HTMLEntities, then `appoencode()` for the color codes, its colors closed inside the part); no
   attribute holds a player's value, and a portrait's address comes only from `\Resurrection\Ui\Art`. The moderator's
-  Del button (`SU_EDIT_COMMENTS`) is the same POST form, at the row's end. The `viewcommentary` module hook still runs
+  Del (`SU_EDIT_COMMENTS`) is "Delete" among a post's dots (until maintenance task 96 a POST form at the row's end). The `viewcommentary` module hook still runs
   once per comment with the row as `commentline`, before it is printed, and what it returns is printed. The moderator's list and
   the moderation record are made of the same rows ("Moderation" and "The moderation record", below; before maintenance task 76
   each kept its checkbox and its Ban link at its end, the section's name in the head line, and each section its heading link). On a
   phone the name is a target of 44px that reaches from the top of its row to 13px under its line, on top of the words there, so
   the row is no taller (before: a line 44px tall); the moderator's checkbox and Ban lie on top of it, where a narrow row has both.
 
-  The talk form (the composer): its label (the page's message, for example "Speak" in the village) on its own line, in
-  `--muted` 500 at `--size-ui` (before: 1.1.2's green, 16px over it and 8px under), then the 44px input and Send (primary) in
+  **The post** (approved by Jim on 2027-01-01, maintenance task 96; `lib/post_view.php`; until then a line was the row alone). One function,
+  `resurrection_post_whole()`, draws it for every place to talk and for the chat feed: `li.rz-comment.rz-post` in `ul.rz-posts`, the newest first
+  (until then the newest last). Its parts:
+  - **The row**: as above, with the three dots at the right of the head line (`details.rz-post-more`, a 40px square, 44px on a phone; its name for a
+    screen reader "More"). They open `ul.rz-post-menu`, 196px wide, `--raised`, over what is under it, each item 44px high: "Follow Maren", "Block
+    Maren" (the name without its title) and "Report This"; on your own line "Take Down"; for a moderator "Delete" too. The game's own line has no dots
+    but for a moderator, and a line whose author is gone has nobody to follow. The dots never say Unfollow or Unblock, so that a page doesn't tell.
+  - **Under the words** (`.rz-post-acts`): a heart and a bubble, 19px line icons, each with its count, or "Like" and "Reply" while there is none, in
+    `--muted`, `--accent` under the pointer. The heart is filled and `--accent` for what the reader likes (`rz-liked`, `aria-pressed`). The heart, the
+    bubble and the dots are the task's only new art, in code (`RESURRECTION_POST_ICONS`). A visitor sees the counts alone, no button and no "Like" or
+    "Reply".
+  - **The replies** (`ul.rz-post-replies`), one level deep, the oldest first, behind a 2px `--border` line: the same row with a portrait of 26px, a heart
+    and its own dots, and no bubble. One or two are shown whole; from three on the first, then "See All 3 Replies" (`a.rz-post-all`). The count at the
+    bubble is what this reader sees. Without a script the link opens the page at the post with all of them.
+  - **The bubble** opens a box for a reply (`details.rz-post-reply`): one line, 280 letters at most, and "Reply", under the replies; where a browser can't
+    part a `<details>` from its contents (`::details-content`) it stands over them. There is none where the player may not speak or a module mutes them,
+    and at 50 replies the line "This post has no room for more replies." stands in its place (`.rz-post-full`).
+  - **One form**: every button of a talk but Reply belongs to `form.rz-press`, printed once over the list, by its `form` attribute, so a post holds no form
+    but its reply's. A press is a POST to the address the place's box posts to, and opens the page again at the line it was about.
+  - **What a press says** stands over the box (`.rz-boardline`, as the board has it), once: "You now follow Maren." with Unfollow beside it, "You blocked
+    Maren. Neither of you sees the other's posts." with Unblock, "Reported. Staff will look at it.", "Your post is down." A like and a reply say nothing.
+  - **Two pages of their own**, in the frame the talk stands in: "Report a Post", with the line's author and words in a `--raised` block
+    (`.rz-reported`), one field that can stay empty and "Report It", and the question "Take Down Your Post?" (`resurrection_staff_question()`).
+  - **On a phone** every button is a target of 44px, and nothing scrolls sideways at 320px. A post with one line of words is 104px tall at every width.
+  Moderation's lists and the Crier's Board keep the row as it was, byte for byte.
+
+  The talk form (the composer): over the list since maintenance task 96 (before: under it), its label (the page's message, for example "Speak" in the village) on its own line, in
+  `--muted` 500 at `--size-ui` (before: 1.1.2's green, 16px over it and 8px under), then the 44px input and Post (primary; "Send" until maintenance task 96) in
   a row that wraps, then the preview's characters left (`previewfield()`, `assets/ui/behaviors.js`, its words
   unchanged) under them in `--muted` at `--size-small`. The preview has the words in `--text`, as the row will
   (`rz-preview-words`; before: white for an emote's, aqua for the others); its name, its verb and a game master's line are
-  1.1.2's. A player out of posts has the label, muted too, over 1.1.2's sentence. 1.1.2's draft-saving script is gone
+  1.1.2's. It holds 280 letters (200 until maintenance task 96), color codes counted. A player a module mutes has the label, muted too, over the module's
+  words; nobody is out of posts any more. 1.1.2's draft-saving script is gone
   (`CHANGES-FROM-1.1.2.md`). New messages appear without a reload since maintenance task 37 (below).
 
-  New since you were here (approved by Jim on 2026-12-22, maintenance task 55; before: the "New" tag on every comment since
+  Before your last visit (maintenance task 96; "New since you were here" from maintenance task 55, approved by Jim on 2026-12-22, over the first comment that
+  was new, and still that on the moderator's list; before: the "New" tag on every comment since
   `recentcomments`, which a new day sets to the moment the player's game day before it began, in UTC). One line in the list, an item of
   its own (`li.rz-comment-since`): its words in `--accent`, bold, at `--size-small`, between two 1px `--accent` lines. It
-  stands over the first comment on the page that came after the player's last page before this sign-in
-  (`resurrection_comment_since()`; the sign-in keeps that time in the session, `lib/sign_in.php`) and stands after the
-  player's own last comment on that page, so nobody's own words have it over them. There is none where nothing is new, for a
+  stands under the last post on the page that came after the player's last page before this sign-in, where an older one follows
+  (`resurrection_comment_since()`; the sign-in keeps that time in the session, `lib/sign_in.php`), and over the
+  player's own last post on that page, so nobody's own words count as new. Replies don't count. There is none where nothing is new or nothing older is on the page, for a
   visitor and for a session from before an upgrade; the moderator's list has one, over all its places (before maintenance task 76:
   one in each place's list); the Crier's Board has
   none. A new day during the visit does not move it, the next sign-in does. It is no comment: the `viewcommentary` hook does
   not get it.
 
   Live updates (Jim, 2026-12-19, maintenance task 37). Where scripts run, new comments appear without a reload, from
-  the game's own script file (`assets/ui/behaviors.js`) within the content security policy; without scripts the page
-  is as task 36 left it, and Refresh shows them. The newest page of a section's list (no `comscroll`, or 0, and no
+  the game's own script file (`assets/ui/behaviors.js`) within the content security policy; without scripts
+  Refresh shows them. The newest page of a section's list (no `comscroll`, or 0, and no
   `cid`), for a signed-in player and not on the moderation pages, names its feed on the list: `data-rz-feed`
   (`chatfeed.php?section=...`), `data-rz-feed-after` (its newest comment) and `data-rz-feed-limit` (the page's size).
-  While the tab is visible the script asks the feed every 15 seconds for the comments after the newest and adds each
-  as a row where a reload would put it: at the list's newest end, the bottom, as the page orders its rows oldest
-  first, the oldest taken off the top to keep the page's size, which counts the comments, not the line "New since you were
-  here" (before maintenance task 55, which brought the line: everything in the list). A row from the feed is the page's own
-  row, byte for byte, with two differences: the name is the unlinked `span.rz-comment-name` the page uses where it does not
-  link bios (a link would need a navigation grant the feed does not write), and there are no moderator controls (no Del,
-  no checkbox, no Ban). The `viewcommentary` hook runs on it as on the page; `rz-comment-own` is the page's; what comes in
-  has no mark and brings no line (before: the page's "New"). When more than 25 are waiting the script adds none and shows one
-  line after the list, "New messages are waiting." with the pager's Refresh link (the page's own address, found by its
-  `data-rz-refresh`; before: the pager's second item) as a button (`p.rz-comment-waiting`), and stops.
+  While the tab is visible the script asks the feed every 15 seconds for the posts after the newest and, since maintenance task 96, for the
+  posts it shows as they are now. Each new one goes where a reload would put it, on top (until then the bottom), the oldest taken off the other end to
+  keep the page's size, which counts the posts, not the line between new and old. A post from the feed is the page's own, byte for byte, every
+  button working, but that the name is the unlinked `span.rz-comment-name` the page uses where it does not
+  link bios (a link would need a navigation grant the feed does not write). Of each post that is there already the buttons, the counts and the replies
+  are made as the answer has them, changing only what differs, so that the focus stays; one this player doesn't see any more goes. A post whose reply is
+  being written, or whose dots are open, is left alone until the player is done. So a reply, a like, a post taken down and a block show on everybody's
+  open page within one round. The `viewcommentary` hook runs on what the answer has as on the page. When more than 25 are waiting the script adds none and shows one
+  line after the list, "New messages are waiting." with a Refresh link of its own (`data-rz-feed-refresh`; the pager's until maintenance task 96)
+  as a button (`p.rz-comment-waiting`), and stops.
   It stops on any answer but a 200 or a 429 (whose Retry-After it waits), on a network error and after 15 minutes
   without a key press, click or touch; a hidden tab does not ask, and shown again it asks once. The list gets
   `aria-live="polite"` and `aria-relevant="additions"` when the feed starts, so a screen reader reads each new row
-  without moving the focus. No inline script or style, no `eval`; the row's markup from the feed's JSON is the one
+  without moving the focus. No inline script or style, no `eval`; the markup from the feed's JSON is the one
   `innerHTML` the feed writes.
+
+  The buttons where scripts run (maintenance task 96): a heart changes in place, by a POST to the feed that answers whether it is liked and how many like
+  it, and if that fails the form is sent as without a script; "See All" opens in place and the focus goes to the first reply that came; an open
+  menu closes at a click beside it and at Escape, which puts the focus back on the dots; the bubble puts the focus in its box.
 
   The times move on (approved by Jim on 2026-12-22, maintenance task 55; before: each stayed as it came, "7s" for as long as
   the page was open). The feed's answer has the server's time (`now`), and after each answer the script writes every relative
   time in that list anew by it, never by the browser's clock, into the text that is there, so a screen reader says nothing.
   The list brings the words, translated: `data-rz-ago-now`, `-m`, `-h` and `-d`, for a player who reads Relative Time alone;
   Real Time and None stay as the page wrote them.
-- **Commentary pager** (task 10). Three buttons since Jim's decision of 2026-12-19 (maintenance task 36): "Older"
+- **Commentary pager** (task 10). Part of the talk's foot (`.rz-talkfoot`) since maintenance task 96, which has Older and Newer at the left, where there is such a
+  page, and at the right "Powered by Bonumark Stream", the name a link, in `--muted` at `--size-small`. Refresh is in the row only for a browser without
+  scripts, in a `<noscript>`. Until then the row was under the box, with Refresh always, and it was: three buttons since Jim's decision of 2026-12-19 (maintenance task 36): "Older"
   (1.1.2's Previous link, the next page back), "Refresh" (1.1.2's Refresh link, its count kept) and "Newer" (1.1.2's
   Next link) as a row of 44px secondary buttons, 8px apart, wrapping; each an `<a class="button">` with 1.1.2's link, key and target.
   First Unseen and Last Page went. Older and Newer show only when there is a page to go to, and Refresh always does
   (approved by Jim on 2026-12-22, maintenance task 55; before: a page that does not exist was the same label as a `<span>`
   with `aria-disabled="true"`, `--muted` with a `--border` outline, and Older led to an empty page when a talk had exactly
   one page of comments). The row is a `<nav>` named "Comment pages", 8px under the box (before: 12px). None is
-  primary (Send is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged. The Crier's Board's,
+  primary (Post is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged. The Crier's Board's,
   since maintenance task 69, shows Older and Newer only where they lead somewhere (before: the other one greyed).
 - **A place to talk** (approved by Jim on 2026-12-22, maintenance task 55; before: the place's story, then the talk under it).
   `resurrection_talk_place()` in `lib/commentary.php`, for a page whose talk is what a player comes for: a heading
-  (`h2.rz-talkplace-head`), the talk, and a short line right under the box, over the pager (`.rz-hint`, `--muted`). The page's
+  (`h2.rz-talkplace-head`), the talk, and a short line right under the box (`.rz-hint`, `--muted`). The page's
   story follows it (`.rz-daystory`, in `--text`), then what its hook prints. The phone's Talk tab leads to the heading. The
-  short line is there only where the box is: not for a muted player, nor for one out of posts. Where a module closes the talk
-  (`blockcommentarea`) none of it shows. The three:
+  short line is there only where the box is: not for a muted player. Where a module closes the talk
+  (`blockcommentarea`) none of it shows. The first three, and the two of maintenance task 96:
   - The gardens (`gardens.php`): "In the Gardens"; "For roleplaying and peaceful conversation."; then both paragraphs of the
     story, without the two empty lines over the first, and what the `gardens` hook prints. An event's own text stands over
     the talk, and then there is no story, as before.
@@ -1360,8 +1396,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
     the village too), "At the Next Table", no short line; then "You stroll over to a table, place your foot up on the bench
     and listen in on the conversation.", in `--text` with a period (before: over the talk, in the inn's violet, with a
     colon). With the talk closed that line is not there, as before.
-  - **The first screen.** At 390 by 844, with three comments of one line each and "New since you were here", Send ends at 642
-    pixels, above the tabs, which begin at 791 (before: at 1,185 in the gardens and the club, and at 887 at the inn's tables).
+  - The Dark Horse's tables (`forest.php?op=tables`): "Etchings in the Table", the box "Add your own etching", the talk, then "You examine the etchings in the
+    table." (before: that line over the talk, with a colon).
+  - The clans' waiting area (`clan.php?op=waiting`): "The Waiting Area", the talk, then its story, whole (before: the story first).
+  - **The first screen.** At 390 by 844 the heading, the box and its button stand on the first screen, above the tabs, and at 1280 by 650 the box with
+    the newest post under it (until maintenance task 96 the box stood under three comments of one line each, its button ending at 642 pixels).
   The village's talk is one too since maintenance task 56, beside the village's words ("In the square" above).
 - **Buy lists** (task 10, Jim's review of task 9; changed by maintenance task 58, approved by Jim on 2026-12-22). Buying is on a
   row's button ("The shops' card and row" below). Before: in the weapon and armor shops an item the player could afford was

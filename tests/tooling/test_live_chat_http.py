@@ -132,10 +132,10 @@ class LiveChatHttpTests(unittest.TestCase):
             self.assertEqual(page_headers[name], headers[name], name)
         self.assertIsNone(headers['Set-Cookie'], 'the feed starts and renews nothing')
         answer = json.loads(body)
-        self.assertEqual(['rows', 'more', 'now'], list(answer))
+        self.assertEqual(['rows', 'posts', 'gone', 'more', 'now'], list(answer))
         self.assertIsInstance(answer['now'], int)
         self.assertEqual([self.comments[-1]], [row['id'] for row in answer['rows']])
-        self.assertEqual('rz-comment rz-comment-own', answer['rows'][0]['class'])
+        self.assertEqual('rz-comment rz-comment-own rz-post', answer['rows'][0]['class'])
         self.assertIn('Is this thing on?', answer['rows'][0]['html'])
         self.assertNotRegex(body, r'rz-comment-(?:new|since)')
         self.assertFalse(answer['more'])
@@ -148,9 +148,16 @@ class LiveChatHttpTests(unittest.TestCase):
         self.assertEqual(('application/json; charset=UTF-8', 'no-store'), (headers['Content-Type'], headers['Cache-Control']))
         self.assertEqual({'error': 'Too soon.'}, json.loads(body))
 
-        status, headers, body = client.request('chatfeed.php?section=village&after=0', {})
-        self.assertEqual(405, status, body)
-        self.assertEqual('GET', headers['Allow'])
+        # A POST is a heart since maintenance task 96: without the page's form token it is refused; with it, and the button's own value, it says what it did.
+        address = 'chatfeed.php?section=village'
+        status, headers, body = client.request(address, {'press': f'like:{self.comments[-1]}'})
+        self.assertEqual((403, 'application/json; charset=UTF-8', 'no-store'), (status, headers['Content-Type'], headers['Cache-Control']), body)
+        token = CSRF.search(page).group(1)
+        for press, expected in (('like', {'liked': True, 'likes': 1}), ('like', {'liked': True, 'likes': 1}), ('unlike', {'liked': False, 'likes': 0})):
+            status, headers, body = client.request(address, {'csrf_token': token, 'press': f'{press}:{self.comments[-1]}'})
+            self.assertEqual((200, 'application/json; charset=UTF-8', 'no-store', expected), (status, headers['Content-Type'], headers['Cache-Control'], json.loads(body)))
+        for press, status in (('like:4294967000', 404), ('report:1', 400), ('like:', 400)):
+            self.assertEqual(status, client.request(address, {'csrf_token': token, 'press': press})[0], press)
         status, headers, _ = client.request('chatfeed.php?section=superuser&after=0')
         self.assertEqual((403, 'application/json; charset=UTF-8'), (status, headers['Content-Type']))
         status, headers, _ = client.request('chatfeed.php?section=village&after=x')

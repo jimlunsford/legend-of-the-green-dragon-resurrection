@@ -70,8 +70,10 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 
 		//Clean up old comments
 
-		$sql = "DELETE FROM " . db_prefix("commentary") . " WHERE postdate<'".date("Y-m-d H:i:s",strtotime("-".getsetting("expirecontent",180)." days"))."'";
-		db_query($sql);
+		// What was said at closed places alone; at the public ones it stays until its author or staff take it down (maintenance task 96, lib/posts.php).
+		require_once("lib/posts.php");
+		list($old, $values) = resurrection_old_talk(date("Y-m-d H:i:s",strtotime("-".getsetting("expirecontent",180)." days")));
+		db_query("DELETE FROM " . db_prefix("commentary") . " WHERE " . $old, true, $values);
 		gamelog("Deleted ".db_affected_rows()." old comments.","comment expiration");
 		
 		//Clean up old moderated comments

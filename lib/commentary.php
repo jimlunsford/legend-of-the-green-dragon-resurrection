@@ -8,6 +8,7 @@ require_once("lib/datetime.php");
 require_once("lib/sanitize.php");
 require_once("lib/http.php");
 require_once __DIR__ . '/posts.php';
+require_once __DIR__ . '/post_view.php';
 
 /** The reason a quick ban gives when the moderator writes none (Jim's decision of 2026-12-03, maintenance task 15). */
 const RESURRECTION_QUICK_BAN_REASON = "Banned for 3 days for comments that broke the game's rules.";
@@ -18,6 +19,12 @@ const RESURRECTION_QUICK_BAN_REASON = "Banned for 3 days for comments that broke
  * reaches the rest.
  */
 const RESURRECTION_MODERATION_PAGE_SIZE = 25;
+
+/** What a player types in a talk holds this many letters, colour codes counted; the place's verb stands round them (maintenance task 96; 1.1.2: 200 with it). */
+const RESURRECTION_COMMENT_LENGTH = 280;
+
+/** What the column holds of a line: the words and the place's verb round them (upgrades/0018-one-feed-ground.php). */
+const RESURRECTION_COMMENT_STORED = 400;
 
 /**
  * The commentary's time stamps for a player who never chose (maintenance task 36, Jim's decision of 2026-12-19):
@@ -73,8 +80,9 @@ function resurrection_comment_portrait(int $author, string $race): ?array {
  * One comment's row (maintenance task 36; one function since maintenance task 37; as maintenance task 55 drew it): its
  * inner markup (the portrait, then the head line and the words under it), its classes, its author's bio link and its ban
  * reason (the comment as plain text with its colour codes, before full_sanitize(); null for a game master's line). The
- * page (viewcommentary()), the chat feed (resurrection_commentary_feed()) and the moderator's pages (lib/moderation_list.php)
- * all build every row here. $row is one commentary row joined with its author's name, acctid, clanrank and race and their
+ * moderator's pages (lib/moderation_list.php) and the Crier's Board build every row here; what stands in one is
+ * resurrection_comment_parts()', of which a post is drawn too (maintenance task 96, lib/post_view.php: until then the page and the
+ * chat feed had this row). $row is one commentary row joined with its author's name, acctid, clanrank and race and their
  * clan's clanshort; $linkbios links the name to the bio, else it is the unlinked span; $moderation, true, adds the section's
  * name in brackets to the head line (a module's own list with the message "X").
  *
@@ -94,6 +102,28 @@ function resurrection_comment_portrait(int $author, string $race): ?array {
  * @return array{html: string, class: string, link: string, ban: ?string, name?: string, time?: string, words?: string}
  */
 function resurrection_comment_row(array $row, bool $linkbios, bool|array $moderation, ?string $board = null): array {
+	$parts = resurrection_comment_parts($row, $linkbios, $moderation, $board !== null);
+	$body = $parts['head'] === array() ? '' : "<div class='rz-comment-head'>" . implode(' ', $parts['head']) . "</div>";
+	$body .= $parts['text'];
+	if ($board !== null) $body .= $board;
+	$out = array('html' => $parts['portrait'] . "<div class='rz-comment-body'>" . $body . "</div>", 'class' => $parts['class'], 'link' => $parts['link'], 'ban' => $parts['ban']);
+	// The board's row has its parts too, for a reply and the report page (maintenance task 69): the name as the head line
+	// has it, the time and the words.
+	if ($board !== null) $out += array('name' => $parts['head'][0] ?? '', 'time' => $parts['meta'][0] ?? '', 'words' => $parts['words']);
+	return $out;
+}
+
+/**
+ * What stands in a line's row, each part its own markup (resurrection_comment_row(), and resurrection_post_built() in lib/post_view.php): the
+ * portrait, the head line's parts (the name, the clan's tag, the verb, then $meta: the time and the place), the words in their element and the
+ * words alone, as markup and as they were said, with the row's classes, the author's bio link and the ban reason. $plain reads the words as they stand: no emote, no verb and no
+ * game master's line (the Crier's Board).
+ *
+ * @param array<string, mixed> $row
+ * @param bool|array{back: string, picture: string, place?: string, said?: string} $moderation
+ * @return array{portrait: string, head: list<string>, meta: list<string>, text: string, words: string, said: string, class: string, link: string, ban: ?string, game: bool}
+ */
+function resurrection_comment_parts(array $row, bool $linkbios, bool|array $moderation, bool $plain = false): array {
 	global $session;
 	$clanrankcolors=array("`!","`#","`^","`&","`\$");
 	// The same colours as classes, for the clan tag's border (maintenance task 55).
@@ -148,17 +178,17 @@ function resurrection_comment_row(array $row, bool $linkbios, bool|array $modera
 	$verb = '';
 	$text = $row['comment'];
 	$x = ($ft=="::" || $ft=="/me" || $ft==":" || $ft=="/game") ? strpos($row['comment'],$ft) : false;
-	if ($board === null && $ft=="/game" && $row['name'] === '') {
+	if (!$plain && $ft=="/game" && $row['name'] === '') {
 		if ($x!==false) {
 			$kind = 'game';
 			$text = substr($row['comment'],0,$x).substr($row['comment'],$x+strlen($ft));
 		}
-	} elseif ($board === null && preg_match('/\A:`3((?:(?!, "`#).)+), "`#(.*)`3"\z/s', $row['comment'], $said) === 1) {
+	} elseif (!$plain && preg_match('/\A:`3((?:(?!, "`#).)+), "`#(.*)`3"\z/s', $row['comment'], $said) === 1) {
 		$kind = 'verb';
 		$verb = $said[1];
 		$text = $said[2];
 		$ban = substr($row['comment'],0,$x)."`0`&{$rawname}`0`& ".substr($row['comment'],$x+strlen($ft))."`0`n";
-	} elseif ($board === null && ($ft=="::" || $ft=="/me" || $ft==":")) {
+	} elseif (!$plain && ($ft=="::" || $ft=="/me" || $ft==":")) {
 		if ($x!==false) {
 			$kind = 'emote';
 			// The colour codes before the marker (1.1.2 printed them ahead of the name, then reset them) colour the action.
@@ -211,9 +241,7 @@ function resurrection_comment_row(array $row, bool $linkbios, bool|array $modera
 		if ($kind === 'verb') $head[] = "<span class='rz-comment-verb'>" . resurrection_comment_markup($verb) . "</span>";
 	}
 	$head = array_merge($head, $meta);
-	$body = $head === array() ? '' : "<div class='rz-comment-head'>" . implode(' ', $head) . "</div>";
-	$body .= "<div class='rz-comment-text" . ($kind === 'emote' ? " rz-comment-action" : "") . "'>" . resurrection_comment_markup($text) . "</div>";
-	if ($board !== null) $body .= $board;
+	$words = resurrection_comment_markup($text);
 	$portrait = '';
 	if ($kind !== 'game' && is_array($moderation)) $portrait = $moderation['picture'];
 	elseif ($kind !== 'game') {
@@ -222,21 +250,18 @@ function resurrection_comment_row(array $row, bool $linkbios, bool|array $modera
 			: "<img class='rz-comment-portrait' src='" . resurrection_comment_attribute($art['src']) . "' alt='" . resurrection_comment_attribute($art['alt'])
 				. "' width='" . (int)$art['width'] . "' height='" . (int)$art['height'] . "'>";
 	}
-	$html = $portrait . "<div class='rz-comment-body'>" . $body . "</div>";
 	$class = 'rz-comment' . ($kind === 'game' ? ' rz-comment-game'
 		: (!empty($session['user']['acctid']) && (int)$row['author'] === (int)$session['user']['acctid'] ? ' rz-comment-own' : ''));
-	$out = array('html' => $html, 'class' => $class, 'link' => $link, 'ban' => $ban);
-	// The board's row has its parts too, for a reply and the report page (maintenance task 69): the name as the head line
-	// has it, the time and the words.
-	if ($board !== null) $out += array('name' => $head[0] ?? '', 'time' => $meta[0] ?? '', 'words' => resurrection_comment_markup($text));
-	return $out;
+	return array('portrait' => $portrait, 'head' => $head, 'meta' => $meta, 'text' => "<div class='rz-comment-text" . ($kind === 'emote' ? " rz-comment-action" : "") . "'>" . $words . "</div>",
+		'words' => $words, 'said' => $text, 'class' => $class, 'link' => $link, 'ban' => $ban, 'game' => $kind === 'game');
 }
 
 /**
- * Where "New since you were here" stands in one list of comments (maintenance task 55): the place of the first one that
+ * Where the line between new and old stands in one list of comments (maintenance task 55): the place of the first one that
  * came after the player's last page before this sign-in ($_SESSION['last_visit'], lib/sign_in.php, in the clock of a
  * comment's date) and after the player's own last one, so that nobody's own words have the line over them. Null with none,
- * and for a session without that time: a visitor's, or one from before an upgrade.
+ * and for a session without that time: a visitor's, or one from before an upgrade. Over that one the moderator's list says "New since you
+ * were here"; under it, its newest first, a place's talk says "Before your last visit" (maintenance task 96).
  *
  * @param list<array<string, mixed>> $rows the list's comments as the page shows them, the newest last
  */
@@ -327,7 +352,7 @@ function resurrection_commentary_way(): ?array {
     $page = basename((string)($parts['path'] ?? ''));
     if (!is_array($parts) || !preg_match('/\A[a-z][a-z0-9_]*\.php\z/', $page)) return null;
     parse_str((string)($parts['query'] ?? ''), $query);
-    unset($query['removecomment'], $query['comment'], $query['refresh'], $query['c'], $query['comscroll']);
+    unset($query['removecomment'], $query['comment'], $query['refresh'], $query['c'], $query['comscroll'], $query['replies']);
     return ['Return to the page', $page . ($query !== [] ? '?' . http_build_query($query) : '')];
 }
 
@@ -340,7 +365,7 @@ function resurrection_commentary_refuse(int $status, string $message): never {
  * A commentary refusal wherever the talk stands: in the game's frame, on the Message of the day as a paper, and in a host's own
  * window in the window's frame, with what was typed ($kept) and the way back to the page, or $way.
  *
- * @param list<array{0: string, 1: string}> $kept
+ * @param list<array{0: string, 1: string, 2?: bool}> $kept
  * @param array{0: string, 1: string}|null $way
  */
 function resurrection_commentary_refuse_anywhere(int $status, string $plain, string $title, string $message, array $kept = [], ?array $way = null): never {
@@ -379,17 +404,429 @@ function resurrection_commentary_limit(string $comment): void {
     resurrection_commentary_refuse_anywhere(429, $message, 'Commentary', $message, [['Your comment, not posted:', $comment]]);
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// The presses of a post's buttons (maintenance task 96). Each is a POST with the form token to the address the place's box posts to, so that
+// addcommentary() takes it at every place, before anything of the place runs; each is done by lib/posts.php, and answered by a redirect to the page,
+// whose reload sends nothing. Whom a player follows, blocks or reports stands in no address: the button's value is in the request's body, and
+// what the press did is kept in the session for the page after it, a private part of that page.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** What a refused press says, by what it asked for and the kind of refusal lib/posts.php gives. */
+const RESURRECTION_TALK_REFUSALS = [
+    'like' => ['gone' => "That isn't here any more. Nothing was changed."],
+    'reply' => [
+        'empty' => 'Your reply was not posted: it is empty. Nothing was changed.',
+        'unreadable' => "Your reply was not posted: it can't hold line breaks or control characters. Nothing was changed.",
+        'gone' => "Your reply was not posted: that post isn't here any more. Nothing was changed.",
+        'not-a-post' => 'Your reply was not posted: you can reply to a post, not to a reply. Nothing was changed.',
+        'full' => 'Your reply was not posted: that post has no room for more replies. Nothing was changed.',
+        'place' => 'Your reply was not posted: the page you wrote it on is out of date. Go back to it and send it again. Nothing was changed.',
+    ],
+    'takedown' => [
+        'gone' => "That was not taken down: it isn't here any more. Nothing was changed.",
+        'not-theirs' => "That was not taken down: it isn't yours. Nothing was changed.",
+    ],
+    'report' => [
+        'gone' => "Your report was not sent: that isn't here any more. Nothing was changed.",
+        'unreadable' => "Your report was not sent: the reason can't hold line breaks or control characters. Nothing was changed.",
+        'long' => 'Your report was not sent: the reason is longer than 100 letters. Nothing was changed.',
+        'own' => "You can't report your own post. Nothing was changed.",
+        'game' => "That is the game's own line, so there is nobody to report. Nothing was changed.",
+        'already' => 'You already reported that. Nothing was changed.',
+        'full' => 'You already have 20 reports waiting for staff, the most you can. Staff read those first. Nothing was changed.',
+    ],
+    'follow' => [
+        'gone' => 'There is no such player here. Nothing was changed.',
+        'self' => "You can't follow yourself. Nothing was changed.",
+        'full' => 'You already follow 500 players, the most you can. Unfollow someone first. Nothing was changed.',
+    ],
+    'block' => [
+        'gone' => 'There is no such player here. Nothing was changed.',
+        'self' => "You can't block yourself. Nothing was changed.",
+        'full' => 'You already block 500 players, the most you can. Unblock someone first. Nothing was changed.',
+    ],
+];
+
+/**
+ * What a button asks for, or null for what none of them sends: what it does, and the line's number or, to follow or block, the player's.
+ *
+ * @return array{0: string, 1: int}|null
+ */
+function resurrection_talk_asked(mixed $press): ?array {
+    if (!is_string($press) || preg_match('/\A(like|unlike|reply|takedown|report|follow|unfollow|block|unblock):([1-9][0-9]{0,9})\z/', $press, $asked) !== 1 || (int)$asked[2] > 4294967295) return null;
+    return [$asked[1], (int)$asked[2]];
+}
+
+/** A press, where the request is one: done and answered, and the request ends. */
+function resurrection_talk_press(): void {
+    global $session;
+    if (!isset($_POST['press'])) return;
+    require_once 'lib/web_security.php';
+    resurrection_require_post();
+    tlschema('commentary');
+    resurrection_talk_staff();
+    if (empty($session['loggedin'])) resurrection_commentary_refuse_anywhere(403, 'Sign in to comment.', 'Commentary', 'Sign in to comment.');
+    $asked = resurrection_talk_asked($_POST['press']);
+    $section = $_POST['section'] ?? null;
+    if ($asked === null || !is_string($section) || preg_match('/\A[A-Za-z0-9_-]{1,20}\z/', $section) !== 1) {
+        resurrection_talk_refused(400, 'That request cannot be read. Nothing was changed.');
+    }
+    [$what, $id] = $asked;
+    match ($what) {
+        'like', 'unlike' => resurrection_talk_done('like', resurrection_post_like($id, $what === 'like')),
+        'reply' => $id = resurrection_talk_reply($id, $section),
+        'takedown' => resurrection_talk_take_down($id, $section),
+        'report' => resurrection_talk_report($id, $section),
+        default => resurrection_talk_relation($what, $id, $section),
+    };
+    resurrection_talk_back($section, $id);
+}
+
+/** A staff page's talk is answered in the staff's frame: its pages take their presses before they turn it on. */
+function resurrection_talk_staff(): void {
+    if (!in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), ['superuser.php', 'viewpetition.php', 'moderate.php'], true)) return;
+    require_once 'lib/superusernav.php';
+    if (!resurrection_staff_shell_active()) superusernav();
+}
+
+/**
+ * A press refused, in the frame the talk stands in, with the way back to the page and what was typed.
+ *
+ * @param list<array{0: string, 1: string, 2?: bool}> $kept
+ */
+function resurrection_talk_refused(int $status, string $message, array $kept = []): never {
+    resurrection_commentary_refuse_anywhere($status, $message, 'Commentary', $message, $kept, ['Return to the page', resurrection_talk_address('refresh=1')]);
+}
+
+/**
+ * What an action answered, once it did it; else the refusal it gave, in its words.
+ *
+ * @param array<string, mixed> $done
+ * @param list<array{0: string, 1: string, 2?: bool}> $kept
+ * @return array<string, mixed>
+ */
+function resurrection_talk_done(string $what, array $done, array $kept = []): array {
+    if ($done['status'] === 200) return $done;
+    if ($done['result'] === 'limited') {
+        resurrection_limit_retry_after($done['wait']);
+        resurrection_talk_refused($done['status'], resurrection_comment_limited_message($done['wait']), $kept);
+    }
+    resurrection_talk_refused($done['status'], RESURRECTION_TALK_REFUSALS[$what][$done['result']] ?? 'Sign in to comment.', $kept);
+}
+
+/** A reply, with a token that is used once. A refused one leaves it, so that the page it was written on still sends. The reply's number. */
+function resurrection_talk_reply(int $post, string $section): int {
+    global $session;
+    $typed = $_POST['reply'] ?? '';
+    $typed = is_string($typed) ? $typed : '';
+    $kept = trim($typed) === '' ? [] : [['Your reply, not posted:', $typed]];
+    $scope = 'talk-reply-' . $section;
+    $token = $_SESSION['actions'][$scope] ?? null;
+    try {
+        require_once 'lib/player_mutation.php';
+        \Resurrection\Security\ActionToken::consume($_SESSION, $scope, (string)(int)$session['user']['acctid'], $_POST['action_token'] ?? null);
+    } catch (DomainException) {
+        resurrection_talk_refused(409, RESURRECTION_TALK_REFUSALS['reply']['place'], $kept);
+    }
+    $line = resurrection_talk_pressed_line((string)$post);
+    $muted = $line['section'] === null ? null : resurrection_talk_muted($line['section']);
+    $done = $muted === null ? resurrection_post_reply($post, $typed) : ['status' => 403, 'result' => 'muted'];
+    if ($done['status'] !== 200) $_SESSION['actions'][$scope] = $token;
+    if ($muted !== null) resurrection_talk_refused(403, resurrection_translator_together([trim((string)preg_replace('/(?:`n|\s)+\z/', '', $muted)) . '`0', 'Nothing was changed.']), $kept);
+    resurrection_talk_done('reply', $done, $kept);
+    $session['user']['laston'] = date('Y-m-d H:i:s');
+    // A note on a petition touches it, a reply as one that answers nothing (viewpetition.php).
+    if (preg_match('/\Apet-([1-9][0-9]{0,9})\z/i', (string)$line['section'], $petition) === 1) {
+        require_once 'lib/petition_admin.php';
+        resurrection_petition_touch((int)$petition[1]);
+    }
+    return (int)$done['id'];
+}
+
+/** Follow, Unfollow, Block and Unblock, and what the page after it says over its box. */
+function resurrection_talk_relation(string $what, int $player, string $section): never {
+    $follow = str_ends_with($what, 'follow');
+    $done = resurrection_talk_done($follow ? 'follow' : 'block', $follow ? resurrection_follow($player, $what === 'follow') : resurrection_block($player, $what === 'block'));
+    $name = resurrection_talk_called($player, (string)$done['name']);
+    resurrection_talk_say($section, (string)match (true) {
+        $what === 'follow' => sprintf_translate($done['already'] ? 'You already follow %s.' : 'You now follow %s.', $name),
+        $what === 'unfollow' => sprintf_translate('You no longer follow %s.', $name),
+        $what === 'block' => sprintf_translate("You blocked %s. Neither of you sees the other's posts.", $name),
+        default => sprintf_translate('You unblocked %s.', $name),
+    }, match ($what) {
+        'follow' => ['unfollow:' . $player, (string)translate_inline('Unfollow')],
+        'block' => ['unblock:' . $player, (string)translate_inline('Unblock')],
+        default => null,
+    });
+    resurrection_talk_back($section);
+}
+
+/** A player's name without its title, from their account. */
+function resurrection_talk_called(int $player, string $name): string {
+    return resurrection_post_name(db_query('SELECT name,title,ctitle FROM ' . db_prefix('accounts') . ' WHERE acctid=?', true, [$player])[0] ?? ['name' => $name]);
+}
+
+/** Take Down: it asks on a page from the server, and its answer takes the line down. */
+function resurrection_talk_take_down(int $id, string $section): never {
+    if (!array_key_exists('confirmed', $_POST)) $asked = resurrection_talk_done('takedown', resurrection_post_takable($id))['line'];
+    else $asked = null;
+    $post = $asked === null || (int)$asked['parent'] === 0;
+    $ask = static function (bool $outside) use ($id, $section, $asked, $post): void {
+        require_once 'lib/admin_table.php';
+        $going = $asked === null ? '' : resurrection_post_going($asked);
+        resurrection_staff_question(resurrection_talk_address('comment=1'), $post ? 'Your Post' : 'Your Reply', (string)translate_inline($post ? 'Take Down Your Post?' : 'Take Down Your Reply?'),
+            $asked === null ? '' : trim((string)full_sanitize(resurrection_comment_parts($asked + ['name' => '', 'acctid' => null, 'clanrank' => 0, 'clanshort' => '', 'race' => ''], false, false)['said'])),
+            $going === '' ? [] : [$going], (string)translate_inline('Take It Down'), resurrection_talk_address(resurrection_talk_page_asked() . 'refresh=1'),
+            null, ['press' => 'takedown:' . $id, 'section' => $section, 'page' => (string)resurrection_talk_page_number()], $outside, ['once' => true]);
+    };
+    if ($asked !== null) resurrection_talk_page($post ? 'Your Post' : 'Your Reply', $ask);
+    // The answer: "1" goes on; anything else is refused there.
+    $ask(!resurrection_refusal_framed());
+    $done = resurrection_talk_done('takedown', resurrection_post_take_down($id));
+    resurrection_talk_say($section, (string)translate_inline($done['what'] === 'post' ? 'Your post is down.' : 'Your reply is down.'));
+    resurrection_talk_back($section);
+}
+
+/** Report This: a page of its own asks what is wrong, and its answer sends the report. Whom it is about is a private part of that page. */
+function resurrection_talk_report(int $id, string $section): never {
+    if (!isset($_POST['send'])) {
+        resurrection_talk_done('report', resurrection_post_reportable($id));
+        $row = resurrection_posts_read('c.commentid=?', [$id])[0] ?? null;
+        if ($row === null) resurrection_talk_refused(404, RESURRECTION_TALK_REFUSALS['report']['gone']);
+        $title = (int)$row['parent'] === 0 ? 'Report a Post' : 'Report a Reply';
+        resurrection_talk_page($title, static fn () => resurrection_talk_ask_report($row, $section));
+    }
+    $reason = $_POST['reason'] ?? '';
+    $reason = is_string($reason) ? $reason : '';
+    resurrection_talk_done('report', resurrection_post_report($id, $reason), trim($reason) === '' ? [] : [['Your reason, not sent:', $reason, true]]);
+    resurrection_talk_say($section, (string)translate_inline('Reported. Staff will look at it.'));
+    resurrection_talk_back($section);
+}
+
+/**
+ * The page that asks for a report's reason: the line, whom it is by, and a reason that can stay empty.
+ *
+ * @param array<string, mixed> $row
+ */
+function resurrection_talk_ask_report(array $row, string $section): void {
+    $text = static fn (string $words): string => resurrection_comment_attribute((string)translate_inline($words));
+    $parts = resurrection_comment_parts($row, false, false);
+    $to = resurrection_talk_address('comment=1');
+    $back = resurrection_talk_address(resurrection_talk_page_asked() . 'refresh=1');
+    addnav('', $to);
+    addnav('', $back);
+    output_notl('`0');
+    rawoutput("<form action='" . resurrection_comment_attribute($to) . "' method='POST' class='rz-paperform rz-report'>" . resurrection_csrf_field()
+        . "<input type='hidden' name='section' value='" . $section . "'><input type='hidden' name='page' value='" . resurrection_talk_page_number() . "'><input type='hidden' name='send' value='1'>");
+    // The one part that tells whom the report is about. It goes by the rule for what is the player's alone: shown now, and never kept.
+    resurrection_private_output("<input type='hidden' name='press' value='report:" . (int)$row['commentid'] . "'><blockquote class='rz-reported'><div class='rz-reported-name'>" . ($parts['head'][0] ?? '') . "</div><div class='rz-reported-words'>" . $parts['words'] . '</div></blockquote>');
+    $rule = $text('Staff read every report, and see who sent it. The player is not told, and the post stays where it is until staff decide.');
+    rawoutput("<div class='rz-field'><label for='rz-report-reason'>" . $text('What is wrong with it?') . "</label><input type='text' id='rz-report-reason' name='reason' maxlength='" . RESURRECTION_REPORT_REASON . "' autocomplete='off' aria-describedby='rz-report-help'>"
+        . "<p class='rz-help' id='rz-report-help'>" . resurrection_comment_attribute((string)sprintf_translate('You can leave this empty. %s letters at most.', RESURRECTION_REPORT_REASON)) . '</p></div>'
+        . "<p class='rz-hint'>" . $rule . '</p>'
+        . "<div class='rz-daybar'><button type='submit' class='" . resurrection_button_class(true) . " rz-button-big'" . resurrection_button_once() . '>' . $text('Report It') . '</button>'
+        . "<a class='rz-quietlink' href='" . resurrection_comment_attribute($back) . "'>" . $text('Never mind') . '</a></div></form>');
+}
+
+/**
+ * A page of its own for a press, in the frame the talk stands in: the game's or the staff's, the paper of the Message of the Day, or a host's own
+ * window. What the page had begun is dropped.
+ *
+ * @param callable(bool): void $draw it prints the page; it is told whether the page stands outside forced navigation
+ */
+function resurrection_talk_page(string $title, callable $draw): never {
+    global $output, $navbysection, $navsection, $session;
+    $outside = !resurrection_refusal_framed();
+    $output = '';
+    resurrection_translator_forget();
+    $navbysection = [];
+    $navsection = '';
+    header('Cache-Control: no-store');
+    if (!$outside) {
+        $session['allowednavs'] = [];
+        page_header($title);
+        $draw(false);
+        page_footer();
+    }
+    if (resurrection_paper_address((string)$GLOBALS['REQUEST_URI'])) {
+        paper_header($title);
+        $draw(true);
+        paper_footer();
+    }
+    popup_header($title);
+    $draw(true);
+    popup_footer();
+    exit;
+}
+
+/** The page of the talk a press was made on: its number, and what its address has for it. */
+function resurrection_talk_page_number(): int {
+    $page = $_POST['page'] ?? null;
+    return is_string($page) && preg_match('/\A[1-9][0-9]{0,8}\z/', $page) === 1 ? (int)$page : 0;
+}
+
+function resurrection_talk_page_asked(): string {
+    $page = resurrection_talk_page_number();
+    return $page === 0 ? '' : 'comscroll=' . $page . '&';
+}
+
+/**
+ * The line a press is about, as it stands before it: where it was said and the post it answers, or nothing of one that isn't there.
+ *
+ * @return array{section: ?string, parent: int}
+ */
+function resurrection_talk_pressed_line(mixed $id): array {
+    $row = is_string($id) && preg_match('/\A[1-9][0-9]{0,9}\z/', $id) === 1 ? db_query('SELECT section,parent FROM ' . db_prefix('commentary') . ' WHERE commentid=?', true, [$id])[0] ?? null : null;
+    return ['section' => $row === null ? null : (string)$row['section'], 'parent' => (int)($row['parent'] ?? 0)];
+}
+
+/**
+ * The page again after a press, by a redirect, with what keeps a place's events off. With $line it opens at that line, on the page of the talk its post stands
+ * on now, and all the replies with it where it wouldn't show without; else at the talk, on the page the press was made on. Its own address stays
+ * allowed, so that the same form sent again is answered and not lost.
+ */
+function resurrection_talk_back(string $section, int $line = 0): never {
+    global $session;
+    [$page, $open, $at] = $line === 0 ? [resurrection_talk_page_asked(), '', 'rz-talk'] : resurrection_talk_where($section, $line);
+    $to = resurrection_talk_address($page . $open . 'refresh=1');
+    // Whatever page the player came from, this one is counted from the newest post.
+    $session['lastcom'] = -1;
+    if (!resurrection_refusal_framed()) {
+        header('Location: ' . $to . '#' . $at, true, 303);
+        exit;
+    }
+    addnav('', resurrection_talk_address('comment=1'));
+    resurrection_done_go(appendcount($to) . '#' . $at);
+}
+
+/**
+ * Where a line stands in its place's talk, as the player sees it: what the address has for the page of it, what it has where the post's replies are all to
+ * be shown, and the place to open at. For one that isn't there, the page the press was made on.
+ *
+ * @return array{0: string, 1: string, 2: string}
+ */
+function resurrection_talk_where(string $section, int $line): array {
+    $row = resurrection_post_seen($line);
+    $post = $row === null ? 0 : ((int)$row['parent'] ?: $line);
+    if ($row === null || strcasecmp((string)$row['section'], $section) !== 0) return [resurrection_talk_page_asked(), '', 'rz-talk'];
+    $newer = (int)db_query('SELECT COUNT(*) AS n FROM ' . resurrection_posts_from() . ' WHERE ' . resurrection_posts_shown() . ' AND ' . RESURRECTION_POSTS_ALONE . ' AND c.section=? AND c.commentid>?', true, [...resurrection_posts_reader(), $section, $post])[0]['n'];
+    $page = intdiv($newer, max(1, (int)($_SESSION['commentary_shown'][$section]['limit'] ?? 10)));
+    $open = ($_POST['all'] ?? '') === (string)$post;
+    if (!$open && $post !== $line) {
+        $hanging = resurrection_posts_hanging([$post]);
+        $open = !in_array($line, array_map(static fn (array $reply): int => (int)$reply['commentid'], $hanging['replies'][$post] ?? []), true);
+    }
+    return [$page === 0 ? '' : 'comscroll=' . $page . '&', $open ? 'replies=' . $post . '&' : '', 'rz-line-' . $line];
+}
+
+/**
+ * What a press did, in plain words, kept for the page right after it and no other (resurrection_talk_said()), with the button that takes it back.
+ *
+ * @param array{0: string, 1: string}|null $button what it asks for and its words
+ */
+function resurrection_talk_say(string $section, string $words, ?array $button = null): void {
+    global $session;
+    $_SESSION['talk_said'] = ['account' => (int)$session['user']['acctid'], 'section' => $section, 'request' => (int)($session['counter'] ?? 0), 'words' => $words, 'button' => $button];
+}
+
+/**
+ * Prints what the last press here did, over the box: whom a player follows or blocks is theirs alone, so it is a private part of the page, and so
+ * is what the other presses say, so that the kept page doesn't tell one from another. Nothing where there was no press.
+ */
+function resurrection_talk_said(string $section): void {
+    $said = resurrection_talk_said_taken($section);
+    if ($said === null) return;
+    $button = $said['button'] === null ? '' : resurrection_post_button(['section' => $section], $said['button'][0], resurrection_comment_attribute($said['button'][1]), sprintf(" class='%s'", resurrection_button_class()));
+    resurrection_private_output("<div class='rz-boardline' role='status'><span>" . resurrection_comment_attribute($said['words']) . '</span>' . $button . '</div>', true);
+}
+
+/**
+ * What was kept for this page, forgotten as it is taken.
+ *
+ * @return array{words: string, button: array{0: string, 1: string}|null}|null
+ */
+function resurrection_talk_said_taken(string $section): ?array {
+    global $session;
+    $said = $_SESSION['talk_said'] ?? null;
+    if (!is_array($said) || $said['section'] !== $section) return null;
+    unset($_SESSION['talk_said']);
+    return $said['account'] === (int)$session['user']['acctid'] && $said['request'] + 1 === (int)($session['counter'] ?? 0) ? ['words' => $said['words'], 'button' => $said['button']] : null;
+}
+
+/**
+ * What a module says to a player it mutes at a place (the hook insertcomment), or null for one it doesn't and for a moderator. What is printed there, the
+ * module's own lines and then what it says, comes back in $printed.
+ */
+function resurrection_talk_muted(string $section, ?string &$printed = null): ?string {
+    global $session, $output;
+    $before = $output;
+    $output = '';
+    try {
+        $args = modulehook('insertcomment', ['section' => $section]);
+        $muted = !empty($args['mute']) && !((int)$session['user']['superuser'] & SU_EDIT_COMMENTS) ? (string)($args['mutemsg'] ?? '') : null;
+        if ($muted !== null) output_notl('%s', $muted);
+        $printed = (string)$output;
+    } finally {
+        $output = $before;
+    }
+    return $muted;
+}
+
+/**
+ * A player's page (bio.php) for somebody who blocks them: that they do, with Unblock. It is there on every such page but one's own, with nothing in it for
+ * everybody else, and so is its address, so that neither the kept page nor the links it allows tell.
+ *
+ * @param array<string, mixed> $target the page's account
+ */
+function resurrection_bio_block(array $target, string $return): void {
+    require_once 'lib/web_security.php';
+    $id = (int)$target['acctid'];
+    addnav('', 'bio.php');
+    $said = resurrection_talk_said_taken('bio-' . $id);
+    $html = $said === null ? '' : "<div class='rz-boardline' role='status'><span>" . resurrection_comment_attribute($said['words']) . '</span></div>';
+    // Translated on every page: translate_inline() prints a line break, which would tell in the kept page.
+    $blocked = (string)translate_inline("You blocked this player. Neither of you sees the other's posts.");
+    $unblock = (string)translate_inline('Unblock');
+    if (resurrection_blocks($id)) {
+        $html .= "<div class='rz-boardline'><span>" . resurrection_comment_attribute($blocked) . "</span><form action='bio.php' method='POST'>" . resurrection_csrf_field()
+            . "<input type='hidden' name='press' value='unblock:" . $id . "'><input type='hidden' name='ret' value='" . resurrection_comment_attribute($return) . "'><button type='submit' class='" . resurrection_button_class() . "'" . resurrection_button_once() . '>'
+            . resurrection_comment_attribute($unblock) . '</button></form></div>';
+    }
+    resurrection_private_output($html, true);
+}
+
+/** Unblock, pressed on a player's page: done and answered by a redirect to it. Its address names nobody. */
+function resurrection_bio_unblock(): void {
+    if (!isset($_POST['press'])) return;
+    require_once 'lib/web_security.php';
+    resurrection_require_post();
+    tlschema('commentary');
+    $asked = resurrection_talk_asked($_POST['press']);
+    $return = resurrection_bio_return($_POST['ret'] ?? '');
+    $way = ['Return whence you came', $return];
+    if ($asked === null || $asked[0] !== 'unblock') resurrection_refuse_page(400, 'That request cannot be read. Nothing was changed.', 'Commentary', 'That request cannot be read. Nothing was changed.', $way);
+    $done = resurrection_block($asked[1], false);
+    if ($done['status'] !== 200) resurrection_refuse_page($done['status'], RESURRECTION_TALK_REFUSALS['block'][$done['result']], 'Commentary', RESURRECTION_TALK_REFUSALS['block'][$done['result']], $way);
+    resurrection_talk_say('bio-' . $asked[1], (string)sprintf_translate('You unblocked %s.', resurrection_talk_called($asked[1], (string)$done['name'])));
+    addnav('', 'bio.php');
+    resurrection_done_go('bio.php?char=' . $asked[1] . '&ret=' . rawurlencode($return));
+}
+
 function addcommentary() {
 	global $session, $emptypost;
     require_once 'lib/web_security.php';
     require_once 'lib/commentary_security.php';
     if (isset($_GET['removecomment'])) resurrection_commentary_refuse(405, 'Use POST for moderation.');
+    resurrection_talk_press();
     if (isset($_POST['removecomment'])) {
+        $pressed = resurrection_talk_pressed_line($_POST['removecomment']);
         // The request may not come from this session's page (its CSRF check): the expired-action answer, which changes
         // nothing and goes back to the player's own last page (resurrection_refuse_action(), Phase 6 task 22).
         try { resurrection_delete_comment($session, $_SESSION, $_SERVER['REQUEST_METHOD'] ?? '', $_POST); }
         catch (ResurrectionCommentNotTheirs) { resurrection_comment_refuse_place(); }
         catch (DomainException|InvalidArgumentException $error) { resurrection_refuse_action(403, 'Invalid moderation request.'); }
+        // Pressed in a post's dots, the page opens again by a redirect, as after every press there (maintenance task 96).
+        if (isset($_POST['section'])) resurrection_talk_back((string)$pressed['section'], $pressed['parent']);
     }
     if (!isset($_POST['insertcommentary'])) { return; }
     resurrection_require_post();
@@ -433,7 +870,7 @@ function injectsystemcomment($section,$comment) {
 /** $parent is the post the line answers, 0 for a post (maintenance task 95). Gives the line's number. */
 function injectrawcomment($section, $author, $comment, int $parent = 0): int
 {
-    if (!preg_match('/\\A[A-Za-z0-9_-]{1,20}\\z/', $section) || mb_strlen($comment, 'UTF-8') > 200) {
+    if (!preg_match('/\\A[A-Za-z0-9_-]{1,20}\\z/', $section) || mb_strlen($comment, 'UTF-8') > RESURRECTION_COMMENT_STORED) {
         throw new InvalidArgumentException('Invalid commentary section or length.');
     }
     db_query('INSERT INTO ' . db_prefix('commentary') . ' (postdate,section,author,comment,parent) VALUES (?,?,?,?,?)', true,
@@ -483,15 +920,15 @@ function resurrection_comment_broken(string $line): string {
 	return $broken;
 }
 
-/** A line of talk the game adds to is cut to the 200 letters that are kept. */
-function resurrection_comment_kept(string $line): string {
+/** A line of talk is cut to the letters that are kept, $most of them (until maintenance task 96 200, with the place's verb). */
+function resurrection_comment_kept(string $line, int $most = RESURRECTION_COMMENT_LENGTH): string {
 	$letters = resurrection_comment_letters($line);
-	if ($letters === array() || mb_strlen($line, "UTF-8") <= 200) return $line;
+	if ($letters === array() || mb_strlen($line, "UTF-8") <= $most) return $line;
 	$kept = "";
 	$length = 0;
 	foreach ($letters as $letter) {
 		$length += mb_strlen($letter, "UTF-8");
-		if ($length > 200) break;
+		if ($length > $most) break;
 		$kept .= $letter;
 	}
 	return $kept;
@@ -499,9 +936,10 @@ function resurrection_comment_kept(string $line): string {
 
 /**
  * What a line of talk gets before it is kept: the line breaks out, the word filter, the colors past maxcolors out, what a module makes of it
- * (the hook commentary), a long run broken, the place's verb round it, and the cut. $talkline is the place's verb, looked
- * up in $schema; with null, a reply's (resurrection_post_reply(), lib/posts.php), there is none, and the line stands as it was said. One
- * function for both since maintenance task 95; until then it was injectcommentary()'s.
+ * (the hook commentary), a long run broken, the cut to what is kept, and then the place's verb round it (maintenance task 96; until then the cut
+ * was last, and took the closing quote). $talkline is the place's verb, looked up in $schema; with null there is none, and the line stands as it
+ * was said: a reply (resurrection_post_reply(), lib/posts.php) at a place whose box this session was not shown. One function for both since
+ * maintenance task 95; until then it was injectcommentary()'s.
  */
 function resurrection_comment_treated($comment, $talkline = null, $schema = false): string {
 	$colorcount = 0;
@@ -529,7 +967,7 @@ function resurrection_comment_treated($comment, $talkline = null, $schema = fals
 		tlschema();
 	}
 
-	$commentary = resurrection_comment_broken((string)$commentary);
+	$commentary = resurrection_comment_kept(resurrection_comment_broken((string)$commentary));
 	// Bind the raw comment below.
 	// do an emote if the area has a custom talkline and the user
 	// isn't trying to emote already.
@@ -537,10 +975,12 @@ function resurrection_comment_treated($comment, $talkline = null, $schema = fals
 			substr($commentary,0,2)!="::" &&
 			substr($commentary,0,3)!="/me" &&
 			substr($commentary,0,5) != "/game") {
+		// The verb has what is left of the column: a hundred letters and more.
+		$talkline = resurrection_comment_kept((string)$talkline, RESURRECTION_COMMENT_STORED - RESURRECTION_COMMENT_LENGTH - 11);
 		$commentary = ":`3$talkline, \"`#$commentary`3\"";
 	}
 	tlschema();
-	return resurrection_comment_kept($commentary);
+	return $commentary;
 }
 
 function injectcommentary($section, $talkline, $comment, $schema=false) {
@@ -557,7 +997,8 @@ function injectcommentary($section, $talkline, $comment, $schema=false) {
 			//handle game master inserts now, allow double posts
 			injectsystemcomment($section,$commentary);
 		} else {
-			$sql = "SELECT comment,author FROM " . db_prefix("commentary") . " WHERE section=? ORDER BY commentid DESC LIMIT 1";
+			// The place's posts, without the replies (maintenance task 96); the sum keeps the key on parent out of it, as RESURRECTION_POSTS_ALONE does.
+			$sql = "SELECT comment,author FROM " . db_prefix("commentary") . " WHERE section=? AND parent+0=0 ORDER BY commentid DESC LIMIT 1";
 			$result = db_query($sql, true, [$section]);
 			$row = db_fetch_assoc($result);
 			db_free_result($result);
@@ -605,7 +1046,11 @@ function resurrection_talk_place(string $heading, string $section, string $messa
 	return true;
 }
 
-/** $heading and $hint are resurrection_talk_place()'s (maintenance task 55); a talk without them has neither. */
+/**
+ * A place's talk, every place's (maintenance task 96): what the last press did, the box, the posts with their replies and their buttons, the
+ * newest first (lib/post_view.php), and the foot. The hooks run in the order they always ran, so the posts are made first and the box is printed
+ * over them. $heading and $hint are resurrection_talk_place()'s (maintenance task 55); a talk without them has neither.
+ */
 function viewcommentary($section,$message="Interject your own commentary?",$limit=10,$talkline="says",$schema=false,$heading="",$hint="") {
  	global $session,$REQUEST_URI,$doublepost, $translation_namespace;
 	global $emptypost;
@@ -639,11 +1084,11 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 	if ($emptypost) output("`\$`bWell, they say silence is a virtue.`b`0`n");
 
 
+	$signed = !empty($session['loggedin']);
 	// Needs to be here because scrolling through the commentary pages, entering a bio, then scrolling again forward
 	// then re-entering another bio will lead to $com being smaller than 0 and this will lead to an SQL error later on.
 	$com=\Resurrection\Http\Input::integer($_GET, 'comscroll');
 	if ($com < 0) $com = 0;
-	$cc = false;
 	if (httpget("comscroll") !==false && (int)($session['lastcom'] ?? -1)==$com+1)
 		$cid = (int)$session['lastcommentid'];
 	else
@@ -651,35 +1096,24 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 
 	$session['lastcom'] = $com;
 
-	if ($com > 0 || $cid > 0) {
-		// Find newly added comments.
-		$sql = "SELECT COUNT(c.commentid) AS newadded FROM " . resurrection_posts_from() .
-			" WHERE " . resurrection_posts_shown() . " AND " . RESURRECTION_POSTS_ALONE . " AND c.section=? AND c.commentid > '$cid'";
-		$result = db_query($sql, true, [...resurrection_posts_reader(), $section]);
-		$row = db_fetch_assoc($result);
-		$newadded = $row['newadded'];
-	} else {
-		$newadded = 0;
+	// Whether the page just before the one the player left has a page of newer ones after it. Asked only there, and no further than that page:
+	// until maintenance task 96 every older page counted all that is newer, the whole talk where nothing was known, and a public talk stays now.
+	$newadded = 0;
+	if ($cid > 0) {
+		$sql = "SELECT COUNT(*) AS newadded FROM (SELECT c.commentid FROM " . resurrection_posts_from() .
+			" WHERE " . resurrection_posts_shown() . " AND " . RESURRECTION_POSTS_ALONE . " AND c.section=? AND c.commentid>? ORDER BY c.commentid LIMIT ?) AS newer";
+		$newadded = (int)db_query($sql, true, [...resurrection_posts_reader(), $section, $cid, $limit + 1])[0]['newadded'];
 	}
 
 	$commentbuffer = array();
 	if ($cid == 0) {
-		$sql = "SELECT c.*, a.name, a.acctid, a.clanrank, a.race, l.clanshort FROM " . resurrection_posts_from() .
-			" LEFT JOIN " . db_prefix("clans") . " AS l ON l.clanid=a.clanid" .
-			" WHERE " . resurrection_posts_shown() . " AND " . RESURRECTION_POSTS_ALONE . " AND c.section=? ORDER BY c.commentid DESC LIMIT ?,?";
 		// Bound: `comscroll` is a request value. 1.1.2 pasted the page times the page size in; a page past PHP's
 		// integer range became a float there and the page failed with a database error. Past the end is empty.
 		// One more than the page shows, only to know whether an older page has any (maintenance task 55).
 		$offset = $com > intdiv(PHP_INT_MAX, $limit) ? PHP_INT_MAX : $com * $limit;
-		$result = db_query($sql, true, [...resurrection_posts_reader(), $section, $offset, $limit + 1]);
-		while($row = db_fetch_assoc($result)) $commentbuffer[] = $row;
+		$commentbuffer = resurrection_posts_read(RESURRECTION_POSTS_ALONE . " AND c.section=? ORDER BY c.commentid DESC LIMIT ?,?", [$section, $offset, $limit + 1]);
 	} else {
-		$sql = "SELECT c.*, a.name, a.acctid, a.clanrank, a.race, l.clanshort FROM " . resurrection_posts_from() .
-			" LEFT JOIN " . db_prefix("clans") . " AS l ON l.clanid=a.clanid" .
-			" WHERE " . resurrection_posts_shown() . " AND " . RESURRECTION_POSTS_ALONE . " AND c.section=? AND c.commentid > '$cid' ORDER BY c.commentid ASC LIMIT $limit";
-		$result = db_query($sql, true, [...resurrection_posts_reader(), $section]);
-		while ($row = db_fetch_assoc($result)) $commentbuffer[] = $row;
-		$commentbuffer = array_reverse($commentbuffer);
+		$commentbuffer = array_reverse(resurrection_posts_read(RESURRECTION_POSTS_ALONE . " AND c.section=? AND c.commentid>? ORDER BY c.commentid ASC LIMIT ?", [$section, $cid, $limit]));
 	}
 	// Whether there is an older page: the player came from one, or there was one comment more.
 	$hasolder = $cid > 0 || count($commentbuffer) > $limit;
@@ -696,100 +1130,71 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 	// cid), shown to a signed-in player, lets this session's script ask chatfeed.php for the section's new comments for
 	// LOGINTIMEOUT seconds (resurrection_commentary_feed()). A list with no box (message "X") records none. The list then
 	// names the feed's address, its newest comment and the page's size (below).
-	$feed = null;
-	if ($com == 0 && $cid == 0 && $message != "X" && !empty($session['loggedin'])) {
-		resurrection_talk_grant('feed', $section);
-		if ($rowcount > 0) $feed = " data-rz-feed='chatfeed.php?section=" . rawurlencode($section) . "' data-rz-feed-after='"
-			. (int)$commentbuffer[0]['commentid'] . "' data-rz-feed-limit='" . (int)$limit . "'" . resurrection_comment_ago_words();
-	}
-
-	$counttoday=0;
-	$rowclass = array();
-	for ($i=0; $i < $rowcount; $i++){
-		$row = $commentbuffer[$i];
-		$commentids[$i] = $row['commentid'];
-		if (date("Y-m-d",strtotime($row['postdate']))==date("Y-m-d")){
-			if ($row['name']==$session['user']['name']) $counttoday++;
+	$feed = "";
+	if ($signed) {
+		// Where the talk's presses go: the address its box posts to. The feed draws by it, and a press finds its way back by the page's size.
+		$at = resurrection_talk_address("comment=1");
+		$_SESSION['commentary_shown'][$section] = array('at' => $at, 'limit' => $limit);
+		addnav("", $at);
+		$feed = " data-rz-talk='chatfeed.php?section=" . rawurlencode($section) . "'";
+		if ($com == 0 && $cid == 0 && $message != "X") {
+			resurrection_talk_grant('feed', $section);
+			$feed .= " data-rz-feed='chatfeed.php?section=" . rawurlencode($section) . "' data-rz-feed-after='"
+				. (int)($commentbuffer[0]['commentid'] ?? 0) . "' data-rz-feed-limit='" . (int)$limit . "'" . resurrection_comment_ago_words();
 		}
-		// The row (resurrection_comment_row(), the chat feed's too since maintenance task 37).
-		$item = resurrection_comment_row($row, $linkbios, $message=="X");
-		$op[$i] = $item['html'];
-		$rowclass[$i] = $item['class'];
-		$link = $item['link'];
-		addnav("",$link);
-	}
-	$i--;
-	$outputcomments=array();
-
-	$del=translate_inline("Del");
-	$scriptname=substr($_SERVER['SCRIPT_NAME'],strrpos($_SERVER['SCRIPT_NAME'],"/")+1);
-	$pos=strpos($_SERVER['REQUEST_URI'],"?");
-	$return=$scriptname.($pos==false?"":substr($_SERVER['REQUEST_URI'],$pos));
-	$one=(strstr($return,"?")==false?"?":"&");
-
-	for (;$i>=0;$i--){
-		// The row first, then a moderator's Del at its end (maintenance task 36; 1.1.2 printed it first).
-		$out=$op[$i];
-		if ($session['user']['superuser'] & SU_EDIT_COMMENTS) {
-			$action = htmlspecialchars($return, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-			$out .= '<form action="' . $action . '" method="POST"' . resurrection_presentation('inline-form-dq') . '>' . resurrection_csrf_field()
-				. '<input type="hidden" name="removecomment" value="' . (int)$commentids[$i] . '"><button class="button" type="submit">' . htmlspecialchars($del, ENT_QUOTES, 'UTF-8') . '</button></form>';
-			addnav('', $return);
-		}
-		$outputcomments[]=array($rowclass[$i],$out,$commentbuffer[$i]);
 	}
 
-	//output the comments
+	// The posts, the replies they show, the counts and the player's own likes, each asked for once.
+	$all = \Resurrection\Http\Input::integer($_GET, 'replies', 0, 0);
+	$open = $all > 0 ? array($all) : array();
+	$view = resurrection_post_view($section, $linkbios, $message == "X", ($com > 0 ? "comscroll=" . $com . "&" : ""));
+	$posts = resurrection_posts_built($commentbuffer, resurrection_posts_hanging(array_map('intval', array_column($commentbuffer, 'commentid')), $open), $view);
+
 	// The moderate hook runs on every page with a talk, as in 1.1.2, and its line stands in the page.
 	commentarylocs();
 	$needclose = 0;
-	// The comments are a list (Phase 5 task 10): one item per comment, its row since maintenance task 36 (the portrait,
-	// the head line, the text, a moderator's Del; Jim's decision of 2026-12-19). 1.1.2's lines one after another, kept for
-	// the 1.1.2 skins, went with them (Phase 5 task 15).
-	// One item of the list may say where the new ones begin (maintenance task 55; 1.1.2 marked every new comment). It is no
-	// comment, so no hook gets it.
-	$sincelabel = resurrection_comment_attribute(translate_inline("New since you were here"));
-
-	if (count($outputcomments)) {
+	// The line between new and old (maintenance task 55) stands under the last new one, where an older one follows it (maintenance task 96; until
+	// then the newest were last, and "New since you were here" stood over the first new one). It is no post, so no hook gets it.
+	$since = resurrection_comment_since(array_reverse($commentbuffer));
+	$since = $since === null || $since === 0 ? null : $rowcount - 1 - $since;
+	$list = "";
+	if ($rowcount > 0) {
 		modulehook("collapse{",array("name"=>"com-".$section));
 		$needclose = 1;
-		// A color the lines before left open ends before the list, so no span holds it.
-		output_notl("`0");
-		rawoutput("<ul class='rz-comments'" . ($feed !== null ? $feed : "") . ">");
-		$since = resurrection_comment_since(array_column($outputcomments, 2));
-		foreach ($outputcomments as $key => list($class, $val)) {
-			if ($key === $since) rawoutput("<li class='rz-comment-since'><span>" . $sincelabel . "</span></li>");
-			$args = array('commentline'=>$val);
-			$args = modulehook("viewcommentary", $args);
-			$val = $args['commentline'];
-			// The item ends the line, so its closing line break goes; an open color ends with the item.
-			rawoutput("<li class='$class'>");
-			output_notl(resurrection_comment_item($val), true);
-			rawoutput("</li>");
-		}
-		rawoutput("</ul>");
+		$posts = resurrection_posts_heard($posts);
 	}
 
+	// The box, its label over it and its hint under it, or what a module says of a player it mutes.
+	$speaks = false;
+	$box = "";
 	if ($session['user']['loggedin']) {
-		$args = modulehook("insertcomment", array("section"=>$section));
-		if (array_key_exists("mute",$args) && $args['mute'] &&
-				!($session['user']['superuser'] & SU_EDIT_COMMENTS)) {
-			output_notl("%s", $args['mutemsg']);
-		} elseif ($counttoday<($limit/2) ||
-				($session['user']['superuser']&~SU_DOESNT_GIVE_GROTTO)
-				|| !getsetting('postinglimit',1)){
-			if ($message!="X"){
-				// The message labels the comment input talkform() prints next (Phase 5 task 9); the color is closed
-				// first, so the label never straddles a color span.
-				resurrection_talk_label((string)$message, true);
-				if (talkform($section,$talkline,$limit,$schema) !== false && $hint !== "") rawoutput("<p class='rz-hint'>" . $hint . "</p>");
-			}
-		}else{
-			resurrection_talk_label((string)$message, false);
-			output_notl("`@");
-			output("Sorry, you've exhausted your posts in this section for now.`0`n");
-		}
+		$muted = resurrection_talk_muted($section, $box);
+		$speaks = $muted === null && $message != "X";
 	}
+	// A color the lines before left open ends before the talk, so no span holds it.
+	output_notl("`0");
+	if ($signed) {
+		resurrection_talk_said($section);
+		rawoutput(resurrection_talk_form($section, $com, $all));
+	}
+	rawoutput($box);
+	if ($speaks) {
+		// The message labels the comment input talkform() prints next (Phase 5 task 9); the color is closed
+		// first, so the label never straddles a color span.
+		resurrection_talk_label((string)$message, true);
+		talkform($section,$talkline,$limit,$schema);
+		if ($hint !== "") rawoutput("<p class='rz-hint'>" . $hint . "</p>");
+		$speaks = resurrection_may_speak($section);
+	}
+
+	// The posts are a list (Phase 5 task 10), one item each, and so are a post's replies. A page whose talk goes on by itself has the list with
+	// nothing in it too, so that the first post comes in.
+	foreach ($posts as $place => $post) {
+		$list .= resurrection_post_item($post, $view, $speaks);
+		if ($place === $since) $list .= "<li class='rz-comment-since'><span>" . resurrection_comment_attribute(translate_inline("Before your last visit")) . "</span></li>";
+	}
+	// A post's author, and a reply's, has a way to their page where the names are links.
+	foreach ($posts as $post) foreach ($post['links'] as $link) addnav("", $link);
 
 	$jump = false;
 	if (!isset($session['user']['prefs']['nojump']) || $session['user']['prefs']['nojump'] == false) {
@@ -799,10 +1204,9 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 	$older = translate_inline("Older");
 	$ref = translate_inline("Refresh");
 	$newer = translate_inline("Newer");
-	// The pager is a row of 44px secondary buttons (Phase 5 task 10): Older, Refresh and Newer since maintenance task 36
-	// (Jim's decision of 2026-12-19), 1.1.2's Previous, Refresh and Next links with their keys and targets;
-	// resurrection_comment_pager() collects them. First Unseen and Last Page went with the five-button row. Older and Newer
-	// are there only when they lead to a page (maintenance task 55).
+	// The pager is a row of 44px secondary buttons (Phase 5 task 10), 1.1.2's Previous and Next links with their keys and targets: Older and
+	// Newer, each only where it leads to a page (maintenance task 55), and at its right what the talk is made with (maintenance task 96). Refresh,
+	// its third until then, is for a browser without scripts: where they run, new posts come in by themselves.
 	$pager = array();
 	if ($hasolder){
 		$req = comscroll_sanitize($REQUEST_URI)."&comscroll=".($com+1);
@@ -829,7 +1233,6 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 	}
 	//if (!strpos($last,"?")) $last = str_replace("&","?",$last);
 	//debug($last);
-	$pager[] = array($ref, $last, true);
 	addnav("",$last);
 	if ($com>0 || ($cid > 0 && $newadded > $limit)){
 		$req = comscroll_sanitize($REQUEST_URI)."&comscroll=".($com-1);
@@ -842,8 +1245,11 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 		$pager[] = array($newer, $req);
 		addnav("",$req);
 	}
-	rawoutput(resurrection_comment_pager($pager));
-	if (!$cc) db_free_result($result);
+	if ($list !== "" || str_contains($feed, 'data-rz-feed=')) {
+		rawoutput("<ul class='rz-comments rz-posts'" . $feed . ($feed === "" ? "" : " data-rz-feed-refresh='" . resurrection_comment_attribute($last) . "' data-rz-feed-refresh-word='" . resurrection_comment_attribute($ref) . "'") . ">" . $list . "</ul>");
+	}
+	rawoutput(resurrection_talk_foot($pager, array($ref, $last)));
+	resurrection_translator_loose();
 	tlschema();
 	if ($needclose) modulehook("}collapse");
 }
@@ -889,88 +1295,131 @@ const RESURRECTION_COMMENTARY_FEED_ROWS = 25;
 /** Seconds between two answers of the chat feed for one section and session (maintenance task 37). */
 const RESURRECTION_COMMENTARY_FEED_INTERVAL = 10;
 
+/** How many posts a request of the feed may name: a page shows at most this many. */
+const RESURRECTION_COMMENTARY_FEED_POSTS = 100;
+
 /**
- * The chat feed (maintenance task 37, Jim's decision of 2026-12-19; chatfeed.php, assets/ui/behaviors.js): a
- * section's comments newer than $query['after'], for the script on the page that showed the section's list. It reads
- * and writes nothing in the account and nothing in the database: chatfeed.php runs without the page hit
- * (RESURRECTION_FEED_HIT in common.php), without saveuser() and outside forced navigation. Its session state is the
- * grant viewcommentary() recorded and the time of its last answer.
+ * The chat feed (maintenance task 37, Jim's decision of 2026-12-19; chatfeed.php, assets/ui/behaviors.js), for the script on the page that showed
+ * a place's talk. It runs without the page hit (RESURRECTION_FEED_HIT in common.php), without saveuser() and outside forced navigation, and a GET
+ * writes nothing in the database. Its session state is the grant viewcommentary() recorded and the time of its last answer.
  *
- * 405 for any method but GET; 400 for a section viewcommentary() would refuse or an after that is not a whole number
- * of at least 0; 403 for __all__, a section with no grant in the last LOGINTIMEOUT seconds or one whose grant was for
- * another clan, clan rank or staff flags, and a section the blockcommentarea hook blocks; 429 with Retry-After within
- * RESURRECTION_COMMENTARY_FEED_INTERVAL seconds of the section's last answer, which changes nothing; else 200 with
- * {"rows": [{"id", "class", "html"}], "more", "now"}: at most RESURRECTION_COMMENTARY_FEED_ROWS rows, oldest first, of
- * what the player sees (resurrection_posts_shown(), lib/posts.php), each the page's row (resurrection_comment_row()) with the name unlinked and no
- * moderator controls, through the viewcommentary hook and appoencode() as the page prints it; and the server's time, by
- * which the script keeps the list's times right (maintenance task 55).
+ * A GET asks for what came after the newest post the page has ($query['after']) and, since maintenance task 96, how the posts it shows are now
+ * ($query['posts'], their numbers, and $query['open'], those whose replies are all shown):
+ *
+ * 405 for a method that is neither GET nor POST; 400 for a section viewcommentary() would refuse, an after that is not a whole number of at least
+ * 0 or a list that isn't one; 403 for __all__, a section with no grant in the last LOGINTIMEOUT seconds or one whose grant was for another clan,
+ * clan rank or staff flags, and a section the blockcommentarea hook blocks; 429 with Retry-After within RESURRECTION_COMMENTARY_FEED_INTERVAL
+ * seconds of the section's last answer, which changes nothing; else 200 with
+ * {"rows": [{"id", "class", "html"}], "posts": [{"id", "html"}], "gone": [ids], "more", "now"}:
+ * - rows: at most RESURRECTION_COMMENTARY_FEED_ROWS new posts, the oldest first, of what the player sees (resurrection_posts_shown(), lib/posts.php),
+ *   each drawn as the page draws it (lib/post_view.php), with the names unlinked and every button, through the viewcommentary hook;
+ * - posts: of each named post that stands there what is under its words now: its buttons, its counts and its replies;
+ * - gone: the named ones this player doesn't see there. They are looked for at this place alone and by the one rule, so that one from another place,
+ *   one that is closed to them and one that never was get the same answer;
+ * - and the server's time, by which the script keeps the list's times right (maintenance task 55).
+ *
+ * A GET with $query['all'], a post's number, is "See All": what is under that post with every reply, {"id", "html"}, where this session was shown the
+ * talk. It waits for nothing. 404 for a post that isn't there for this player.
+ *
+ * A POST is a heart pressed on the page ($post: the form token and the button's own value): what the press does, as JSON, {"liked", "likes"}.
  *
  * @param array<mixed> $query the request's query ($_GET)
+ * @param array<mixed> $post the request's body ($_POST)
  * @return array{status: int, headers: array<string, string>, body: array<string, mixed>}
  */
-function resurrection_commentary_feed(string $method, array $query): array {
-	global $session, $nestedtags;
+function resurrection_commentary_feed(string $method, array $query, array $post = array()): array {
+	global $session;
 	$headers = array('Content-Type' => 'application/json; charset=UTF-8', 'Cache-Control' => 'no-store');
 	$refuse = static fn (int $status, string $error, array $more = array()): array
 		=> array('status' => $status, 'headers' => $headers + $more, 'body' => array('error' => $error));
-	if ($method !== 'GET') return $refuse(405, 'Use GET.', array('Allow' => 'GET'));
-	$section = $query['section'] ?? null;
-	$after = $query['after'] ?? null;
-	if (!is_string($section) || !preg_match('/\A[A-Za-z0-9_-]{1,20}\z/', $section)
-			|| !is_string($after) || !preg_match('/\A(?:0|[1-9][0-9]{0,18})\z/', $after) || (string)(int)$after !== $after) {
-		return $refuse(400, 'Invalid request.');
+	$answer = static fn (array $body): array => array('status' => 200, 'headers' => $headers, 'body' => $body);
+	if ($method === 'POST') {
+		if (empty($session['loggedin']) || !\Resurrection\Security\Csrf::valid($_SESSION, $post['csrf_token'] ?? null)) return $refuse(403, 'Not available.');
+		$asked = resurrection_talk_asked($post['press'] ?? null);
+		if ($asked === null || !in_array($asked[0], array('like', 'unlike'), true)) return $refuse(400, 'Invalid request.');
+		$done = resurrection_post_like($asked[1], $asked[0] === 'like');
+		if ($done['status'] !== 200) return $refuse($done['status'], 'Not available.');
+		list($likes, $liked) = resurrection_post_likes($asked[1]);
+		return $answer(array('liked' => $liked, 'likes' => $likes));
 	}
+	if ($method !== 'GET') return $refuse(405, 'Use GET or POST.', array('Allow' => 'GET, POST'));
+	$section = $query['section'] ?? null;
+	$number = static fn (mixed $value): bool => is_string($value) && preg_match('/\A(?:0|[1-9][0-9]{0,18})\z/', $value) === 1 && (string)(int)$value === $value;
+	if (!is_string($section) || !preg_match('/\A[A-Za-z0-9_-]{1,20}\z/', $section)) return $refuse(400, 'Invalid request.');
+	$all = $query['all'] ?? null;
+	$after = $query['after'] ?? null;
+	$posts = resurrection_commentary_feed_posts($query['posts'] ?? '');
+	$open = resurrection_commentary_feed_posts($query['open'] ?? '');
+	if (!$number($all ?? $after) || $posts === null || $open === null) return $refuse(400, 'Invalid request.');
 	if (empty($session['loggedin']) || $section === '__all__') return $refuse(403, 'Not available.');
 	$now = time();
-	if (!resurrection_talk_granted('feed', $section)) return $refuse(403, 'Not available.');
+	if (!resurrection_talk_granted($all === null ? 'feed' : 'talk', $section)) return $refuse(403, 'Not available.');
 	$args = modulehook("blockcommentarea", array("section"=>$section));
 	if (isset($args['block']) && ($args['block'] == "yes")) return $refuse(403, 'Not available.');
-	$last = $_SESSION['commentary_feed_answered'][$section] ?? null;
-	if (is_int($last) && $last <= $now && $now - $last < RESURRECTION_COMMENTARY_FEED_INTERVAL) {
-		return $refuse(429, 'Too soon.', array('Retry-After' => (string)(RESURRECTION_COMMENTARY_FEED_INTERVAL - ($now - $last))));
+	if ($all === null) {
+		$last = $_SESSION['commentary_feed_answered'][$section] ?? null;
+		if (is_int($last) && $last <= $now && $now - $last < RESURRECTION_COMMENTARY_FEED_INTERVAL) {
+			return $refuse(429, 'Too soon.', array('Retry-After' => (string)(RESURRECTION_COMMENTARY_FEED_INTERVAL - ($now - $last))));
+		}
+		$_SESSION['commentary_feed_answered'][$section] = $now;
+	} else {
+		$posts = $open = array((int)$all);
 	}
-	$_SESSION['commentary_feed_answered'][$section] = $now;
 
-	$sql = "SELECT c.*, a.name, a.acctid, a.clanrank, a.race, l.clanshort FROM " . resurrection_posts_from() .
-		" LEFT JOIN " . db_prefix("clans") . " AS l ON l.clanid=a.clanid" .
-		" WHERE " . resurrection_posts_shown() . " AND " . RESURRECTION_POSTS_ALONE . " AND c.section=? AND c.commentid > ? ORDER BY c.commentid ASC LIMIT ?";
-	$result = db_query($sql, true, [...resurrection_posts_reader(), $section, (int)$after, RESURRECTION_COMMENTARY_FEED_ROWS + 1]);
-	$found = array();
-	while ($row = db_fetch_assoc($result)) $found[] = $row;
-	db_free_result($result);
+	$found = $all !== null ? array() : resurrection_posts_read(RESURRECTION_POSTS_ALONE . " AND c.section=? AND c.commentid > ? ORDER BY c.commentid ASC LIMIT ?", array($section, (int)$after, RESURRECTION_COMMENTARY_FEED_ROWS + 1));
 	$more = count($found) > RESURRECTION_COMMENTARY_FEED_ROWS;
 	$found = array_slice($found, 0, RESURRECTION_COMMENTARY_FEED_ROWS);
+	$new = array_map('intval', array_column($found, 'commentid'));
+	// The posts the page shows, looked for at this place alone.
+	$there = $posts === array() ? array() : array_map('intval', array_column(db_query('SELECT c.commentid FROM ' . resurrection_posts_from() . ' WHERE ' . resurrection_posts_shown() . ' AND ' . RESURRECTION_POSTS_ALONE
+		. ' AND c.section=? AND c.commentid IN (' . resurrection_posts_marks($posts) . ')', true, array(...resurrection_posts_reader(), $section, ...$posts)), 'commentid'));
+	if ($all !== null && $there === array()) return $refuse(404, 'Not available.');
+	$hanging = resurrection_posts_hanging(array_values(array_unique(array(...$new, ...$there))), $open);
 
 	tlschema("commentary");
+	$view = resurrection_post_view($section, false, false, '', $_SESSION['commentary_shown'][$section]['at'] ?? '');
+	$speaks = resurrection_may_speak($section) && resurrection_talk_muted($section) === null;
 	$rows = array();
-	foreach ($found as $row) {
-		$item = resurrection_comment_row($row, false, false);
-		$args = modulehook("viewcommentary", array('commentline'=>$item['html']));
-		// Each item starts with no colour open, as each of the page's items does.
-		$saved = $nestedtags;
-		$nestedtags = array();
-		$html = appoencode(resurrection_comment_item($args['commentline']), true);
-		$nestedtags = $saved;
-		$rows[] = array('id' => (int)$row['commentid'], 'class' => $item['class'], 'html' => $html);
+	foreach (resurrection_posts_heard(resurrection_posts_built($found, $hanging, $view)) as $drawn) {
+		$rows[] = array('id' => $drawn['id'], 'class' => $drawn['class'] . ' rz-post', 'html' => resurrection_post_whole($drawn, $view, $speaks));
+	}
+	$standing = array();
+	foreach (resurrection_posts_heard(array_map(static fn (int $id): array => resurrection_post_hangs($view, $id, $hanging), array_values(array_diff($there, $new)))) as $drawn) {
+		$standing[] = array('id' => $drawn['id'], 'html' => resurrection_post_under($drawn, $view, $speaks));
 	}
 	tlschema();
-	return array('status' => 200, 'headers' => $headers, 'body' => array('rows' => $rows, 'more' => $more, 'now' => $now));
+	if ($all !== null) return $answer($standing[0]);
+	return $answer(array('rows' => $rows, 'posts' => $standing, 'gone' => array_values(array_diff($posts, $there)), 'more' => $more, 'now' => $now));
 }
 
 /**
- * The commentary's pager (Phase 5 task 10): Older, Refresh and Newer since maintenance task 36 (1.1.2's Previous,
- * Refresh and Next; First Unseen and Last Page went) as a row of 44px secondary buttons, each the link 1.1.2 printed. Only
- * a page that exists has one (maintenance task 55; until then the others stood there marked unavailable). Refresh, the
- * item with a third part that is true, is marked for the chat feed's script (assets/ui/behaviors.js), which offers it.
+ * The posts a request of the feed names, their numbers with commas between them; '' for none, and null for what is no such list or too long.
  *
- * @param list<array{0: string, 1: string, 2?: bool}> $items label (already translated, HTML) and link
+ * @return list<int>|null
+ */
+function resurrection_commentary_feed_posts(mixed $named): ?array {
+	if ($named === '') return array();
+	if (!is_string($named) || preg_match('/\A[1-9][0-9]{0,9}(?:,[1-9][0-9]{0,9})*\z/', $named) !== 1) return null;
+	$posts = array_values(array_unique(array_map('intval', explode(',', $named))));
+	return count($posts) > RESURRECTION_COMMENTARY_FEED_POSTS ? null : $posts;
+}
+
+/**
+ * The pager of the moderator's list (Phase 5 task 10; until maintenance task 96 every place's, resurrection_talk_foot() now): Older and Newer as a
+ * row of 44px secondary buttons, each the link 1.1.2 printed. Only a page that exists has one (maintenance task 55).
+ *
+ * @param list<array{0: string, 1: string}> $items label (already translated, HTML) and link
  */
 function resurrection_comment_pager($items){
 	$out = "<nav class='rz-pager' aria-label=\"".htmlspecialchars(translate_inline("Comment pages"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\">";
-	foreach ($items as $item) $out .= "<a class='button' href=\"{$item[1]}\"" . (empty($item[2]) ? "" : " data-rz-refresh") . ">{$item[0]}</a>";
+	foreach ($items as $item) $out .= "<a class='button' href=\"{$item[1]}\">{$item[0]}</a>";
 	return $out."</nav>";
 }
 
+/**
+ * The box, every place's and Moderation's. $limit is 1.1.2's, and nothing asks it since maintenance task 96: until then a player who wrote half of
+ * what a place showed of a day had no box there (the setting postinglimit).
+ */
 function talkform($section,$talkline,$limit=10,$schema=false){
 	require_once("lib/forms.php");
 	global $REQUEST_URI,$session,$translation_namespace;
@@ -982,39 +1431,18 @@ function talkform($section,$talkline,$limit=10,$schema=false){
 		$jump = true;
 	}
 
-	$counttoday=0;
-	if (substr($section,0,5)!="clan-"){
-		$sql = "SELECT author FROM " . db_prefix("commentary") . " WHERE section=? AND postdate>? ORDER BY commentid DESC LIMIT " . max(1, min(100, (int)$limit)) . "";
-		$result = db_query($sql, true, [$section, date("Y-m-d 00:00:00")]);
-		while ($row=db_fetch_assoc($result)){
-			if ($row['author']==$session['user']['acctid']) $counttoday++;
-		}
-		if (round($limit/2,0)-$counttoday <= 0 && getsetting('postinglimit',1)){
-			if ($session['user']['superuser']&~SU_DOESNT_GIVE_GROTTO){
-				output("`n`)(You'd be out of posts if you weren't a superuser or moderator.)`n");
-			}else{
-				output("`n`)(You are out of posts for the time being.  Once some of your existing posts have moved out of the comment area, you'll be allowed to post again.)`n");
-				return false;
-			}
-		}
-	}
-	if (translate_inline($talkline,$schema)!="says")
-		$tll = strlen(translate_inline($talkline,$schema))+11;
-		else $tll=0;
-	$req = comscroll_sanitize($REQUEST_URI)."&comment=1";
-	$req = str_replace("?&","?",$req);
-	if (!strpos($req,"?")) $req = str_replace("&","?",$req);
+	$req = resurrection_talk_address("comment=1");
 	if ($jump) {
 		$req .= "#$section";
 	}
 	addnav("",$req);
-	// The form is laid out as its label, then the input and Send in a row that wraps, the characters left under them
-	// (Phase 5 task 10; Send since maintenance task 36, 1.1.2's Add).
+	// The form is laid out as its label, then the input and Post in a row that wraps, the characters left under them
+	// (Phase 5 task 10; Post since maintenance task 96, Send since task 36, 1.1.2's Add).
 	output_notl("<form action=\"$req\" method='POST' autocomplete='false' class='rz-talkform'>",true);
     rawoutput(resurrection_csrf_field());
     $_SESSION['commentary_sections'][$section] = ['talkline' => $talkline, 'schema' => $schema];
     resurrection_talk_grant('box', $section);
-	previewfield("insertcommentary", $session['user']['name'], $talkline, true, array("size"=>"40", "maxlength"=>200-$tll));
+	previewfield("insertcommentary", $session['user']['name'], $talkline, true, array("size"=>"40", "maxlength"=>RESURRECTION_COMMENT_LENGTH));
 	// A clan's custom say line is player text; the hidden field is informational (the session holds the talk line).
 	rawoutput("<input type='hidden' name='talkline' value='".htmlspecialchars((string)$talkline, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."'>");
 	rawoutput("<input type='hidden' name='schema' value='$schema'>");
@@ -1036,11 +1464,8 @@ function talkform($section,$talkline,$limit=10,$schema=false){
 	}else{
 		output_notl("<input type='hidden' name='section' value='$section'>",true);
 	}
-	$send = htmlentities(translate_inline("Send"), ENT_QUOTES, getsetting("charset", "ISO-8859-1"));
+	$send = htmlentities(translate_inline("Post"), ENT_QUOTES, getsetting("charset", "ISO-8859-1"));
 	output_notl("<input type='submit' class='".resurrection_button_class(true)."' value='$send'>`n",true);
-	if (round($limit/2,0)-$counttoday < 3 && getsetting('postinglimit',1)){
-		output("`)(You have %s posts left today)`n`0",(round($limit/2,0)-$counttoday));
-	}
 	rawoutput("<div id='previewtext'></div></form>");
 	tlschema();
 }

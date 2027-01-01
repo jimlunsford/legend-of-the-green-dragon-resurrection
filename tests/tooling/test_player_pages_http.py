@@ -949,6 +949,10 @@ class PlayerPagesHttpTests(unittest.TestCase):
                     own = f'bio.php?char={"STAFF" if name == "bio, staff" else "ME"}&ret={back}'
                     self.assertIn(own, found['allowed'])
                     found['allowed'].remove(own)
+                # And one more since maintenance task 96, where Unblock is sent: on every player's page but one's own, blocked or not.
+                if name.startswith('bio') and name != 'bio, oneself':
+                    self.assertIn('bio.php', found['allowed'])
+                    found['allowed'].remove('bio.php')
                 # The one hook more stands after bioinfo; every other runs as often, in its place, with the same.
                 self.assertEqual([hook for hook in was['hooks'] if hook[0] != 'pvpmodifytargets'], [hook for hook in found['hooks'] if hook[0] not in ('bioactions', 'pvpmodifytargets')])
                 order = [hook for hook, _ in found['hooks']]

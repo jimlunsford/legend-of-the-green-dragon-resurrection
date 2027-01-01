@@ -545,14 +545,14 @@ function resurrection_prefs_ask(string $address): void {
         : ($kills === 1 ? sprintf_translate('Level %s, 1 dragon kill. This is for good.', $level) : sprintf_translate('Level %s, %s dragon kills. This is for good.', $level, number_format($kills)));
     $whole = '';
     foreach ([
-        'Deleted: your account and what exists only about you: your saved page, comments, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, your petitions with the staff\'s discussion of them, and your account mail log rows older than a day.',
+        'Deleted: your account and what exists only about you: your saved page, comments and the replies to them, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, your petitions with the staff\'s discussion of them, and your account mail log rows older than a day.',
         'Kept without you: what other players and staff rely on. A comment kept for the moderation history shows "Deleted character" as its author. Debug log lines about another account, petitions you closed, clan and Message of the day texts you wrote and game log lines stay, with your account taken out.',
         'Kept as they are: bans, and the Daily News line that records the deletion and names you.',
         'This cannot be undone: you are signed out, and the character cannot be brought back.',
     ] as $line) $whole .= '<p>' . resurrection_prefs_text($line) . '</p>';
     resurrection_staff_question($address, 'Preferences', sprintf_translate('Delete %s?', full_sanitize((string)$session['user']['name'])), '', [], translate_inline('Delete My Character'), 'prefs.php',
         ['prefs-suicide', resurrection_suicide_context($session['user'])], own: [
-            'said' => '<p>' . resurrection_prefs_value($said) . '</p><p><b>' . resurrection_prefs_text('Goes:') . '</b> ' . resurrection_prefs_text('your character, what you said, your mail and your news.') . '</p><p><b>' . resurrection_prefs_text('Stays:') . '</b> '
+            'said' => '<p>' . resurrection_prefs_value($said) . '</p><p><b>' . resurrection_prefs_text('Goes:') . '</b> ' . resurrection_prefs_text('your character, what you said and the replies to it, your mail and your news.') . '</p><p><b>' . resurrection_prefs_text('Stays:') . '</b> '
                 . resurrection_prefs_text('the news line that says you left, and what the staff must keep, with your name taken out.') . '</p>',
             'cancel' => translate_inline('Keep Playing'),
             'after' => '<div class="rz-folds rz-prefs-exactly"><details class="rz-fold"><summary><b>' . resurrection_prefs_text('Exactly what goes and what stays') . '</b></summary><div class="rz-tale">' . $whole . '</div></details></div>',

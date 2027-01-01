@@ -46,6 +46,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   // What is wrong with the page at this size: too wide, something cut, a word broken, a target too small, text too faint.
   const wrong = (page, width) => page.evaluate((width) => {
     const found = [];
+    // The box of a post's three dots reaches into the card's padding, so that the dots end where the words do; nothing else of it may stand out.
+    for (const dots of document.querySelectorAll('.rz-post-more')) dots.style.marginRight = '0';
     if (document.documentElement.scrollWidth > innerWidth) found.push('sideways ' + document.documentElement.scrollWidth);
     const shown = (e) => e.checkVisibility() && e.getBoundingClientRect().width > 1;
     const main = document.querySelector('.rz-main');

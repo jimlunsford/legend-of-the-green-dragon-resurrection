@@ -11,7 +11,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * - Which places are public, and who may act on what is said at a place and who may speak there, are asked here alone.
  * - The actions (answer, like, take down, report, follow, block) are each one transaction. Each takes its locks in one order, accounts by
  *   their number and then lines by theirs, and gives back what it did or the kind of refusal, with its HTTP status: ['result' => ...,
- *   'status' => ...]. None says a sentence: the words come with the pages.
+ *   'status' => ...]. None says a sentence: the words are the pages' (resurrection_talk_press(), lib/commentary.php). How a post is drawn is
+ *   lib/post_view.php's.
  * - A line that isn't there, one staff deleted, one hidden by a lock or a block and one at a place that was not shown to this player get one
  *   answer, 'gone', so that nobody can tell which it was. So do a player who isn't there, one who is locked and one in a block with this one.
  * - Whom a player follows, blocks or reported is theirs alone: it goes into no log, no cache and no answer but their own. The functions here
@@ -128,6 +129,27 @@ function resurrection_public_places(): array {
         $places[$section] = $plain($name, $section);
     }
     return $places;
+}
+
+/**
+ * The places whose talk stays until its author or the staff take it down (maintenance task 96; daily maintenance, lib/newday/newday_runonce.php, and
+ * the question before its days are changed, lib/game_settings.php): the public ones, and a bundled module's own whether or not its module is on,
+ * so that turning one off for a day deletes nothing. What another module calls public is kept while it says so.
+ *
+ * @return list<string>
+ */
+function resurrection_kept_places(): array {
+    return array_values(array_unique([...RESURRECTION_PUBLIC_MODULE_PLACES, ...array_map('strval', array_keys(resurrection_public_places()))]));
+}
+
+/**
+ * The old talk daily maintenance takes, a condition on commentary with its values: what was said before $cutoff at a place that isn't kept.
+ *
+ * @return array{0: string, 1: list<string>}
+ */
+function resurrection_old_talk(string $cutoff): array {
+    $kept = resurrection_kept_places();
+    return ['postdate<? AND (section IS NULL OR section NOT IN (' . implode(',', array_fill(0, count($kept), '?')) . '))', [$cutoff, ...$kept]];
 }
 
 /** Whether a place is public. The modules are asked only for one that is neither the game's own nor one of its closed ones. */
@@ -259,19 +281,20 @@ function resurrection_posts_lock_accounts(array $ids): array {
 /**
  * One action on a line, in one transaction: the player's account is locked, then the post the line answers and the line, by their number, and
  * $work gets the line, the player's account and whether the place is public, when the player sees the line and may act on it. Anybody else
- * gets 'gone', whatever the reason.
+ * gets 'gone', whatever the reason. With $own a line of their own is always theirs to act on, whoever blocked whom, whoever is locked and wherever it
+ * was said (maintenance task 96: taking it down).
  *
  * @param callable(array<string, mixed>, array<string, mixed>, bool): array<string, mixed> $work
  * @return array<string, mixed>
  */
-function resurrection_post_act(int $id, callable $work): array {
+function resurrection_post_act(int $id, callable $work, bool $own = false): array {
     global $session;
     if (empty($session['loggedin'])) return resurrection_post_refusal(403, 'signed-out');
     // A line never changes its place or the post it answers, so both are read before the locks, and the modules asked before them.
     $line = db_query('SELECT section,parent FROM ' . db_prefix('commentary') . ' WHERE commentid=?', true, [$id])[0] ?? null;
     if ($line === null) return resurrection_post_refusal(404, 'gone');
     $public = resurrection_public_place((string)$line['section']);
-    return resurrection_posts_transaction(static function () use ($id, $line, $public, $work): array {
+    return resurrection_posts_transaction(static function () use ($id, $line, $public, $work, $own): array {
         global $session;
         $uid = (int)$session['user']['acctid'];
         $user = resurrection_posts_lock_accounts([$uid])[$uid] ?? null;
@@ -279,8 +302,9 @@ function resurrection_post_act(int $id, callable $work): array {
         foreach ((int)$line['parent'] === 0 ? [$id] : [(int)$line['parent'], $id] as $lock) db_query('SELECT commentid FROM ' . db_prefix('commentary') . ' WHERE commentid=? FOR UPDATE', true, [$lock]);
         // The first read without a lock: from here on the transaction sees what stood when it had them all.
         $seen = resurrection_post_seen($id);
-        if ($seen === null || !resurrection_may_act((string)$seen['section'], $user, $public)) return resurrection_post_refusal(404, 'gone');
-        return $work($seen, $user, $public);
+        if ($seen !== null && !resurrection_may_act((string)$seen['section'], $user, $public)) $seen = null;
+        if ($seen === null && $own) $seen = db_query('SELECT * FROM ' . db_prefix('commentary') . ' WHERE commentid=? AND author=?', true, [$id, $uid])[0] ?? null;
+        return $seen === null ? resurrection_post_refusal(404, 'gone') : $work($seen, $user, $public);
     });
 }
 
@@ -300,8 +324,8 @@ function resurrection_post_unreadable(string $text): ?array {
 
 /**
  * The signed-in player answers a post they see, at a place where they may speak. The text gets what a line of talk gets
- * (resurrection_comment_treated(), lib/commentary.php), without the place's verb, and is always the player's own. It counts in the limit, of
- * which a moderator is free.
+ * (resurrection_comment_treated(), lib/commentary.php), with the place's verb as the box this session was shown there has it (maintenance task 96;
+ * without one, none), and is always the player's own. It counts in the limit, of which a moderator is free.
  *
  * ['result' => 'replied', 'id'], or, with nothing changed: 'unreadable' and 'empty' (400), 'gone' (404), 'place', where they may not speak
  * (409), 'not-a-post', an answer to a reply (409), 'full', past the post's 50th reply (409), and 'limited' (429) with the seconds to 'wait'.
@@ -327,9 +351,10 @@ function resurrection_post_reply(int $post, string $text): array {
         return $wait > 0 ? resurrection_post_refusal(429, 'limited', ['wait' => $wait]) : null;
     };
     // Asked before the modules read the text, as for a line of talk, and again with it.
-    $may = resurrection_post_act($post, static fn (array $line, array $user, bool $public): array => $check($line, $user, $public) ?? ['result' => 'may', 'status' => 200]);
+    $may = resurrection_post_act($post, static fn (array $line, array $user, bool $public): array => $check($line, $user, $public) ?? ['result' => 'may', 'status' => 200, 'section' => $line['section']]);
     if ($may['result'] !== 'may') return $may;
-    $text = resurrection_comment_treated($text);
+    $box = $_SESSION['commentary_sections'][(string)$may['section']] ?? null;
+    $text = resurrection_comment_treated($text, $box['talkline'] ?? null, $box['schema'] ?? false);
     if (trim((string)color_sanitize($text)) === '') return resurrection_post_refusal(400, 'empty');
     return resurrection_post_act($post, static fn (array $line, array $user, bool $public): array => $check($line, $user, $public)
         ?? ['result' => 'replied', 'status' => 200, 'id' => injectrawcomment((string)$line['section'], (int)$user['acctid'], $text, (int)$line['commentid'])]);
@@ -357,7 +382,7 @@ function resurrection_post_like(int $id, bool $like): array {
  * still counts them.
  *
  * ['result' => 'taken', 'what' => 'post' or 'reply'], or, with nothing changed: 'gone' (404) and 'not-theirs' (403), a line they see and
- * somebody else said.
+ * somebody else said. Their own is never 'gone' while it is there (maintenance task 96): not for a block, a lock or a place that isn't shown.
  *
  * The board's is criersboard_delete(). From Bonumark Stream 3e97e35, _bonumark_stream/app/comments.php, bms_delete_comment_permanently() (deleted
  * by its id, refused when nothing matched), and _bonumark_stream/app/database-posts.php, bms_delete_post_metadata_by_id() (a post deleted with
@@ -382,7 +407,7 @@ function resurrection_post_take_down(int $id): array {
         resurrection_posts_remove(array_map(static fn (array $gone): int => (int)$gone['commentid'], $lines));
         $section = (string)$line['section'];
         return ['result' => 'taken', 'status' => 200, 'what' => $post ? 'post' : 'reply'];
-    });
+    }, true);
     if ($section !== null) {
         invalidatedatacache('comments-' . $section);
         invalidatedatacache('comments-or11');
@@ -408,13 +433,45 @@ function resurrection_post_report(int $id, string $reason): array {
     if (mb_strlen($reason, 'UTF-8') > RESURRECTION_REPORT_REASON) return resurrection_post_refusal(400, 'long');
     return resurrection_post_act($id, static function (array $line, array $user) use ($id, $reason): array {
         $uid = (int)$user['acctid'];
-        if ((int)$line['author'] === $uid) return resurrection_post_refusal(409, 'own');
-        if ((int)$line['author'] === 0) return resurrection_post_refusal(409, 'game');
-        if (db_query('SELECT commentid FROM ' . db_prefix('commentary_reports') . ' WHERE commentid=? AND reporter=?', true, [$id, $uid]) !== []) return resurrection_post_refusal(409, 'already');
-        if ((int)db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('commentary_reports') . ' WHERE reporter=? AND closed=0', true, [$uid])[0]['n'] >= RESURRECTION_REPORTS) return resurrection_post_refusal(409, 'full');
+        $refused = resurrection_post_unreportable($line, $uid);
+        if ($refused !== null) return $refused;
         db_query('INSERT INTO ' . db_prefix('commentary_reports') . ' (commentid,reporter,reason,reportdate,closed) VALUES (?,?,?,?,0)', true, [$id, $uid, $reason, date('Y-m-d H:i:s')]);
         return ['result' => 'reported', 'status' => 200];
     });
+}
+
+/**
+ * Why the player can't report this line, which they see, or null.
+ *
+ * @param array<string, mixed> $line
+ * @return array{result: string, status: int, wait?: int}|null
+ */
+function resurrection_post_unreportable(array $line, int $uid): ?array {
+    if ((int)$line['author'] === $uid) return resurrection_post_refusal(409, 'own');
+    if ((int)$line['author'] === 0) return resurrection_post_refusal(409, 'game');
+    if (db_query('SELECT commentid FROM ' . db_prefix('commentary_reports') . ' WHERE commentid=? AND reporter=?', true, [(int)$line['commentid'], $uid]) !== []) return resurrection_post_refusal(409, 'already');
+    if ((int)db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('commentary_reports') . ' WHERE reporter=? AND closed=0', true, [$uid])[0]['n'] >= RESURRECTION_REPORTS) return resurrection_post_refusal(409, 'full');
+    return null;
+}
+
+/**
+ * Whether the signed-in player can report a line, for the page that asks for the reason (maintenance task 96): ['result' => 'may'], or what
+ * resurrection_post_report() would refuse. Nothing is changed.
+ *
+ * @return array<string, mixed>
+ */
+function resurrection_post_reportable(int $id): array {
+    return resurrection_post_act($id, static fn (array $line, array $user): array => resurrection_post_unreportable($line, (int)$user['acctid']) ?? ['result' => 'may', 'status' => 200]);
+}
+
+/**
+ * Whether the signed-in player can take a line down, for the page that asks first (maintenance task 96): ['result' => 'may', 'line'], or what
+ * resurrection_post_take_down() would refuse. Nothing is changed.
+ *
+ * @return array<string, mixed>
+ */
+function resurrection_post_takable(int $id): array {
+    return resurrection_post_act($id, static fn (array $line, array $user): array => (int)$line['author'] === (int)$user['acctid'] ? ['result' => 'may', 'status' => 200, 'line' => $line] : resurrection_post_refusal(403, 'not-theirs'), true);
 }
 
 /**
@@ -490,6 +547,12 @@ function resurrection_block(int $id, bool $block): array {
         }
         return ['result' => $block ? 'blocked' : 'unblocked', 'status' => 200, 'name' => (string)$other['name'], 'already' => $block === $blocks];
     });
+}
+
+/** Whether the signed-in player blocks another: theirs alone to know (maintenance task 96, a player's page). */
+function resurrection_blocks(int $id): bool {
+    global $session;
+    return !empty($session['loggedin']) && db_query('SELECT blocked FROM ' . db_prefix('account_blocks') . ' WHERE blocker=? AND blocked=?', true, [(int)$session['user']['acctid'], $id]) !== [];
 }
 
 /**

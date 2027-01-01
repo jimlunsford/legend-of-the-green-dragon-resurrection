@@ -637,9 +637,15 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
         self.assertIn('Only staff read these.', notes(body))
         self.assertIn('I asked them.', words(content(body)))
         self.assertIn('Add a Note', words(content(body)))
-        address = bare(re.search(r'<form[^>]*action="([^"]*)"[^>]*>(?:(?!</form>).)*name="removecomment"', body, re.S)[1])
-        remove = self.press(body, address, removecomment=str(self.query('SELECT commentid FROM commentary')[0]['commentid']))
-        self.page(keeper.request(address, remove), 200)
+        # Its own writer takes one down, and a moderator deletes one: both stand in the note's dots, buttons of the notes' one form (maintenance task 96).
+        line = int(self.query('SELECT commentid FROM commentary')[0]['commentid'])
+        pressed = re.findall(rf"<button type='submit' form='rz-press-pet-{petition}' name='(\w+)' value='([^']*)'>([^<]*)</button>", body)
+        self.assertEqual([('press', f'takedown:{line}', 'Take Down'), ('removecomment', str(line), 'Delete')], pressed)
+        action, inside = re.search(rf"(?s)<form id='rz-press-pet-{petition}' class='rz-press' method='POST' action='([^']*)' hidden>(.*?)</form>", body).groups()
+        fields = dict(re.findall(r"""<input type=['"]hidden['"] name=['"]([^'"]+)['"] value=['"]([^'"]*)['"]""", inside))
+        status, headers, _ = keeper.request(html.unescape(action), {**fields, 'removecomment': str(line)})
+        self.assertEqual(303, status)
+        self.assertNotIn('I asked them.', self.page(keeper.request(headers['Location'].split('#')[0]), 200))
         self.assertEqual([], self.query('SELECT * FROM commentary'))
 
     # The answer -----------------------------------------------------------------------------------------------------
@@ -692,7 +698,9 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
         self.assertEqual(wanted, self.query('SELECT msgfrom,msgto,subject,body,seen,originator FROM mail'))
         # The note, under the sender's name, and who touched it last; the status stays, and the words are nowhere else.
         self.assertEqual([{'section': f'pet-{petition}', 'author': str(keeper.acctid), 'comment': ':answered by mail.'}], [{k: str(v) for k, v in row.items()} for row in self.query('SELECT section,author,comment FROM commentary')])
-        self.assertIn('Only staff read these. Knight PetAnswers just now answered by mail. Add a Note', words(content(page)))
+        # The box over the notes, and the note a post of this staff member's (maintenance task 96).
+        self.assertIn('Only staff read these. Add a Note', words(content(page)))
+        self.assertRegex(page, r"(?s)<li class='rz-comment rz-comment-own rz-post'(?:(?!</li>).)*rz-comment-name'>Knight PetAnswers</a>.*?<div class='rz-comment-text rz-comment-action'>answered by mail\.</div>")
         row = self.row(petition)
         self.assertEqual((1, keeper.acctid, stored), (int(row['status']), int(row['closeuserid']), row['body']))
         self.assertRegex(fields_of(page)['Last touched'], r'\AKnight PetAnswers, .*, just now\Z')

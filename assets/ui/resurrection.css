@@ -1396,7 +1396,7 @@ a.hotmotd { color: var(--accent); }
 .rz-comment-text { font-family: var(--font-story); font-size: var(--size-ui); line-height: 1.45; }
 .rz-comment-action { font-style: italic; }
 .rz-comment-game .rz-comment-text { color: var(--muted); font-style: italic; }
-/* "New since you were here" (maintenance task 55): one item of the list, over the first comment that is. */
+/* The line between new and old (maintenance task 55): one item of the list. */
 .rz-comment-since {
   display: flex; align-items: center; gap: 12px; padding: 8px 0; color: var(--accent);
   font-family: var(--font-ui); font-size: var(--size-small); font-weight: var(--weight-ui-bold); text-align: center;
@@ -1414,18 +1414,78 @@ a.hotmotd { color: var(--accent); }
 }
 .rz-content label[for="inputinsertcommentary"] br { display: none; }
 .rz-talkform { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-/* The line break after Send is no item of the row, so Send ends where the row does. */
+/* The line break after Post is no item of the row, so Post ends where the row does. */
 .rz-talkform > br { display: none; }
 .rz-talkform #inputinsertcommentary { flex: 1 1 160px; min-width: 0; }
 .rz-talkform .button { margin: 0; }
 .rz-talkform [id^="charsleft"], .rz-talkform [id^="previewtext"] { flex: 1 1 100%; }
 .rz-talkform [id^="charsleft"]:empty, .rz-talkform [id^="previewtext"]:empty { display: none; }
-/* The characters left under the input and Send (maintenance task 36), then the preview; behaviors.js writes both. */
+/* The characters left under the input and Post (maintenance task 36), then the preview; behaviors.js writes both. */
 .rz-talkform [id^="charsleft"] { order: 1; color: var(--muted); font-size: var(--size-small); }
 .rz-talkform [id^="charsleft"] br { display: none; }
 .rz-talkform [id^="previewtext"] { order: 2; color: var(--text); }
 .rz-preview-words { color: var(--text); }
-.rz-talkform + .rz-pager { margin-top: 8px; }
+
+/*
+  A post (maintenance task 96, approved by Jim on 2027-01-01; lib/post_view.php): a comment's row with three dots at the right of its
+  head line, a heart and a bubble under its words, and its replies under them, a smaller row each behind a line. The dots open
+  over what is under them. The box for a reply stands under the replies; where a browser can't part a details element from its
+  contents, over them. On a phone each button is a tap target (below).
+*/
+.rz-posts { margin: 16px 0 14px; }
+.rz-posts:empty { margin: 0; }
+.rz-posts > .rz-post { position: relative; padding: 13px 0 11px; scroll-margin-top: 12px; }
+.rz-posts > .rz-post:first-child { border-top: 1px solid var(--border); }
+.rz-post-top { display: flex; align-items: flex-start; gap: 8px; }
+.rz-post-who { flex: 1 1 0; min-width: 0; }
+.rz-comment-own > .rz-comment-body > .rz-post-top .rz-comment-name { color: var(--accent); }
+.rz-comment-own > .rz-comment-body > .rz-post-top a.rz-comment-name:hover { color: var(--accent-hover); }
+.rz-post-more { flex: none; position: relative; margin: -9px -10px -9px 0; }
+.rz-post-more > summary { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-control); color: var(--muted); list-style: none; cursor: pointer; }
+.rz-post-more > summary::-webkit-details-marker, .rz-post-reply > summary::-webkit-details-marker { display: none; }
+.rz-post-more > summary:hover { color: var(--accent); }
+.rz-post-more[open] > summary { color: var(--accent); background: var(--raised); }
+.rz-post-more svg, .rz-post-act svg { flex: none; width: 19px; height: 19px; }
+.rz-content .rz-post-menu {
+  position: absolute; z-index: 5; right: 0; top: calc(100% + 2px); box-sizing: border-box; width: 196px; margin: 0; padding: 6px; list-style: none;
+  background: var(--raised); border: 1px solid var(--input-border); border-radius: var(--radius-control); box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
+}
+.rz-content .rz-post-menu > li { margin: 0; padding: 0; }
+.rz-content .rz-post-menu button {
+  display: flex; align-items: center; justify-content: flex-start; box-sizing: border-box; width: 100%; min-height: var(--touch-target); margin: 0; padding: 6px 12px; border: 0; border-radius: 6px; background: none;
+  color: var(--text); font-size: 15px; font-weight: var(--weight-ui-medium); line-height: 1.3; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+}
+.rz-content .rz-post-menu button:hover, .rz-content .rz-post-menu button:focus-visible, .rz-content .rz-post-menu:not(:has(button:hover, button:focus-visible)) > li:first-child > button { background: rgba(218, 168, 76, .14); color: var(--accent); }
+.rz-post-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.rz-content .rz-post-act {
+  display: inline-flex; align-items: center; gap: 7px; box-sizing: border-box; min-height: 38px; margin: 3px 0 -7px; padding: 0 10px; border: 0; background: none; color: var(--muted);
+  font-family: var(--font-ui); font-size: 14px; font-weight: var(--weight-ui-medium); line-height: 1; font-variant-numeric: tabular-nums;
+}
+.rz-content .rz-post-acts > :is(.rz-post-act, .rz-post-reply > .rz-post-act):first-child { margin-left: -10px; }
+.rz-content :is(button, summary).rz-post-act { border-radius: var(--radius-control); list-style: none; cursor: pointer; }
+.rz-content :is(button, summary).rz-post-act:hover, .rz-content .rz-post-reply[open] > .rz-post-act, .rz-content .rz-post-act.rz-liked { color: var(--accent); }
+.rz-post-act.rz-liked svg { fill: currentColor; }
+.rz-post-reply { display: contents; }
+.rz-post-reply::details-content { order: 3; flex: 1 1 100%; min-width: 0; }
+.rz-post-reply > form { display: flex; gap: 8px; margin: 12px 0 4px; }
+.rz-content .rz-post-reply input[type="text"] { flex: 1 1 0; min-width: 0; margin: 0; }
+.rz-content .rz-post-reply .button { flex: none; margin: 0; }
+.rz-post-acts > .rz-post-full { order: 1; flex: 1 1 100%; margin: 9px 0 0; font-size: 14px; }
+.rz-content .rz-post-replies { order: 2; flex: 1 1 100%; box-sizing: border-box; min-width: 0; margin: 9px 0 0; padding: 0 0 0 12px; border-left: 2px solid var(--border); list-style: none; }
+.rz-content .rz-post-replies > li { margin: 0; padding: 7px 0 6px; border: 0; gap: 9px; scroll-margin-top: 12px; }
+.rz-post-replies > li:last-child:has(.rz-post-act) { padding-bottom: 9px; }
+.rz-post-replies .rz-comment-portrait { flex-basis: 26px; width: 26px; }
+.rz-content .rz-post-all { display: inline-flex; align-items: center; padding: 2px 0; color: var(--accent); font-family: var(--font-ui); font-size: 14px; font-weight: var(--weight-ui-medium); line-height: 1.4; text-decoration: none; }
+.rz-content .rz-post-all:hover { color: var(--accent-hover); text-decoration: underline; }
+/* The foot of a talk, at every place: the pages at the left, what it is made with at the right. */
+.rz-talkfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 0; }
+.rz-talkfoot .rz-pager { margin: 0; }
+.rz-content .rz-poweredby { margin: 0 0 0 auto; color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); line-height: 1.4; }
+.rz-poweredby a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.rz-poweredby a:hover { color: var(--accent-hover); }
+/* What a press did stands over the box, 16px clear of it; a player's page has it under the buttons. */
+.rz-content .rz-person-acts ~ .rz-boardline, .rz-content .rz-person ~ .rz-boardline { margin-top: 16px; }
+.rz-comment-waiting + .rz-talkfoot { margin-top: 8px; }
 
 /*
   A place to talk (maintenance task 55; resurrection_talk_place(), lib/commentary.php): its heading, the talk, and a short
@@ -1438,6 +1498,8 @@ a.hotmotd { color: var(--accent); }
 .rz-talkplace ~ .rz-daystory > br:last-child { display: none; }
 .rz-content .rz-talkplace-head { margin: 0 0 9px; }
 .rz-talkplace > .rz-hint { margin: 10px 0 0; }
+.rz-content .rz-talkplace > label[for="inputinsertcommentary"] { margin-top: 0; }
+.rz-talkplace ~ .rz-daystory:last-child { margin-bottom: 0; }
 
 /*
   A player in a list (maintenance task 57, approved by Jim on 2026-12-22; resurrection_player_row(), lib/player_row.php): the
@@ -2637,6 +2699,13 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-comment-head > a.rz-comment-name {
     display: inline-block; position: relative; min-width: var(--touch-target); padding: 10px 0 13px; margin-top: -10px; margin-bottom: -13px;
   }
+  /* A post's buttons (maintenance task 96): full targets, and the row no taller for it. */
+  .rz-post-more { margin: -11px -12px -11px -2px; }
+  .rz-post-more > summary { width: var(--touch-target); height: var(--touch-target); }
+  .rz-content .rz-post-act { min-width: var(--touch-target); min-height: var(--touch-target); margin: 0 0 -10px; }
+  .rz-content .rz-post-all { min-height: var(--touch-target); min-width: var(--touch-target); padding: 0; margin: -6px 0; }
+  .rz-content .rz-poweredby { margin: -8px 0 -8px auto; }
+  .rz-poweredby a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
   /* A form's buttons (a shop's item buttons among them) are at least a tap target wide. */
   .rz-content button, .rz-content input[type=submit], .rz-content input[type=button] { min-width: var(--touch-target); min-height: var(--touch-target); }
   .rz-field input { width: 100%; }

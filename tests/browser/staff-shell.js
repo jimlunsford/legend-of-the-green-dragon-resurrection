@@ -103,6 +103,8 @@ const NOTICES = (part) => ({ 'paper-message': MESSAGE, 'paper-message-change': M
 // What is wrong with the page at this size: too wide, something cut, a target too small, text too faint, a box with no label.
 const wrong = (page, inside = '.rz-main') => page.evaluate((inside) => {
   const found = [];
+  // The box of a post's three dots reaches into the card's padding, so that the dots end where the words do; nothing else of it may stand out.
+  for (const dots of document.querySelectorAll('.rz-post-more')) dots.style.marginRight = '0';
   if (document.documentElement.scrollWidth > innerWidth) found.push('sideways ' + document.documentElement.scrollWidth);
   const shown = (e) => e.checkVisibility() && e.getBoundingClientRect().width > 1;
   const main = document.querySelector(inside);
@@ -430,7 +432,7 @@ const parts = async (browser) => {
     await measured(page, kind, 'settings-back', sizes);
     await phone();
     await pressed(page, save);
-    check(`${kind}: Save It`, [await pressed(page, '.rz-ask button[value=confirm]'), page.url().replace(base, ''), await said()], [200, GROUP + 'housekeeping', ['Saved: Delete comments and news older than this many days and 1 more.']]);
+    check(`${kind}: Save It`, [await pressed(page, '.rz-ask button[value=confirm]'), page.url().replace(base, ''), await said()], [200, GROUP + 'housekeeping', ["Saved: Delete closed rooms' talk, and news, older than this many days and 1 more."]]);
     await phone(GROUP + 'names');
     await page.fill('#rz-set-villagename', 'W'.repeat(25)); await page.fill('#rz-set-loginbanner', '<b>' + 'W'.repeat(240)); await page.fill('#rz-set-bard', '`4' + 'w'.repeat(200));
     check(`${kind}: one that asks beside two`, [await pressed(page, save), await page.$$eval('.rz-ask-also', (all) => all.length)], [200, 2]);

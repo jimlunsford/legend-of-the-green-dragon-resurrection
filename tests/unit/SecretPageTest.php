@@ -65,6 +65,12 @@ final class SecretPageTest extends TestCase
             self::assertSame('<h1>Page</h1>' . $note, $kept);
             self::assertSame(['page_again' => ['account' => 7, 'address' => 'bio.php?char=5&c=7-101010', 'copy' => hash('sha256', $kept)]], $session);
         }
+        // A quiet one leaves nothing in its place, whatever is in it, beside one that leaves the note (maintenance task 96).
+        foreach (['<b>Unblock</b>', ''] as $part) {
+            [$kept, $session] = $page("resurrection_private_output('<b>Unfollow</b>'); resurrection_private_output('$part', true);", 'GET', 'bio.php?char=5');
+            self::assertSame('<h1>Page</h1>' . $note . "\n", $kept);
+            self::assertSame('bio.php?char=5', $session['page_again']['address']);
+        }
         foreach (["resurrection_private_output('x');|POST|bio.php" => 'a POST', "resurrection_private_output('x'); resurrection_secret_output('<b>key</b>', 'key');|GET|bio.php" => 'a real secret beside it',
                   "resurrection_secret_output('<b>key</b>', 'key');|GET|bio.php" => 'a real secret', 'rawoutput("plain");|GET|bio.php' => 'no part', "resurrection_private_output('x');|GET|//elsewhere.example/" => 'no page of the game',
                   "define('RESURRECTION_REFUSAL_PRESENTATION', true); resurrection_private_output('x');|GET|bio.php" => 'a refusal'] as $case => $label) {

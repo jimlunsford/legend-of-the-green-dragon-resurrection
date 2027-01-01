@@ -65,7 +65,7 @@ MODULES = ('dag',)
 # and every line of the whole under the card.
 DRAWN = re.compile(r"<section class='rz-ask rz-staff-question' aria-labelledby='rz-staff-question-title'>"
                    r"<h2 id='rz-staff-question-title'>(?P<question>[^<]*)</h2><p>(?P<thing>[^<]*)</p>"
-                   r"<p><b>Goes:</b> your character, what you said, your mail and your news\.</p><p><b>Stays:</b> the news line that says you left, and what the staff must keep, with your name taken out\.</p>"
+                   r"<p><b>Goes:</b> your character, what you said and the replies to it, your mail and your news\.</p><p><b>Stays:</b> the news line that says you left, and what the staff must keep, with your name taken out\.</p>"
                    r"<form action=\"(?P<action>[^\"]*)\" method='POST' class='rz-askbar'>.*?<button type='submit' class='button rz-button-danger'>Delete My Character</button> "
                    r"<a class='button' href=\"(?P<cancel>[^\"]*)\">Keep Playing</a></form></section>"
                    r'<div class="rz-folds rz-prefs-exactly"><details class="rz-fold"><summary><b>Exactly what goes and what stays</b></summary><div class="rz-tale">(?P<lines>(?:<p>[^<]*</p>)*)</div></details></div>', re.S)
@@ -236,7 +236,7 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
             exists = lambda: self.count('SELECT COUNT(*) AS n FROM accounts WHERE acctid=?', [acctid])
             before, page = self.asks(browser, page, f'prefs.php?op=suicide&userid={acctid}', f'Delete Farmboy {login}?', exists,
                                      thing='Level 3, 2 dragon kills. This is for good.', card=DRAWN, lines=[
-                'Deleted: your account and what exists only about you: your saved page, comments, mail sent and received, news lines, module '
+                'Deleted: your account and what exists only about you: your saved page, comments and the replies to them, mail sent and received, news lines, module '
                 'preferences, account mail links, debug log lines, poll votes, your petitions with the staff\'s discussion of them, and your '
                 'account mail log rows older than a day.',
                 'Kept without you: what other players and staff rely on. A comment kept for the moderation history shows "Deleted character" as '

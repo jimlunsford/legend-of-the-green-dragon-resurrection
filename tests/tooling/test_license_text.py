@@ -79,7 +79,7 @@ REPLACED = {
         ('Max amount total a player can transfer to others per level (if transfers are enabled)', 'maxtransferout', 'Most you can send a day, for each of your levels'), ('Forest Fights per day', 'turns', 'Forest fights a day'),
         ('Forest Creatures always drop at least 1/4 of possible gold', 'dropmingold', 'Creatures always drop at least a quarter of their gold'), ('Message size limit per message', 'mailsizelimit', 'Longest letter'),
         ('Limit # of messages in inbox', 'inboxlimit', 'Letters that fill a mailbox'), ('Automatically delete old messages after (days)', 'oldmail', 'Days a letter is kept')]]
-    + [('Days to keep comments and news?', setting('expirecontent', 'Talk and news')), ('(0 for infinite),viewonly', FOR_GOOD),
+    + [('Days to keep comments and news?', setting('expirecontent', 'Talk in closed rooms, and news')), ('(0 for infinite),viewonly', FOR_GOOD),
        ('Days to keep accounts that were never logged in to?', setting('expiretrashacct', 'A character nobody ever played')), ('(0 for infinite),viewonly', FOR_GOOD),
        ('Days to keep level 1 accounts with no dragon kills?', setting('expirenewacct', 'A character at level 1 with no dragon kills')), ('(0 for infinite),viewonly', FOR_GOOD),
        ('Days to keep all other accounts?', setting('expireoldacct', 'Any other character nobody plays')), ('(0 for infinite),viewonly', FOR_GOOD),

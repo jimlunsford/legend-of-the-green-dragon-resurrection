@@ -133,6 +133,9 @@ function resurrection_operator_frame_active(){
 const RESURRECTION_SECRET_OPEN = '<!--rz-secret-->';
 const RESURRECTION_SECRET_CLOSE = '<!--/rz-secret-->';
 
+/** What a private part starts with that leaves nothing behind in the kept copy, not even the note (resurrection_private_output()). */
+const RESURRECTION_SECRET_QUIET = '<!--rz-quiet-->';
+
 /** What the kept copy of a page shows where its secret part was. */
 const RESURRECTION_SECRET_NOTE = '<p class="rz-secret-note">A secret was shown here once. It is not kept, so it cannot be shown again.</p>';
 
@@ -165,8 +168,12 @@ function resurrection_secret_output(#[\SensitiveParameter] string $html, #[\Sens
  *
  * The page must print one wherever another player's page has one, with nothing in it if need be, so that the kept copies are
  * alike; and what its GET does must be right to do twice.
+ *
+ * A part that has something in it on few pages is $quiet (maintenance task 96: that the player blocks this one, and what a press
+ * at a talk did): the kept copy has nothing in its place, since a note there would speak of a secret where mostly nothing was.
  */
-function resurrection_private_output(#[\SensitiveParameter] string $html): void {
+function resurrection_private_output(#[\SensitiveParameter] string $html, bool $quiet = false): void {
+	if ($quiet) $html = RESURRECTION_SECRET_QUIET . $html;
 	if ($html === '') $html = '<!--rz-private-->';
 	resurrection_private_parts(1);
 	resurrection_secret_output($html, $html);
@@ -240,13 +247,15 @@ function resurrection_secret_page(): bool {
 
 /**
  * The copy of the finished page that may be kept (accounts_output): the page itself unless it showed a secret; then
- * every secret part replaced by the note, or the note alone when a secret is still anywhere in the copy.
+ * every secret part replaced by the note (a quiet private part by nothing), or the note alone when a secret is still
+ * anywhere in the copy.
  */
 function resurrection_secret_kept_copy(#[\SensitiveParameter] string $page): string {
 	$secrets = resurrection_secret_register();
 	if ($secrets === []) return $page;
-	$copy = preg_replace('/' . preg_quote(RESURRECTION_SECRET_OPEN, '/') . '.*?' . preg_quote(RESURRECTION_SECRET_CLOSE, '/') . '/s', RESURRECTION_SECRET_NOTE, $page);
-	if (!is_string($copy)) return RESURRECTION_SECRET_NOTE;
+	$quiet = preg_replace('/' . preg_quote(RESURRECTION_SECRET_OPEN . RESURRECTION_SECRET_QUIET, '/') . '.*?' . preg_quote(RESURRECTION_SECRET_CLOSE, '/') . '/s', '', $page);
+	$copy = preg_replace('/' . preg_quote(RESURRECTION_SECRET_OPEN, '/') . '.*?' . preg_quote(RESURRECTION_SECRET_CLOSE, '/') . '/s', RESURRECTION_SECRET_NOTE, (string)$quiet);
+	if (!is_string($quiet) || !is_string($copy)) return RESURRECTION_SECRET_NOTE;
 	foreach ($secrets as $secret) {
 		if (str_contains($copy, $secret)) return RESURRECTION_SECRET_NOTE;
 	}
