@@ -760,7 +760,12 @@ class StaffsSideHttpTests(unittest.TestCase):
     def test_nobody_learns_who_reported_and_staff_not_whom_a_player_follows(self):
         """In no letter, no kept page and no answer a player gets; and whom a player follows or blocks is on none of the staff's pages, in no copy and in no record."""
         author, teller, staff = self.player('SideLearns', level=10), self.player('SideWhoTold'), self.staff('SideKnows', COMMENTS | ACCOUNTS | AUDIT)
+        # A number that nothing else in a copy has: a copy holds the line's own number and its author's, and on a new database the line had the secret player's too (338, in CI). The cleanup runs
+        # once this test's accounts are gone, and the next test's numbers go on from the staff member's.
+        self.addCleanup(self.query, f'ALTER TABLE accounts AUTO_INCREMENT={staff.acctid + 1}')
+        self.query('ALTER TABLE accounts AUTO_INCREMENT=700001')
         secret = self.someone('SideSecret')
+        self.assertGreater(secret, 700000)
         for table, one, other, date in (('account_follows', 'follower', 'followed', 'followdate'), ('account_blocks', 'blocker', 'blocked', 'blockdate')):
             self.query(f'INSERT INTO {table} ({one},{other},{date}) VALUES (?,?,NOW())', [author.acctid, secret])
         line = self.says('gardens', author.acctid, 'Reported.')
