@@ -64,10 +64,10 @@ MAINTAINER = ('Jim Lunsford builds and maintains web applications, browser games
 # standard gives them; this project's entry is "this project." (maintenance task 22's brief, DO 3).
 PROJECTS = [
     ('Free Country', 'https://github.com/jimlunsford/freecountry',
-     'A free-to-play browser game for phones. Columbus, Indiana, has fallen to an invasion, and you stayed to fight to '
-     'take it back. Each day you patrol, fight, and level up, working toward the bosses who hold the town. In '
-     'development. Launching at [freecountrygame.com](https://freecountrygame.com/).',
-     "[How it's built](https://jimlunsford.com/free-country-the-game-im-building/)."),
+     'A free browser game about war and survival, told in text and pictures. They invaded the country. Take it back, '
+     'town by town, starting in Columbus, Indiana. In development. Launching at '
+     '[freecountrygame.com](https://freecountrygame.com/).',
+     '[Build notes](https://jimlunsford.com/tag/free-country/).'),
     ('Bonumark Stream', 'https://github.com/jimlunsford/bonumarkstream',
      'An open-source microblogging and independent publishing platform built with PHP and MariaDB. Features include '
      'content portability, customizable themes, and optional ActivityPub federation.',

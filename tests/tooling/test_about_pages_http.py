@@ -79,8 +79,9 @@ MAKERS = [
     "ships.",
     "Jim builds and maintains web applications, browser games, and publishing software, using AI workflows he built for "
     "coding and publishing. Resurrection is a project of his company, Phoenix 2:33 LLC. Its other work includes Free "
-    "Country, a browser game for phones in development; Bonumark Stream, software for running your own microblog; Only "
-    "Empowerment, a free learning app with no accounts; and Proof, the WordPress theme that runs JimLunsford.com.",
+    "Country, a free browser game about war and survival, in development; Bonumark Stream, software for running your own "
+    "microblog; Only Empowerment, a free learning app with no accounts; and Proof, the WordPress theme that runs "
+    "JimLunsford.com.",
     "See the company's work at phoenix233.com. Read Jim's writing at jimlunsford.com.",
 ]
 MAKERS_LINKS = [[], [('https://freecountrygame.com/', 'Free Country'), ('https://bonumark.org/', 'Bonumark Stream'),
