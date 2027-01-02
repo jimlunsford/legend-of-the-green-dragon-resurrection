@@ -49,8 +49,9 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     if (document.documentElement.scrollWidth > innerWidth) found.push('sideways ' + document.documentElement.scrollWidth);
     const shown = (e) => e.checkVisibility() && e.getBoundingClientRect().width > 1;
     const main = document.querySelector('.rz-main');
+    // A post's dots stand 12px into the card's own edge (maintenance task 96).
     for (const e of main.querySelectorAll('*')) {
-      if (shown(e) && !e.closest('select, svg') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') found.push('cut ' + (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 40));
+      if (shown(e) && !e.closest('select, svg') && e.scrollWidth > e.clientWidth + (e.querySelector('.rz-post-more') ? 13 : 1) && getComputedStyle(e).display !== 'inline') found.push('cut ' + (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 40));
     }
     if (width <= 600) for (const e of main.querySelectorAll('a, button, input:not([type=hidden]), select')) {
       // A link in a line of words has its padding round it.
@@ -155,7 +156,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   await set(rowan, ...calm);
   const screens = {};
   const firsts = {
-    player: [`bio.php?char=${MAREN}`, '.rz-facts > div', '.rz-person-acts > .button', 4], warriors: ['list.php', '.rz-who', '.rz-who-mail', 4],
+    player: [`bio.php?char=${MAREN}&tab=honors`, '.rz-pagefacts > div', '.rz-profile-acts > .button', 2], warriors: ['list.php', '.rz-who', '.rz-who-mail', 4],
     slay: ['pvp.php', '.rz-who', '.rz-who .button', 1], fame: ['hof.php', '.rz-who', 'a.rz-who-text', 3],
   };
   for (const [name, [address, row, press, most]] of Object.entries(firsts)) {
@@ -188,7 +189,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   await bare.click('.rz-find button');
   check('no scripts: a ranking', [bare.url().replace(base, ''), await bare.locator('.rz-fame-line').textContent()], ['hof.php?op=charm&subop=most&page=1', 'The most beautiful warriors in the land.']);
   await bare.click('.rz-who a >> nth=0');
-  check('no scripts: a player', await bare.locator('.rz-person').count(), 1);
+  check('no scripts: a player', await bare.locator('.rz-profile').count(), 1);
   await bare.goto(base + 'pvp.php');
   await bare.click(`form[action$="name=${WYSTAN}"] button`);
   check('no scripts: Attack starts the fight', [await bare.locator('h1').textContent(), await bare.locator('.rz-fightbar').count()], ['PvP Combat!', 1]);

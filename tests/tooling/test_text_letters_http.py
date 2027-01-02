@@ -133,7 +133,7 @@ class TextLettersHttpTests(unittest.TestCase):
             who = self.player(name, bio=bio)
             for client in (reader, who):
                 body = self.show(client, f'bio.php?char={who.acctid}')
-                quote = re.search(r'<blockquote>(.*?)</blockquote>', body, re.S)[1]
+                quote = re.search(r"<div class='rz-profile-words'>(.*?)</div>", body, re.S)[1]
                 self.assertEqual(shown, html.unescape(re.sub(r'<[^>]+>', '', quote)))
                 self.village(client)
 

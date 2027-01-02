@@ -753,6 +753,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT97-20270101.md](history/maintenance/MAINT97-20270101.md): maintenance task 97, the feed and its button: the ten parts with their files and
   tests, where a post from the feed goes, what tells of whom a player follows, how the number is counted, every test that changed with why, the
   numbers, what was chosen and what was found and left alone (2027-01-01).
+- [MAINT98-20270101.md](history/maintenance/MAINT98-20270101.md): maintenance task 98, a player's page: the eleven parts with their files and
+  tests, the two ways into the game, what tells of whom a player follows or blocks, what the upgrade step moves, every test that changed with
+  why, the numbers, what was chosen and what was found and left alone (2027-01-01).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

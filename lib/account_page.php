@@ -274,9 +274,9 @@ function resurrection_account_page(int $userid, array $userinfo, string $petitio
     }
     rawoutput(resurrection_staff_heading(translate_inline('Help Them')) . resurrection_staff_rows($help));
 
-    // The address these two pages come back to: this one, whatever the request that made it.
+    // The address Contributor Points comes back to: this one, whatever the request that made it.
     $back = rawurlencode("/user.php?op=edit&userid=$userid$returnpetition");
-    $acts = [resurrection_staff_button(translate_inline('Their Page'), "bio.php?char=$userid&ret=$back"),
+    $acts = [resurrection_staff_button(translate_inline('Their Page'), resurrection_page_address($userid)),
         resurrection_staff_button(translate_inline('Debug Log'), "user.php?op=debuglog&userid=$userid$returnpetition")];
     if (resurrection_account_kept_page($userid) !== null) $acts[] = resurrection_staff_away(translate_inline('Last Page They Saw'), "user.php?op=lasthit&userid=$userid");
     if ((int)$session['user']['superuser'] & SU_EDIT_DONATIONS) $acts[] = resurrection_staff_button(translate_inline('Contributor Points'), 'donators.php?op=add1&name=' . rawurlencode((string)$row['login']) . "&ret=$back");

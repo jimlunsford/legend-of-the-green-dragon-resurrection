@@ -1,15 +1,16 @@
-"""A player's portrait and name open their own page (maintenance task 94; docs/UI-DESIGN-SPEC.md, "Your own page").
+"""A player's portrait and name open their own page (maintenance tasks 94 and 98; docs/UI-DESIGN-SPEC.md, "Your own page").
 
-In the character panel, the strip and the phone's header, which are what the three widths show: the link on each kind of
-page a player may leave, its address and the way back from the page it opens, and no link where the page does not let the
-player leave, in a fight, an event, a new day, on a press, on a paper and on the player's own page.
+In the character panel, the strip and the phone's header, which are what the three widths show: the link on every page a
+player is signed in on, a fight, an event, a new day, a press and a paper among them, since their page is a paper; that it
+needs no allowing and changes nothing of the page it was pressed on; the way back; and no link on the player's own page, on
+a page that is never kept and on one whose bytes are always the same.
 
 The fixtures are test_fight_page_http.py's: its players, its pinned clock and its tree.
 """
 import html
+import json
 import re
 import unittest
-import urllib.parse
 
 import test_dragon_pages_http as dragon
 import test_fight_page_http as fights
@@ -68,13 +69,17 @@ class OwnPageHttpTests(unittest.TestCase):
         """Every link to the player's own page: (class, hidden, address, what is in it)."""
         return [(kind, hidden != '', html.unescape(address), inside) for kind, hidden, address, inside in LINK.findall(body)]
 
-    def mine(self, client, back):
-        return f'bio.php?char={client.acctid}&ret=' + urllib.parse.quote(back, safe='')
+    LEFT = ('allowednavs', 'restorepage', 'badguy', 'specialinc', 'location', 'turns', 'hitpoints', 'lastnewday', 'soulpoints', 'specialmisc')
 
-    def linked(self, client, body, back, places=3):
-        """The page has the portrait and the name in `places` places, each a link to the player's own page, back to `back`."""
+    def left(self, client):
+        """What is stored of the page a player left: its links, its address, what was going on there, and its kept page."""
+        row = self.row(client)
+        return {**{name: row[name] for name in self.LEFT}, 'kept': self.query('SELECT output FROM accounts_output WHERE acctid=?', [client.acctid])}
+
+    def linked(self, client, body, places=3, end=''):
+        """The page has the portrait and the name in `places` places, each a link to the player's own page, which no page has to allow."""
         found = self.links(body)
-        address = self.mine(client, back)
+        address = f'bio.php?char={client.acctid}{end}'
         self.assertEqual({address}, {one[2] for one in found}, shown(body)[:600])
         self.assertEqual([('rz-me', False)] * places, [one[:2] for one in found if one[0] == 'rz-me'])
         self.assertEqual([('rz-me rz-me-portrait', True)] * places, [one[:2] for one in found if one[0] != 'rz-me'])
@@ -84,123 +89,144 @@ class OwnPageHttpTests(unittest.TestCase):
                 self.assertNotIn('<img', inside)
             else:
                 self.assertRegex(inside, r'\A<img [^>]*src="assets/')
-        self.assertIn(address, self.allowed(client))
+        self.assertEqual([], [link for link in self.allowed(client) if link.startswith('bio.php')])
         return address
 
     def unlinked(self, client, body):
         self.assertIn('rz-statname', body, 'a page without the character panel proves nothing')
         self.assertEqual([], self.links(body), shown(body)[:600])
-        self.assertEqual([], [address for address in self.allowed(client) if address.startswith(f'bio.php?char={client.acctid}&')])
 
-    def there_and_back(self, client, address, back):
-        """One press to the player's own page, whose way out is `back`, and one press back."""
+    def there_and_back(self, client, address, way='badnav.php', words='The Game'):
+        """One press to the player's own page, which changes nothing of the page that was left, and its way back pressed: what opens then."""
+        before = self.left(client)
         bio = self.page(client.request(address), 200)
         self.assertEqual(['Gold Rowan <b>'], [html.unescape(t) for t in re.findall(r'<h1[^>]*>([^<]*)</h1>', bio)])
         self.assertEqual([], self.links(bio), 'no link on their own page')
-        # Its way out beside the title, or in an older template the menu's row.
-        way = WAY.search(bio) or re.search(r'<a href="([^"]+)"[^>]*class=[\'"]rz-navitem nav[\'"][^>]*>(?:(?!</a>).)*?Return whence you came', bio, re.S)
-        self.assertIsNotNone(way, shown(bio)[:600])
-        self.assertEqual(back, keyless(way[1]))
-        return self.page(client.request(html.unescape(way[1])), 200)
+        self.assertIn('>Edit Your Page</a>', bio)
+        found = WAY.search(bio) or re.search(r'<a href="([^"]+)"[^>]*class=[\'"]rz-navitem nav[\'"][^>]*>(?:(?!</a>).)*?' + re.escape(words), bio, re.S)
+        self.assertIsNotNone(found, shown(bio)[:600])
+        self.assertEqual(way, keyless(found[1]))
+        self.assertIn(words, html.unescape(re.sub(r'<[^>]+>', ' ', bio)))
+        self.assertEqual(before, self.left(client), 'the page that was left is as it was')
+        return client.request(html.unescape(found[1]))
+
+    def back_in_the_game(self, client, body, answer):
+        """The way back's answer is the page that was left, as it was kept; one with a part of the player's own, which is never kept, is asked for again."""
+        status, headers, found = answer
+        if status in (302, 303):
+            status, headers, found = client.request(headers['Location'])
+        self.assertEqual(200, status, shown(found)[:600])
+        titles = lambda page: [html.unescape(t) for t in re.findall(r'<h1[^>]*>([^<]*)</h1>', page)]  # noqa: E731
+        self.assertEqual(titles(body), titles(found))
+        return found
 
     # The tests ------------------------------------------------------------------------------------------------------
 
     def test_the_link_on_each_kind_of_page_and_the_way_back(self):
         me = self.hero('OwnPages')
-        self.turn('dag')
+        self.turn('dag', 'criersboard')
         self.setting('borrowperlevel', 20)
-        for address, back in (('village.php', 'village.php'), ('forest.php', 'village.php'), ('bank.php', 'village.php'), ('inn.php', 'village.php'),
-                              ('inn.php?op=converse', 'inn.php'), ('gardens.php', 'village.php'), ('weapons.php', 'village.php'),
-                              ('about.php', 'news.php'), ('about.php?op=license', 'about.php'), ('news.php', 'village.php'),
-                              ('runmodule.php?module=gallery&op=rolls', GALLERY), ('runmodule.php?module=gallery&op=wall', GALLERY), ('runmodule.php?module=dag&op=list', 'inn.php')):
-            with self.subTest(address=address):
-                self.linked(me, self.get(me, address), back)
-        for address, back, lands in (('village.php', 'village.php', 'Degolburg'), ('bank.php', 'village.php', 'Degolburg'), ('inn.php?op=converse', 'inn.php', None),
-                                     ('forest.php', 'village.php', 'Degolburg'), ('runmodule.php?module=gallery&op=rolls', GALLERY, "Thornquill's Gallery"),
-                                     ('about.php', 'news.php', 'Daily News'), ('about.php?op=license', 'about.php', 'About Resurrection')):
-            with self.subTest(press=address):
-                found = self.linked(me, self.get(me, address), back)
-                self.there_and_back(me, found, back)
-        # The gallery's and the board's front pages leave by a step of their own, op=leave: the way back is the front page itself.
-        self.turn('criersboard')
-        for address, lands in ((GALLERY, "Thornquill's Gallery"), (BOARD, "The Crier's Board")):
-            with self.subTest(front=address):
-                body = self.get(me, address)
-                self.assertEqual(address + '&op=leave', keyless(WAY.search(body)[1]))
-                found = self.there_and_back(me, self.linked(me, body, address), address)
-                self.assertEqual([lands], [html.unescape(t) for t in re.findall(r'<h1[^>]*>([^<]*)</h1>', found)])
-        # A bank page of its own leads back to the bank.
-        self.linked(me, self.get(me, 'bank.php?op=borrow'), 'bank.php')
-        # Somebody else's page: its way out is where the list was, and the link leads back to it.
         other = self.hero('OwnPagesOther')
-        body = self.get(me, f'bio.php?char={other.acctid}&ret=forest.php')
-        self.there_and_back(me, self.linked(me, body, 'forest.php'), 'forest.php')
+        for address in ('village.php', 'forest.php', 'bank.php', 'bank.php?op=borrow', 'inn.php', 'inn.php?op=converse', 'inn.php?op=bartender&act=colors', 'gardens.php', 'weapons.php', 'about.php', 'about.php?op=license',
+                        'news.php', 'list.php', 'hof.php', GALLERY, GALLERY + '&op=rolls', GALLERY + '&op=wall', BOARD, 'runmodule.php?module=dag&op=list', 'lodge.php', 'prefs.php'):
+            with self.subTest(address=address):
+                self.linked(me, self.get(me, address))
+        # Pressed, and back: the page that was left opens as it was, and its next press works.
+        for address in ('village.php', 'bank.php', 'inn.php?op=converse', 'forest.php', GALLERY + '&op=rolls', GALLERY, BOARD, 'about.php?op=license'):
+            with self.subTest(press=address):
+                body = self.get(me, address)
+                again = self.back_in_the_game(me, body, self.there_and_back(me, self.linked(me, body)))
+                self.assertEqual(set(self.links(body)), set(self.links(again)))
+                # A link that stands on it, in the order they stand there; an address that only a form goes to is none.
+                onward = next(link for link in dict.fromkeys(html.unescape(found) for found in re.findall(r'<a [^>]*href=["\']([^"\']+)["\']', again)) if link in self.allowed(me) and keyless(link) != address
+                              and link.startswith(('village.php', 'inn.php', 'news.php', 'about.php', 'runmodule.php', 'forest.php', 'bank.php')) and 'op=search' not in link)
+                self.assertIn(me.request(onward)[0], (200, 302, 303), onward)
+                self.assertNotIn('badnav.php', str(self.row(me)['restorepage']))
+        # Somebody else's page has one's own behind the portrait, and it leads back to where the first was opened.
+        body = self.page(me.request(f'bio.php?char={other.acctid}'), 200)
+        self.there_and_back(me, self.linked(me, body))
 
     def test_the_dead_have_it_too(self):
         me = self.hero('OwnDead', alive=0, hitpoints=0)
-        for address, back in (('shades.php', 'shades.php'), ('graveyard.php', 'shades.php'), ('graveyard.php?op=enter', 'graveyard.php')):
+        for address in ('shades.php', 'graveyard.php', 'graveyard.php?op=enter'):
             with self.subTest(address=address):
-                self.linked(me, self.get(me, address), back)
-        self.there_and_back(me, self.linked(me, self.get(me, 'shades.php'), 'shades.php'), 'shades.php')
+                body = self.get(me, address)
+                self.back_in_the_game(me, body, self.there_and_back(me, self.linked(me, body)))
 
-    def test_a_fight_an_event_and_a_new_day_are_not_left_by_it(self):
+    def test_a_fight_an_event_and_a_new_day_are_as_they_were(self):
         me = self.hero('OwnFights')
-        # With nothing under way the forest has it.
-        self.linked(me, self.get(me, 'forest.php'), 'village.php')
+        self.linked(me, self.get(me, 'forest.php'))
         self.stored_fight(me, 'forest', self.foe(fights.STEAM, 100, 100))
         body = self.get(me, 'forest.php?op=fight')
-        self.unlinked(me, body)
-        status, headers, _ = me.request(self.mine(me, 'forest.php'))
-        self.assertEqual((302, 'badnav.php'), (status, headers['Location'].split('?')[0]))
+        answer = self.there_and_back(me, self.linked(me, body))
+        self.back_in_the_game(me, body, answer)
+        self.assertNotEqual('', self.row(me)['badguy'])
+        # The fight's next press still works: its links are what they were.
+        onward = next(link for link in self.allowed(me) if link.startswith('forest.php?op=fight'))
+        self.assertEqual(200, me.request(onward)[0])
         self.put(me.acctid, badguy='', specialinc='module:goldmine')
         self.turn('goldmine')
         body = self.get(me, 'forest.php')
         self.assertEqual('module:goldmine', self.row(me)['specialinc'])
-        self.unlinked(me, body)
-        status, headers, _ = me.request(self.mine(me, 'forest.php'))
-        self.assertEqual((302, 'badnav.php'), (status, headers['Location'].split('?')[0]))
-        # A new day has no link: it is left by beginning it.
+        self.back_in_the_game(me, body, self.there_and_back(me, self.linked(me, body)))
+        self.assertEqual('module:goldmine', self.row(me)['specialinc'])
+        # A new day that waits is not begun by it, and waits behind it.
         self.put(me.acctid, specialinc='', lastnewday='', lasthit='2000-01-01 00:00:00')
-        self.unlinked(me, self.get(me, 'newday.php'))
+        body = self.get(me, 'newday.php')
+        self.there_and_back(me, self.linked(me, body))
 
-    def test_no_link_on_a_press_a_paper_or_ones_own_page(self):
-        me = self.hero('OwnNever')
+    def test_a_press_a_paper_and_ones_own_page(self):
+        me = self.hero('OwnEvery')
         self.turn('darkhorse')
-        # The same player has it in the village.
-        self.linked(me, self.get(me, 'village.php'), 'village.php')
-        # The Dark Horse's way out is a press.
+        # The Dark Horse's way out is a press: it has the link as every page does.
         self.put(me.acctid, specialinc='module:darkhorse')
         body = self.get(me, 'forest.php?op=tavern')
         self.assertIn('rz-wayout-press', body)
-        self.unlinked(me, body)
+        self.back_in_the_game(me, body, self.there_and_back(me, self.linked(me, body)))
         self.put(me.acctid, specialinc='')
-        # A paper's way out is badnav.php.
-        self.allow(me.acctid, 'mail.php')
-        paper = self.page(me.request('mail.php'), 200)
-        self.assertEqual([], self.links(paper))
-        # One's own page, by number and by login.
-        for address in (f'bio.php?char={me.acctid}&ret=village.php', 'bio.php?char=OwnNever&ret=village.php'):
+        # Every paper has it too, and the page's way back is where the first was opened.
+        self.get(me, 'village.php')
+        for paper, way, words in (('mail.php', 'badnav.php', 'The Game'), ('petition.php?op=faq', 'badnav.php', 'The Game'), ('feed.php', 'feed.php', "The Crier's Board"), ('motd.php', 'motd.php', 'The Message of the Day')):
+            with self.subTest(paper=paper):
+                body = self.page(me.request(paper), 200)
+                end = {'feed.php': '&from=feed', 'motd.php': '&from=motd'}.get(way, '')
+                self.assertEqual(200, self.there_and_back(me, self.linked(me, body, end=end), way, words)[0])
+        # One's own page, by number and by login, with its Honors and Edit Your Page's way back to it.
+        for address in (f'bio.php?char={me.acctid}', 'bio.php?char=OwnEvery', f'bio.php?char={me.acctid}&tab=honors', f'bio.php?char={me.acctid}&ret=village.php'):
             with self.subTest(address=address):
-                self.unlinked(me, self.get(me, address))
-        # A way out with words of its own after it is another page than bio.php would return to.
-        self.unlinked(me, self.get(me, 'inn.php?op=bartender&act=colors'))
+                self.unlinked(me, self.page(me.request(address), 200))
+        self.linked(me, self.page(me.request('bio.php?op=edit'), 200))
+
+    def test_no_link_on_a_page_that_is_never_kept_or_always_the_same(self):
+        """account.php's pages have the same bytes for everybody (RESURRECTION_QUIET_FOOTER), and a one-time page is never kept (RESURRECTION_NO_KEPT_PAGE)."""
+        me = self.hero('OwnQuiet')
+        self.linked(me, self.get(me, 'village.php'))
+        status, _, body = me.request('account.php?op=forgot')
+        self.assertIn(status, (200, 404), body[:300])
+        self.assertEqual([], self.links(body))
+        self.assertNotIn(f'bio.php?char={me.acctid}', body)
+        # The one place that decides it, for both kinds.
+        for name in ('RESURRECTION_NO_KEPT_PAGE', 'RESURRECTION_QUIET_FOOTER'):
+            with self.subTest(constant=name):
+                code = "require_once 'lib/pageparts.php';$session=['user'=>['acctid'=>7]];%sresurrection_own_page_way();echo json_encode($GLOBALS['resurrection_own_page']);"
+                self.assertEqual('bio.php?char=7', json.loads(self.game(code % '').splitlines()[-1]))
+                self.assertIsNone(json.loads(self.game(code % f"define('{name}',true);").splitlines()[-1]))
 
     def test_an_older_template_and_the_safe_frame_have_it_too(self):
         with self.older_template('wayout|strip|stripportrait|stripcount', 1):
             older = self.hero('OwnOlder')
             # No strip in this one: the panel and the phone's header.
-            for address, back in (('village.php', 'village.php'), ('forest.php', 'village.php'), ('runmodule.php?module=gallery&op=rolls', None)):
+            for address in ('village.php', 'forest.php', GALLERY + '&op=rolls'):
                 with self.subTest(older=address):
                     body = self.get(older, address)
-                    if back is None:
-                        # The gallery names its way out without a row of its own, and this frame has nowhere to add it.
-                        self.assertEqual([], self.links(body))
-                    else:
-                        self.there_and_back(older, self.linked(older, body, back, 2), back)
+                    answer = self.there_and_back(older, self.linked(older, body, 2))
+                    # The gallery names its way out without a row of its own, and this frame has nowhere to add it: that page allows nothing to come back to.
+                    if 'gallery' not in address:
+                        self.back_in_the_game(older, body, answer)
         with self.safe_frame():
             me = self.hero('OwnSafe')
             # The safe frame's header has no place for the phone's: the panel and the strip.
-            self.linked(me, self.get(me, 'forest.php'), 'village.php', 2)
+            self.linked(me, self.get(me, 'forest.php'), 2)
 
 if __name__ == '__main__':
     unittest.main()

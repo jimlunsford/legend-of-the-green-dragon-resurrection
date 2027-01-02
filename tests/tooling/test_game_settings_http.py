@@ -59,7 +59,7 @@ GROUPS = [('server', 'Server and Mail'), ('security', 'Sign-In and Security'), (
           ('economy', 'Economy'), ('housekeeping', 'Housekeeping'), ('languages', 'Languages')]
 NAMES = dict(GROUPS)
 # How many settings each group held on the one form.
-HELD = {'server': 9, 'security': 6, 'accounts': 9, 'chat': 11, 'names': 13, 'day': 2, 'play': 50, 'economy': 17, 'housekeeping': 5, 'languages': 4}
+HELD = {'server': 9, 'security': 6, 'accounts': 9, 'chat': 12, 'names': 13, 'day': 2, 'play': 50, 'economy': 17, 'housekeeping': 5, 'languages': 4}
 # Nine since Maintenance task 12, which took permacollect off the form (test_retired_translation_settings_are_off_the_form).
 DANGEROUS = ['csp_mode', 'villagename', 'daysperday', 'gameoffsetseconds', 'oldmail', 'expirecontent', 'expiretrashacct',
              'expirenewacct', 'expireoldacct']
@@ -597,7 +597,7 @@ class GameSettingsHttpTests(unittest.TestCase):
             headings += re.findall(r"<div class='rz-shead'><h2>([^<]*)</h2>", main) if group != 'play' else list(self.folds(page))
             notes += re.findall(r'<p class="rz-snote rz-sset-note">([^<]*)</p>', main)
         self.assertEqual(sorted(self.keys), sorted(seen))
-        self.assertEqual(126, len(seen))
+        self.assertEqual(127, len(seen))
         self.assertEqual(self.subtitles, [html.unescape(heading) for heading in headings])
         self.assertTrue(all(heading == heading[:1].upper() + heading[1:] and all(word[0].isupper() or word in ('and', 'of', 'the') for word in heading.split()) for heading in self.subtitles + self.titles))
         self.assertEqual(self.notes, [html.unescape(note) for note in notes])
@@ -606,9 +606,11 @@ class GameSettingsHttpTests(unittest.TestCase):
         self.assertEqual(['New days in a real day', 'Start each day later by'], [self.labels[key] for key in ('daysperday', 'gameoffsetseconds')])
 
     def test_every_setting_is_stored_logged_and_told_as_the_one_form_did(self):
-        """Each of the 126 settings, changed on its group's page: what is stored, the line in the game log and what the changesetting hook is
-        told are, byte for byte, what the one form of ee0e577 gave for the same change; the nine that ask did, and do; every other row is as it was."""
+        """Each of the 126 settings of that form, changed on its group's page: what is stored, the line in the game log and what the changesetting hook is
+        told are, byte for byte, what the one form of ee0e577 gave for the same change; the nine that ask did, and do; every other row is as it was.
+        And linklevel, which was Thornquill's Gallery's until maintenance task 98, in the same way."""
         before = json.loads((ROOT / 'tests' / 'fixtures' / 'settings-saved-ee0e577.json').read_text())
+        before['settings']['linklevel'] = {'sent': '7', 'stored': '7', 'asked': False, 'logged': ['`@Changed core setting `^linklevel`@ from `#5`@ to `&7`0'], 'told': [{'module': 'core', 'setting': 'linklevel', 'old': '5', 'new': '7'}]}
         self.assertEqual(sorted(self.keys), sorted(before['settings']))
         self.assertEqual(sorted(DANGEROUS), sorted(key for key, row in before['settings'].items() if row['asked']))
         self.settings(before['start'])

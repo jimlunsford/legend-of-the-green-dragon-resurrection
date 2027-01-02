@@ -17,7 +17,11 @@ final class RescanTask2Test extends TestCase
         require_once 'lib/mounts.php';
     }
 
-    /** @return array<string, array{0: mixed, 1: string}> */
+    /**
+     * What an old address of a player's page had as ret, the page it came back to, each with the page resurrection_bio_return() made of it until maintenance task 98.
+     *
+     * @return array<string, array{0: mixed, 1: string}>
+     */
     public static function bioReturns(): array
     {
         return [
@@ -70,9 +74,17 @@ final class RescanTask2Test extends TestCase
     }
 
     #[DataProvider('bioReturns')]
-    public function testBioReturnAcceptsOnlyKnownOnSitePages(mixed $ret, string $expected): void
+    public function testAnOldAddressOfAPlayersPageOpensItAndItsReturnDoesNothing(mixed $ret, string $was): void
     {
-        self::assertSame($expected, resurrection_bio_return($ret));
+        // The page is a paper: its way back is where it was opened from, by its own three words and no address (lib/player_page.php).
+        require_once 'lib/player_page.php';
+        self::assertNotSame('', $was);
+        self::assertFalse(function_exists('resurrection_bio_return'));
+        $plain = resurrection_page_asked(['char' => '7']);
+        self::assertSame($plain, resurrection_page_asked(['char' => '7', 'ret' => $ret]));
+        self::assertSame(['bio.php?char=7', ['badnav.php', 'The Game']], [resurrection_page_url($plain), resurrection_page_back($plain['from'])]);
+        // Nor does such an address pass as where it was opened from.
+        foreach ([$ret, $was] as $from) self::assertSame($plain, resurrection_page_asked(['char' => '7', 'from' => $from]));
     }
 
     /** @return array<string, array{0: mixed, 1: string}> */

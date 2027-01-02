@@ -933,18 +933,18 @@
     },
     {
       "module": "gallery",
-      "historical_version": "1.1",
+      "historical_version": "1.2",
       "sources": [
         "modules/gallery.php"
       ],
       "origin": "Written for Resurrection in maintenance task 31 (2026-12-20) by Jim Lunsford for Phoenix 2:33 LLC; not in 1.1.2's distribution or the module archive",
-      "admission": "APPROVED FOR RESURRECTION, version 1.0, maintenance task 31 (2026-12-20); version 1.1, the profile page, maintenance task 32 (2026-12-20); component record in LICENSING-AND-PROVENANCE.md; offered under AGPL-3.0-or-later with a section 7 additional permission, or CC BY-NC-SA 2.0, as its user chooses (its header; LICENSE-AGPL-3.0.txt)",
+      "admission": "APPROVED FOR RESURRECTION, version 1.0, maintenance task 31 (2026-12-20); version 1.1, the profile page, maintenance task 32 (2026-12-20); version 1.2, which gives that page to the game and the portraits to Edit Your Page, maintenance task 98 (2027-01-01); component record in LICENSING-AND-PROVENANCE.md; offered under AGPL-3.0-or-later with a section 7 additional permission, or CC BY-NC-SA 2.0, as its user chooses (its header; LICENSE-AGPL-3.0.txt)",
       "installation": "PASS",
       "activation": "PASS",
       "deactivation": "PASS",
       "reactivation_and_cache_invalidation": "PASS",
       "reinstall": "PASS: registration equality, configured setting preserved, leaves inactive before explicit reactivation",
-      "legacy_schema_upgrade": "NOT APPLICABLE: no table of its own; an upgraded game gets the module installed and active by the upgrade step 0013-gallery, equal to a fresh install (UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes, the release upgrade check); a game with 1.0 gets 1.1 from the module upgrade (the bundled registry names 1.1): the module file's hooks (bioactions since maintenance task 67, biotop before it) and the linklevel setting at 5, its other settings and every preference kept, equal to a fresh install (UpgradeTest.php::testGalleryUpgradesFromTheFirstVersionToWhatAFreshInstallHolds, the release upgrade check)",
+      "legacy_schema_upgrade": "NOT APPLICABLE: no table of its own; an upgraded game gets the module installed and active by the upgrade step 0013-gallery, equal to a fresh install (UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes, the release upgrade check); a game with 1.0 or 1.1 gets 1.2 from the module upgrade (the bundled registry names 1.2): the module file's hooks, its four prices and every preference that is still its own kept, equal to a fresh install (UpgradeTest.php::testGalleryUpgradesFromItsEarlierVersionsToWhatAFreshInstallHolds, the release upgrade check). What 1.1 held of a player's page (motto, mottoblocked, link1 to link5, profiletime) and its setting linklevel are moved to the game by the upgrade step 0021-a-players-page, the module on or off (UpgradeTest.php::testThePlayersPageStepMovesEveryMottoAndLinkOutOfTheGallery)",
       "declared_dependencies": {},
       "hook_registrations": [
         {
@@ -966,25 +966,19 @@
           "whenactive": ""
         },
         {
-          "location": "bioactions",
-          "callback": "gallery_dohook",
-          "priority": 50,
-          "whenactive": ""
-        },
-        {
           "location": "biostat",
           "callback": "gallery_dohook",
           "priority": 50,
           "whenactive": ""
         },
         {
-          "location": "bioinfo",
+          "location": "ownportraits",
           "callback": "gallery_dohook",
           "priority": 50,
           "whenactive": ""
         },
         {
-          "location": "superuser",
+          "location": "chooseportrait",
           "callback": "gallery_dohook",
           "priority": 50,
           "whenactive": ""
@@ -995,15 +989,14 @@
         "titleprice": "Price of a title from the rolls,int,0,2147483647|5000",
         "levelprice": "Price of a creature or master portrait: its level times its level times this,int,0,6628035|100",
         "raceprice": "Price of another race's portrait (the player's own is free),int,0,2147483647|1000",
-        "dragonprice": "Price of the Green Dragon's portrait,int,0,2147483647|50000",
-        "linklevel": "Level from which a player may add links to their profile (a player with a dragon kill always may),int,1,15|5"
+        "dragonprice": "Price of the Green Dragon's portrait,int,0,2147483647|50000"
       },
       "user_preferences": {},
       "object_preferences": {},
-      "settings_preferences_result": "PASS: every declaration reads in the typed settings form, bounded whole numbers with the decision's defaults, each at its bounds; a stored value its declaration refuses closes the shop. Its preferences are undeclared, written only by the module: u:c:<id> and u:m:<id> (unlocks), o:<key> (owned) and shown, and since 1.1 motto, mottoblocked, link1 to link5 and profiletime (the profile; an empty value is deleted, not stored)",
+      "settings_preferences_result": "PASS: every declaration reads in the typed settings form, bounded whole numbers with the decision's defaults, each at its bounds; a stored value its declaration refuses closes the shop. Its preferences are undeclared, written only by the module: u:c:<id> and u:m:<id> (unlocks), o:<key> (owned) and shown. Its 1.1 kept a player's motto and links among them; since 1.2 they are the game's (account_pages)",
       "object_preferences_result": "NOT APPLICABLE",
       "direct_runmodule_route": "PASS",
-      "direct_route_note": "proclaim (a title) and paint (a portrait) are POSTs with CSRF and a one-use action token (since maintenance task 67 one a page, bound to the account and the prices shown: a price changed since, or a portrait or title the page did not offer, 409), the gold and the title or portrait in one transaction; the story's refusals change nothing; a replay is 409, no form token 403, a title that is not a whole number 400, a portrait not on the wall 409; the other ops only show (the wall's list posts its choice, changing nothing), and leave redirects to the village, which shows a line once; test_web_application.py::test_module_gallery_pages_post_replay_and_portrait. Since 1.1: profile shows the editing page and saveprofile is a POST with CSRF and a one-use action token in one transaction (a replay 409, no form token 403, a field the page lacks 400, a refused motto or link 400 with its reason, a link below the link level or a posted motto while blocked 409, nothing changed); profiles lists, and block, unblock and clearlinks are staff POSTs (SU_EDIT_COMMENTS, resurrection_admin_mutation()), each audited in the debug log and mailed, block and clearlinks asking first on a page from the server, with a replay or stale form 409; the same HTTP test",
+      "direct_route_note": "proclaim (a title) and paint (a portrait) are POSTs with CSRF and a one-use action token (since maintenance task 67 one a page, bound to the account and the prices shown: a price changed since, or a portrait or title the page did not offer, 409), the gold and the title or portrait in one transaction; the story's refusals change nothing; a replay is 409, no form token 403, a title that is not a whole number 400, a portrait not on the wall 409; the other ops only show (the wall's list posts its choice, changing nothing), and leave redirects to the village, which shows a line once; test_web_application.py::test_module_gallery_pages_post_replay_and_portrait. Since 1.2 the old addresses profile and saveprofile lead to the game's Edit Your Page (303, nothing saved), and the module has no staff page; test_gallery_pages_http.py",
       "database_tables": [],
       "database_behavior": "PASS: the account's gold, title and name, the gallery's preferences and the debug log line commit together; an injected failure after the gold is taken rolls back the whole purchase and a retry commits once; an unlock write the database refuses is logged and the fight goes on",
       "daily_hooks": [],
@@ -1012,18 +1005,21 @@
       ],
       "integration_hooks": [
         "village",
-        "playerportrait"
+        "playerportrait",
+        "biostat",
+        "ownportraits",
+        "chooseportrait"
       ],
-      "php_8_4": "Local PASS on PHP 8.4 with MariaDB 10.11; acceptance is CI on the maintenance task 32 pull request",
-      "php_8_5": "Local PASS on PHP 8.5 (PHPUnit); acceptance is CI on the maintenance task 32 pull request",
-      "mariadb_11_4": "Acceptance is CI on the maintenance task 32 pull request",
-      "mysql_8_4": "Acceptance is CI on the maintenance task 32 pull request",
+      "php_8_4": "Local PASS on PHP 8.4 with MariaDB 10.11; acceptance is CI on the maintenance task 98 pull request",
+      "php_8_5": "Local PASS on PHP 8.5 with MySQL 8.4 (PHPUnit and the HTTP tests); acceptance is CI on the maintenance task 98 pull request",
+      "mariadb_11_4": "Acceptance is CI on the maintenance task 98 pull request",
+      "mysql_8_4": "Acceptance is CI on the maintenance task 98 pull request",
       "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
-      "security_notes": "Entry guard; no inline style or script (the wall is frames and the rolls are rows, the module's own markup); a portrait key and a title id read by fixed patterns and checked against the kit and the rolls before anything is read; a locked portrait an empty outline with no picture, name or button, so nothing says which it is; the hook answers a kind and an id only, which core resolves through Art, falling back to the race portrait; a failure in either hook is logged by FailureLog with no player value and changes nothing. Since 1.1 every player-typed value on the bio is escaped (the motto through soap() and the output filters, a link by htmlspecialchars with rel nofollow ugc noopener noreferrer); a link must be https, at most 200 characters, with a host with a dot, no user name or password, no space or control character, and unchanged by the word filter, and is checked again on display; the motto is at most 60 characters after comment_sanitize(); the staff pages need SU_EDIT_COMMENTS and a form token and an action token per op and profile state, so a stale form is refused",
+      "security_notes": "Entry guard; no inline style or script (the wall is frames and the rolls are rows, the module's own markup); a portrait key and a title id read by fixed patterns and checked against the kit and the rolls before anything is read; a locked portrait an empty outline with no picture, name or button, so nothing says which it is; the hook answers a kind and an id only, which core resolves through Art, falling back to the race portrait; a failure in either hook is logged by FailureLog with no player value and changes nothing. Since 1.2: ownportraits answers only for the signed-in player, with a kind and an id for each portrait they own, which core resolves through Art; chooseportrait writes only the signed-in player's own choice, inside the page's transaction with the module's row and their preferences locked, and only of a portrait they own; anything else is left undone, and the page is refused (409). No player-typed text is the module's any more",
       "final_certification": "PASS",
-      "continuation_evidence": "MAINT31-20261220.md, MAINT32-20261220.md; ModuleCertificationTest.php testGallery* (twelve tests, five of them for the profile page: testGalleryHonorsShowWhatTheGameRecords, testGalleryMottoAndLinkRules, testGalleryShowsTheMottoAndLinksOnTheBio, testGallerySavesAProfileOnlyAsTheRulesAllow, testGalleryStaffActionsPlanTheirWritesAndMailsAndRefuseWhatDoesNotFit), testValidDkTitleKeepsALowerRankTitleAndTheRebuildLeavesIt, testThePortraitHookFallsBackToTheRacePortraitForAnythingItCannotResolve, testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes, testGalleryUpgradesFromTheFirstVersionToWhatAFreshInstallHolds; test_web_application.py::test_module_gallery_pages_post_replay_and_portrait; test_gallery_pages_http.py (maintenance task 67)",
+      "continuation_evidence": "MAINT31-20261220.md, MAINT32-20261220.md, MAINT98-20270101.md; ModuleCertificationTest.php testGallery* and testTheGalleryGivesThePortraitsOwnedAndTakesAChoice, and, for what was the gallery's until 1.2, testTheMottoAndLinkRulesOfAPlayersPage, testAPlayersPageShowsTheMottoAndTheLinks, testEditYourPageSavesOnlyAsTheRulesAllow and testStaffActionsOnMottosAndLinksPlanTheirWritesAndMailsAndRefuseWhatDoesNotFit; testValidDkTitleKeepsALowerRankTitleAndTheRebuildLeavesIt, testThePortraitHookFallsBackToTheRacePortraitForAnythingItCannotResolve, testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes, testGalleryUpgradesFromItsEarlierVersionsToWhatAFreshInstallHolds, testThePlayersPageStepMovesEveryMottoAndLinkOutOfTheGallery; test_web_application.py::test_module_gallery_pages_post_replay_and_portrait; test_gallery_pages_http.py (maintenance task 67); test_players_page_http.py (maintenance task 98)",
       "next_required_gate": "",
-      "previous_certification": "PASS at 1.0 (maintenance task 31)"
+      "previous_certification": "PASS at 1.0 (maintenance task 31) and 1.1 (maintenance task 32)"
     },
     {
       "module": "game_dice",

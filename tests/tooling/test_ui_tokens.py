@@ -348,8 +348,9 @@ class UiTokenTests(unittest.TestCase):
     def test_a_players_row_and_page(self):
         """Maintenance task 57 (Jim, 2026-12-22): two players a row, one on a phone; a row's portrait, its link and its envelope; the
         dead gray; four tiles a row, two on a phone; and the fields' picture, which shows the sleeping fighters but in a fight. How
-        they look is tests/browser/players.py's."""
-        self.assertEqual(['44px', '132px', '100px'], [self.properties.get('--portrait-width-' + name) for name in ('row', 'person', 'person-phone')])
+        they look is tests/browser/players.py's. A player's page has a banner since maintenance task 98, and its portrait on a phone 104px (100px until then)."""
+        self.assertEqual(['188px', '128px'], [self.properties.get('--cover-height' + name) for name in ('', '-phone')])
+        self.assertEqual(['44px', '132px', '104px'], [self.properties.get('--portrait-width-' + name) for name in ('row', 'person', 'person-phone')])
         css = without_comments((ROOT / 'assets' / 'ui' / 'resurrection.css').read_text())
         phone = css[css.index('@media (max-width: 600px) {'):]
         self.assertRegex(css, r'(?m)^\.rz-people \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 8px;')

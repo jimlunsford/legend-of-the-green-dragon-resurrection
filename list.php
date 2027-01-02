@@ -136,7 +136,7 @@ foreach (array_slice($players, 0, (int)$max) as $row) {
 		$line[] = $there ? translate_inline("online now") : sprintf_translate("last on: %s", relativedate($row['laston']));
 	}
 	$rows[] = resurrection_player_row(array('acctid'=>$row['acctid'], 'name'=>$row['name'], 'race'=>$row['race'], 'line'=>$line,
-		'dead'=>!$row['alive'] && $row['hitpoints'] <= 0, 'link'=>$loggedin ? "bio.php?char=".$row['acctid'] : null,
+		'dead'=>!$row['alive'] && $row['hitpoints'] <= 0, 'link'=>$loggedin ? resurrection_page_address((int)$row['acctid']) : null,
 		'do'=>$loggedin ? resurrection_player_mail((string)$row['login'], (string)$row['name']) : ''));
 }
 resurrection_translator_loose();

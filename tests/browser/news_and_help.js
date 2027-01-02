@@ -51,7 +51,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     const main = document.querySelector('.rz-main');
     for (const e of main.querySelectorAll('*')) {
       // A long address scrolls inside the box it is typed in, as any text box's words do.
-      if (shown(e) && !e.closest('select, svg, input, textarea') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') found.push('cut ' + (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 40));
+      // A post's dots stand 12px into the card's own edge (maintenance task 96).
+      if (shown(e) && !e.closest('select, svg, input, textarea') && e.scrollWidth > e.clientWidth + (e.querySelector('.rz-post-more') ? 13 : 1) && getComputedStyle(e).display !== 'inline') found.push('cut ' + (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 40));
     }
     if (width <= 600) for (const e of main.querySelectorAll('a, button, summary, label:has(> input), input:not([type=hidden]):not(label > input), select, textarea')) {
       const rects = [...e.getClientRects()], w = Math.max(...rects.map((r) => r.width)), h = Math.max(...rects.map((r) => r.height));
@@ -131,7 +132,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     'news-wide': [go('news.php'), [slain('W'.repeat(25)), message(910, LONG, 'Words.', 0)], true],
     'news-dead': [go('news.php'), [account('alive=0,hitpoints=0')]],
     'news-moderator': [go('news.php'), [account(`superuser=${SU_EDIT_COMMENTS}`), slain('W'.repeat(25)), ['UPDATE news SET arguments=? WHERE newstext LIKE ?', ['a:1:{i:0;O:1:"x":0:{}}', '`^A strange%']]], true],
-    'bio': [go('bio.php?char=5')],
+    'bio': [go('bio.php?char=5&tab=honors')],
     'motd': [go('motd.php')],
     'motd-voted': [then(go('motd.php'), vote)],
     'motd-none': [go('motd.php'), forget],
@@ -221,7 +222,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const bare = await open({ javaScriptEnabled: false });
   for (const width of [390, 1280]) {
     await bare.setViewportSize({ width, height: 844 });
-    for (const [name, reach] of [['news', go('news.php')], ['motd', go('motd.php')], ['month', go(`motd.php?month=${month}`)], ['petition', go('petition.php')], ['letter', go('petition.php?letter=101')], ['bio', go('bio.php?char=5')]]) {
+    for (const [name, reach] of [['news', go('news.php')], ['motd', go('motd.php')], ['month', go(`motd.php?month=${month}`)], ['petition', go('petition.php')], ['letter', go('petition.php?letter=101')], ['bio', go('bio.php?char=5&tab=honors')]]) {
       await set(bare, ...calm);
       await reach(bare);
       if (pictures) await bare.screenshot({ path: `${pictures}/no-scripts-${name}-${width}.png`, fullPage: true });

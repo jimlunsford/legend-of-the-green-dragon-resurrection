@@ -74,18 +74,32 @@ them in `mymodule_dohook($hookname, $args)`, which returns `$args`. `modulehook(
   maintenance task 89 it is called wherever a clan ends (`resurrection_clan_end()`): when its last member leaves, when the character
   of its last member is deleted, whatever their rank (since maintenance task 89b; until then a leader's alone), and when the list of
   clans finds one with nobody in it.
-- **A player's page** (`bio.php`; maintenance task 57). Its hooks run as often as they did, in the same order and with the same
-  arguments: `biotop`, `clanranks`, `specialtynames`, `bio-mount`, `biostat`, `bioinfo`, the new `bioactions`, `bioend`. Where what
-  yours does shows:
+- **A player's page** (`bio.php`, `lib/player_page.php`; maintenance task 57, and a paper from everywhere since maintenance task 98). Its
+  hooks run as often as they did, in the same order and with the same arguments, whichever of its two tabs is open: `biotop`, `clanranks`,
+  `specialtynames`, `bio-mount`, `biostat`, `bioinfo`, `bioactions`, `bioend`. `return_link` is where the page's way back leads
+  (`badnav.php`, a tab of the feed or `motd.php`), no page of the game's. Where what yours does shows:
   - A number: call `resurrection_bio_number($label, $value)` (`lib/pageparts.php`) in `biostat`, once for each. It is a tile among the
-    game's, after the dragon kills: `$label` is English, translated in your module's namespace, and `$value` plain text, already
+    game's on the tab Honors, after the dragon kills: `$label` is English, translated in your module's namespace, and `$value` plain text, already
     translated ("0 of 288"). The game has the function since `1.2.0`.
-  - What you print in `biostat` stands under the tiles as it is, what you print in `bioinfo` under the player's own words, and
-    what you print in `biotop` and `bioend` at the top and at the foot of the page. An empty line at either end is left out of the
-    first two.
-  - `bioactions` stands where the buttons are, after Send Mail, and gets what `bioend` gets. Print a form with one button, or
-    a link with the class `button`. Whatever tells something of the player who is looking (the Crier's Board's Follow and
-    Block do) goes through `resurrection_private_output()` (section 6), and the page should allow the same addresses for everybody.
+  - What you print in `biostat` stands under the tiles, on Honors; what you print in `bioinfo` under the player's own words, and
+    what you print in `biotop` and `bioend` at the top and at the foot of the page, on both tabs.
+  - `bioactions` stands where the buttons are, after Send Mail, and gets what `bioend` gets. Print a link with the class `button`.
+  - **A paper allows nothing, so what leads into the game is left out of what you print** (`resurrection_paper_words()`): a form with its
+    button goes, and a link's words stay without the link. A link to another paper (`mail.php`, `motd.php`, `petition.php`, `feed.php`, another
+    player's page, a paper of yours in the game's own `runmodule.php?module=cities&op=faq`), to a place on the page or out of the game stays. Until
+    task 98 that was so only on a page opened from the feed. A button that changes something belongs on a page of your module.
+- **A link to a player's page** is `bio.php?char=` and the account's number, and nothing else (since maintenance task 98): no `ret`, which does
+  nothing any more, and no `addnav()`, which would name that player in the links stored for the page. In the game's own pages
+  `resurrection_page_address()` (`lib/pageparts.php`) makes it.
+- **The portraits a player owns** (maintenance task 98). Edit Your Page (`bio.php?op=edit`) shows the portraits a player may wear, and the game knows none
+  but the races' own: a module that gives a player others gives the list and takes the choice. Without a module that answers, the page has no such part.
+  - `ownportraits` gets `acctid` (always the signed-in player), `portraits` (an empty array) and `note` (`''`). Add each portrait to `portraits` under a key
+    of your own (letters, digits, `:`, `_` and `-`, at most 64): `['kind' => ..., 'id' => ..., 'name' => ..., 'worn' => bool]`, `kind` and `id` as in
+    `playerportrait`, `name` plain text already translated, and `worn` for the one they show. One the game's art doesn't have is left out. `note` is a line
+    under them, already translated. The page puts the one they wear first, then their race's, then the others by name.
+  - `chooseportrait` gets `acctid`, `portrait` (one of those keys, and not the one they wear), `done` (`false`) and `refused` (`''`). Store the choice and set `done` to `true`; or leave it,
+    with a sentence in `refused`, already translated, and the page is refused and nothing of it is saved. It runs inside the page's own transaction, with the
+    player's account locked: let a database failure through, and don't commit, redirect or print. Check again that the player owns it.
 - **The player fight's list** (maintenance task 57). `pvpstart` gets 1.1.2's line whole again as `atkmsg`, with `%s` for the fights left;
   the page shows it in the text color, a number in its own. A row of `pvpmodifytargets` has the player's `race` besides what it had: a row
   you add should have it too, or it shows no portrait. `pvplist()` takes what it took; with an address of your own for `$link` its
@@ -197,7 +211,7 @@ A hook not in this list never fires, and a module that registers it is never cal
 `about`, `addpetition`, `adjuststats`, `ale`, `alter-companion`, `alter-gemchance`, `apply-specialties`, `armortext`,
 `battle`, `battle-defeat`, `battle-victory`, `bio-mount`, `bioactions`, `bioend`, `bioinfo`, `biostat`, `biotop`,
 `blockcommentarea`, `boughtarmor`, `boughtmount`, `boughtweapon`, `buffbadguy`, `buffdragon`, `camplocs`, `censor`, `changesetting`, `charstats`,
-`check-create`, `check-login`, `check_su_access`, `checkuserpref`, `choose-specialty`, `chooserace`,
+`check-create`, `check-login`, `check_su_access`, `checkuserpref`, `choose-specialty`, `chooseportrait`, `chooserace`,
 `cities-usetravel`, `clan-applymember`, `clan-delete`, `clan-enter`, `clan-setrank`, `clan-withdraw`, `clanhall`,
 `clanranks`, `collapse-nav{`, `collapse{`, `collect-events`, `commentary`, `companionsallowed`, `count-travels`,
 `create-form`, `creatureencounter`, `creatureportrait`, `dagnav`, `darkhorsegame`, `delete_character`, `dk-preserve`,
@@ -209,7 +223,7 @@ A hook not in this list never fires, and a module that registers it is never cal
 `healmultiply`, `holiday`, `hprecalc`, `incrementspecialty`, `index`, `inn`, `inn-desc`, `innchatter`, `innrooms`,
 `insertcomment`, `lodge`, `mailfunctions`, `master-autochallenge`, `mausoleum`, `mercenarycamptext`, `moderate`,
 `moderatepages`, `modify-armor`, `modify-buff`, `modify-weapon`, `modifyuserview`, `mountfeatures`, `mundanenav`, `newday`,
-`newday-intercept`, `newday-runonce`, `news-intercept`, `notifyuserprefchange`, `onlinecharlist`, `pdkpointrecalc`,
+`newday-intercept`, `newday-runonce`, `news-intercept`, `notifyuserprefchange`, `onlinecharlist`, `ownportraits`, `pdkpointrecalc`,
 `petitionform`, `petitions-descriptions`, `player-login`, `player-logout`, `playerportrait`, `pointsdesc`, `potion`,
 `pre-newday`, `pre-travel`, `process-create`, `process-createclan`, `publicplaces`, `pvpadjust`, `pvpcount`, `pvploss`,
 `pvpmodifytargets`, `pvpstart`, `pvpwarning`, `pvpwin`, `raceminedeath`, `ramiusfavors`, `rock`, `runevent_{module}`,

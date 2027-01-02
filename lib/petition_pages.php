@@ -242,7 +242,7 @@ function resurrection_petition_page(array $row, bool $details, ?array $refused =
         $may = (int)$session['user']['superuser'];
         $back = rawurlencode('/' . $address);
         if (($may & SU_EDIT_USERS) !== 0) $links[] = [(string)translate_inline('Their Account'), 'user.php?op=edit&userid=' . (int)$row['acctid'] . '&returnpetition=' . $id];
-        $links[] = [(string)translate_inline('Their Page'), 'bio.php?char=' . (int)$row['acctid'] . '&ret=' . $back];
+        $links[] = [(string)translate_inline('Their Page'), resurrection_page_address((int)$row['acctid'])];
         if (($may & SU_EDIT_DONATIONS) !== 0) $links[] = [(string)translate_inline('Contributor Points'), 'donators.php?op=add1&name=' . rawurlencode((string)$row['login']) . '&ret=' . $back];
     }
     rawoutput(resurrection_staff_who($picture, $name, implode(', ', array_filter([trim($read['email']) === '' ? (string)translate_inline('No email address') : trim($read['email']),

@@ -458,7 +458,7 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
         petition = self.petition(asks, 0, 125, words='He writes me this\nevery day.', letter=letter, page='At https://example.org/ by whom@example.org\nand <b>more</b>', ip='2001:db8::7')
         view = f'viewpetition.php?op=view&id={petition}'
         back = urllib.parse.quote('/' + view, safe='')
-        links = {'Their Account': f'user.php?op=edit&userid={asks}&returnpetition={petition}', 'Their Page': f'bio.php?char={asks}&ret={back}', 'Contributor Points': f'donators.php?op=add1&name=PetAsks&ret={back}'}
+        links = {'Their Account': f'user.php?op=edit&userid={asks}&returnpetition={petition}', 'Their Page': f'bio.php?char={asks}', 'Contributor Points': f'donators.php?op=add1&name=PetAsks&ret={back}'}
         for n, (flags, wanted) in enumerate(((PETITIONS, ['Their Page']), (PETITIONS | ACCOUNTS, ['Their Account', 'Their Page']), (PETITIONS | DONATIONS, ['Their Page', 'Contributor Points']),
                                              (0xFFFFFF & ~(ACCOUNTS | DONATIONS | MEGA), ['Their Page']), (0xFFFFFF, list(links)))):
             with self.subTest(flags=flags):

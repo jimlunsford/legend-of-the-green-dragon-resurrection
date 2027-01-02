@@ -1,12 +1,14 @@
-"""Thornquill's Gallery's pages (maintenance task 67; docs/UI-DESIGN-SPEC.md, "The gallery", "The wall", "The rolls" and
-"Motto and links"), played over HTTP as a player plays them.
+"""Thornquill's Gallery's pages (maintenance task 67; docs/UI-DESIGN-SPEC.md, "The gallery", "The wall" and "The rolls"),
+played over HTTP as a player plays them.
 
 - The front page: the face the player shows, how many portraits are theirs, the two ways in and the story whole.
 - The wall: the list of walls, the frames and the empty outlines, which say nothing of what is not beaten; each price
   against the purse.
 - A portrait and a title bought: every try to pay twice, pay less or buy what the page did not offer.
-- Motto and links: each check that refuses, under its own box with what was typed still in it.
-- Leaving: Odile's line over the village's map, once; the button on the player's own page; the staff's link.
+- Motto and links, a page of its own here until maintenance task 98 and a part of Edit Your Page since (bio.php?op=edit,
+  docs/UI-DESIGN-SPEC.md): each check that refuses, under its own box with what was typed still in it; where the old page's
+  addresses lead.
+- Leaving: Odile's line over the village's map, once; the button on the player's own page; the staff's link, with the gallery on and off.
 - A host's own older template and the safe frame.
 
 The fixtures are test_fight_page_http.py's: its players, its pinned clock and its tree. A module of this file's stands for a
@@ -31,6 +33,7 @@ GALLERY = 'runmodule.php?module=gallery'
 WALL, ROLLS = GALLERY + '&op=wall', GALLERY + '&op=rolls'
 PAINT, PROCLAIM = GALLERY + '&op=paint', GALLERY + '&op=proclaim'
 PROFILE, SAVE = GALLERY + '&op=profile', GALLERY + '&op=saveprofile'
+EDIT = 'bio.php?op=edit'
 LEAVE = GALLERY + '&op=leave'
 TITLE = "Thornquill's Gallery"
 SU_EDIT_COMMENTS, SU_MANAGE_MODULES = 16, 65536
@@ -151,18 +154,18 @@ def rolls(body):
 
 
 def motto(body):
-    """The editing page: each box's (value, invalid, described), each reason by its id, the form's address."""
-    form = re.search(r'<form method="POST" action="([^"]+)">(.*?)</form>', body, re.S)
+    """Edit Your Page, as far as it was the gallery's: each box's (value, invalid, described), each reason by its id, the form's address."""
+    form = re.search(r"(?s)<form class='rz-editpage' method='POST' action='([^']+)'>(.*?)</form>", body)
     boxes = {}
-    for attributes in re.findall(r'<input type="text"([^>]*)>', '' if form is None else form[2]):
-        name = re.search(r' name="([^"]+)"', attributes)[1]
-        described = re.search(r'aria-describedby="([^"]*)"', attributes)
-        boxes[name] = (html.unescape(re.search(r' value="([^"]*)"', attributes)[1]), 'aria-invalid="true"' in attributes, described[1].split() if described else [])
-    reasons = [(found, plain(text)) for found, text in re.findall(r'<p class="rz-bet-why" id="([^"]+)">(.*?)</p>', body, re.S)]
+    for attributes in re.findall(r"<input class='input' type='text'([^>]*)>", '' if form is None else form[2]):
+        name = re.search(r" name='([^']+)'", attributes)[1]
+        described = re.search(r"aria-describedby='([^']*)'", attributes)
+        boxes[name] = (html.unescape(re.search(r" value='([^']*)'", attributes)[1]), "aria-invalid='true'" in attributes, described[1].split() if described else [])
+    reasons = [(found, plain(text)) for found, text in re.findall(r"(?s)<p class='rz-bet-why' id='([^']+)'>(.*?)</p>", body)]
     return {'action': None if form is None else html.unescape(form[1]), 'boxes': boxes, 'reasons': reasons,
-            'help': [plain(found) for found in re.findall(r'<p class="rz-help"[^>]*>(.*?)</p>', body, re.S)],
-            'blocked': [plain(found) for found in re.findall(r'<p class="rz-blocked">(.*?)</p>', body, re.S)],
-            'note': [plain(found) for found in re.findall(r'<p class="rz-donenote" role="status">(.*?)</p>', body, re.S)]}
+            'help': {name: plain(found) for name, found in re.findall(r"(?s)<p class='rz-help' id='([^']*)'>(.*?)</p>", body)},
+            'blocked': [plain(found) for found in re.findall(r"(?s)<p class='rz-blocked'>(.*?)</p>", body)],
+            'note': [plain(found) for found in re.findall(r"(?s)<div class='rz-boardline' role='status'><span>(.*?)</span>", body)]}
 
 
 class GalleryPagesHttpTests(unittest.TestCase):
@@ -209,7 +212,7 @@ class GalleryPagesHttpTests(unittest.TestCase):
     # Fixtures -------------------------------------------------------------------------------------------------------
 
     def prices(self, **settings):
-        for name, value in {'titleprice': 5000, 'levelprice': 100, 'raceprice': 1000, 'dragonprice': 50000, 'linklevel': 5, **settings}.items():
+        for name, value in {'titleprice': 5000, 'levelprice': 100, 'raceprice': 1000, 'dragonprice': 50000, **settings}.items():
             self.query("INSERT INTO module_settings (modulename,setting,value) VALUES ('gallery',?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [name, str(value)])
 
     def hero(self, login, **fields):
@@ -793,67 +796,92 @@ class GalleryPagesHttpTests(unittest.TestCase):
         self.assertEqual(f'You Are {titles[0][1]} Rowan', found[1])
         self.assertIn("<span class='colLtYellow'>Ro</span><span class='colLtGreen'>wan</span>", found[2])
 
-    # Motto and links ----------------------------------------------------------------------------------------------------
+    # Motto and links, in Edit Your Page -----------------------------------------------------------------------------------
 
     def open_motto(self, client):
-        return self.get(client, PROFILE, 'Motto and Links')
+        return self.page(client.request(EDIT), 200, 'Edit Your Page')
 
     def tokens(self, body):
-        return dict(re.findall(r'<input type="hidden" name="(csrf_token|action_token)" value="([^"]*)"', body))
+        """What the form sends by itself: its tokens, and what is picked."""
+        form = re.search(r"(?s)<form class='rz-editpage'.*?</form>", body)[0]
+        return {**dict(re.findall(r'<input type="hidden" name="(csrf_token|action_token)" value="([^"]*)"', form)), **dict(re.findall(r"<input type='radio' name='(\w+)' value='([^']*)' checked>", form))}
 
     def save(self, client, fields, status=200, body=None):
-        """The form's own press, and the page it gives; a refused one is never kept by the browser."""
+        """The form's own press, and the page it gives: the player's page once it is saved, else the form; a refused one is never kept by the browser."""
         body = body if body is not None else self.open_motto(client)
-        answered = client.request(motto(body)['action'], {**self.tokens(body), **fields})
+        answered = client.request(motto(body)['action'].split('#')[0], {**self.tokens(body), **fields})
+        self.assertEqual('no-store', answered[1]['Cache-Control'])
         if status != 200:
-            self.assertEqual('no-store', answered[1]['Cache-Control'])
-        return self.page(answered, status, 'Motto and Links')
+            return self.page(answered, status, 'Edit Your Page')
+        self.assertEqual((303, f'bio.php?char={client.acctid}#rz-feed-at'), (answered[0], answered[1]['Location']))
+        return self.page(client.request(f'bio.php?char={client.acctid}'), 200)
+
+    def profile(self, client):
+        """What is stored of the player's page, without what is empty."""
+        found = self.query('SELECT motto,mottoblocked,link1,link2,link3,link4,link5 FROM account_pages WHERE acctid=?', [client.acctid])
+        return {name: value for name, value in found[0].items() if value not in ('', '0')} if found else {}
+
+    def changed(self, client):
+        return self.query('SELECT changed FROM account_pages WHERE acctid=?', [client.acctid])[0]['changed']
+
+    def whole_state(self, client):
+        return self.state(client), self.query('SELECT * FROM account_pages WHERE acctid=?', [client.acctid]), self.row(client)['bio']
+
+    def put_page(self, client, **fields):
+        self.query('INSERT INTO account_pages (acctid,' + ','.join(fields) + ') VALUES (?' + ',?' * len(fields) + ')', [client.acctid, *fields.values()])
 
     def test_the_motto_page(self):
         me = self.hero('Motto')
         body = self.open_motto(me)
         page = motto(body)
-        self.assertEqual(SAVE + '#rz-gallery-why', page['action'])
+        self.assertEqual(EDIT + '#rz-page-why', page['action'])
         self.assertEqual(['motto', 'link1', 'link2', 'link3', 'link4', 'link5'], list(page['boxes']))
-        self.assertEqual(['Stands on your page, under your own words. Up to 60 letters, color marks counted.', 'Up to five, each starting with https. Empty means none.'], page['help'])
+        self.assertEqual({'rz-page-motto-help': 'One line under your portrait. 60 letters at most.', 'rz-page-words-help': '255 letters at most.', 'rz-page-links-help': 'Up to five, each starting with https. They open at level 5.'}, page['help'])
         self.assertEqual(([], [], []), (page['reasons'], page['note'], page['blocked']))
-        self.assertIn('<label for="gallery-link3"><span class="rz-sr">Link </span>3</label>', body)
+        self.assertIn("<label for='rz-page-link3'><span class='rz-sr'>Link </span>3</label>", body)
         self.assertEqual('Your Page', wayout(body))
-        self.assertRegex(body, r'<a class="rz-wayout" href="bio\.php\?char=%d[^"]*"' % me.acctid)
+        self.assertRegex(body, r'<a class="rz-wayout" href="bio\.php\?char=%d"' % me.acctid)
         self.frameless(body)
-        self.assertNotIn('rz-scene', body)
-        self.assertIn('<button type="submit" class="button rz-button-primary rz-button-big" data-rz-once>Save</button>', body)
+        self.assertNotIn("class=\"rz-scene\"", body)
+        self.assertIn("<button type='submit' class='button rz-button-primary rz-button-big' data-rz-once>Save</button>", body)
         fields = {'motto': '  Hunt at dusk. ', 'link1': 'https://example.com/?a=1&b=2', 'link2': '', 'link3': '', 'link4': '', 'link5': 'https://example.org'}
         body = self.save(me, fields, body=body)
-        page = motto(body)
-        self.assertEqual(['Your motto and links are saved.'], page['note'])
+        self.assertEqual(['Your page is saved.'], motto(body)['note'])
+        page = motto(self.open_motto(me))
         self.assertEqual(('Hunt at dusk.', 'https://example.com/?a=1&b=2', 'https://example.org'), (page['boxes']['motto'][0], page['boxes']['link1'][0], page['boxes']['link5'][0]))
-        self.assertEqual({'motto': 'Hunt at dusk.', 'link1': 'https://example.com/?a=1&b=2', 'link5': 'https://example.org'}, {k: v for k, v in self.kept(me).items() if k != 'profiletime'})
+        self.assertEqual({'motto': 'Hunt at dusk.', 'link1': 'https://example.com/?a=1&b=2', 'link5': 'https://example.org'}, self.profile(me))
         # Saved again with nothing changed: the same, its time too.
-        self.query("UPDATE module_userprefs SET value='2020-01-02 03:04:05' WHERE modulename='gallery' AND userid=? AND setting='profiletime'", [me.acctid])
-        body = self.save(me, fields, body=body)
-        self.assertEqual(['Your motto and links are saved.'], motto(body)['note'])
-        self.assertEqual('2020-01-02 03:04:05', self.kept(me)['profiletime'])
+        self.query("UPDATE account_pages SET changed='2020-01-02 03:04:05' WHERE acctid=?", [me.acctid])
+        self.assertEqual(['Your page is saved.'], motto(self.save(me, fields))['note'])
+        self.assertEqual('2020-01-02 03:04:05', self.changed(me))
         # The same form again, and one without the form token.
-        action, token = SAVE, self.tokens(body)
-        before = self.state(me)
-        self.allow(me.acctid, action)
-        self.assertEqual(200, me.request(action, {**token, 'motto': 'Once'})[0])
-        saved = self.state(me)
+        token = self.tokens(self.open_motto(me))
+        before = self.whole_state(me)
+        self.assertEqual(303, me.request(EDIT, {**token, 'motto': 'Once'})[0])
+        saved = self.whole_state(me)
         self.assertNotEqual(before, saved)
-        self.allow(me.acctid, action)
-        self.assertEqual(409, me.request(action, {**token, 'motto': 'Twice'})[0])
-        self.allow(me.acctid, action)
-        self.assertEqual(403, me.request(action, {'motto': 'No token', 'action_token': token['action_token']})[0])
-        self.assertEqual(saved, self.state(me))
+        self.assertEqual(409, me.request(EDIT, {**token, 'motto': 'Twice'})[0])
+        self.assertEqual(403, me.request(EDIT, {'motto': 'No token', 'action_token': token['action_token']})[0])
+        self.assertEqual(saved, self.whole_state(me))
+
+    def test_the_old_pages_addresses_lead_to_edit_your_page(self):
+        """Kept by a browser, or a form of the old page that was open: nothing is saved of it, and the page that was left is as it was."""
+        me = self.hero('OldAddress')
+        self.get(me, 'village.php')
+        before = self.whole_state(me)
+        for address, fields in ((PROFILE, None), (SAVE, None), (SAVE, {'motto': 'By the old form.', 'link1': 'https://example.com'})):
+            self.allow(me.acctid, address)
+            left = (self.row(me)['allowednavs'], self.row(me)['restorepage'])
+            status, headers, _ = me.request(address, fields) if fields else me.request(address)
+            self.assertEqual((303, EDIT), (status, headers['Location']))
+            self.assertEqual((before, left), (self.whole_state(me), (self.row(me)['allowednavs'], self.row(me)['restorepage'])))
 
     def test_each_check_says_it_under_its_own_box(self):
         me = self.hero('Checks', level=8)
         kept = self.query("SELECT words FROM nastywords WHERE type='nasty'")[0]['words']
         self.query("UPDATE nastywords SET words='zyqqx' WHERE type='nasty'")
         self.addCleanup(self.query, "UPDATE nastywords SET words=? WHERE type='nasty'", [kept])
-        self.pref(me, 'gallery', 'motto', 'Kept')
-        self.pref(me, 'gallery', 'link1', 'https://example.com')
+        self.put_page(me, motto='Kept', link1='https://example.com')
         long = 'https://example.com/' + 'a' * 200
         for field, typed, why in (('motto', 'a' * 61, 'Your motto is too long: 60 characters at most. Nothing was changed.'),
                                   ('motto', 'one\ttwo', 'Your motto cannot hold line breaks or control characters. Nothing was changed.'),
@@ -866,53 +894,51 @@ class GalleryPagesHttpTests(unittest.TestCase):
                                   ('link1', 'nonsense', 'Link 1 is not a valid address. Nothing was changed.')):
             with self.subTest(field=field, typed=str(typed)[:30]):
                 fields = {'motto': 'Typed `^still', 'link1': 'https://example.net', 'link2': '', 'link3': '', 'link4': '', 'link5': '', field: typed}
-                before = self.state(me)
+                before = self.whole_state(me)
                 body = self.save(me, fields, 400)
-                self.assertEqual(before, self.state(me))
+                self.assertEqual(before, self.whole_state(me))
                 page = motto(body)
-                self.assertEqual([('rz-gallery-why', why)], page['reasons'])
-                self.assertEqual((True, ['rz-gallery-why']), (page['boxes'][field][1], page['boxes'][field][2][:1]))
+                self.assertEqual([('rz-page-why', why)], page['reasons'])
+                self.assertEqual((True, ['rz-page-why']), (page['boxes'][field][1], page['boxes'][field][2][:1]))
                 self.assertEqual([False] * 5, [page['boxes'][name][1] for name in page['boxes'] if name != field])
                 if isinstance(typed, str):
                     self.assertEqual(typed, page['boxes'][field][0])
                 self.assertEqual('https://example.net' if field != 'link1' else typed, page['boxes']['link1'][0])
-                self.assertEqual('Kept', self.kept(me)['motto'])
-                self.assertEqual(SAVE + '#rz-gallery-why', page['action'])
+                self.assertEqual('Kept', self.profile(me)['motto'])
+                self.assertEqual(EDIT + '#rz-page-why', page['action'])
                 self.assertEqual([], page['note'])
         # A filtered address, and several wrong at once: each under its own box, the first with the address's id.
         body = self.save(me, {'motto': 'b' * 61, 'link1': 'https://zyqqx.example.com', 'link2': 'http://example.com', 'link3': '', 'link4': '', 'link5': ''}, 400)
         page = motto(body)
-        self.assertEqual([('rz-gallery-why', 'Your motto is too long: 60 characters at most. Nothing was changed.'), ('rz-gallery-why-link1', 'Link 1 is not allowed. Nothing was changed.'),
-                          ('rz-gallery-why-link2', 'Link 2 must start with https://. Nothing was changed.')], page['reasons'])
-        self.assertEqual(['rz-gallery-why-link1', 'gallery-links-help'], page['boxes']['link1'][2])
-        # The refused page saves when put right, and a sign-in later leads to the page, not to the save.
-        self.assertEqual(PROFILE, self.row(me)['restorepage'])
+        self.assertEqual([('rz-page-why', 'Your motto is too long: 60 characters at most. Nothing was changed.'), ('rz-page-why-link1', 'Link 1 is not allowed. Nothing was changed.'),
+                          ('rz-page-why-link2', 'Link 2 must start with https://. Nothing was changed.')], page['reasons'])
+        self.assertEqual(['rz-page-why-link1', 'rz-page-links-help'], page['boxes']['link1'][2])
+        # The refused page saves when put right, and a sign-in later leads to the page of the game that was left, not to the save.
+        self.assertNotIn('bio.php', self.row(me)['restorepage'])
         body = self.save(me, {'motto': 'Right', 'link1': '', 'link2': '', 'link3': '', 'link4': '', 'link5': ''}, body=body)
-        self.assertEqual(['Your motto and links are saved.'], motto(body)['note'])
+        self.assertEqual(['Your page is saved.'], motto(body)['note'])
+        self.assertEqual({'motto': 'Right'}, self.profile(me))
 
     def test_a_request_the_page_cannot_have_made(self):
         me = self.hero('Unread')
-        body = self.open_motto(me)
-        token = self.tokens(body)
-        before = self.state(me)
-        self.allow(me.acctid, SAVE)
-        page = self.page(me.request(SAVE, {**token, 'bio': 'x'}), 400)
-        self.assertIn('You did not save your profile: that request cannot be read. Nothing was changed.', said(page))
-        self.assertEqual(before, self.state(me))
+        token = self.tokens(self.open_motto(me))
+        before = self.whole_state(me)
+        page = self.page(me.request(EDIT, {**token, 'bio': 'x'}), 400)
+        self.assertIn('That form holds something this page does not take. Nothing was changed.', said(page))
+        self.assertEqual(before, self.whole_state(me))
 
     def test_a_blocked_motto_and_links_not_open_yet(self):
         me = self.hero('Blocked', level=8)
-        self.pref(me, 'gallery', 'motto', '`iBlocked for inappropriate usage`i')
-        self.pref(me, 'gallery', 'mottoblocked', 1)
+        self.put_page(me, motto='`iBlocked for inappropriate usage`i', mottoblocked=1)
         body = self.open_motto(me)
         page = motto(body)
         self.assertEqual(['Your motto has been blocked by the administrators, so you cannot change it.'], page['blocked'])
         self.assertNotIn('motto', page['boxes'])
-        before = self.state(me)
+        before = self.whole_state(me)
         body = self.save(me, {'motto': 'Again', 'link1': 'https://example.com'}, 409, body)
-        self.assertEqual(before, self.state(me))
+        self.assertEqual(before, self.whole_state(me))
         page = motto(body)
-        self.assertEqual([('rz-gallery-why', 'You cannot modify your motto. It has been blocked by the administrators! Nothing was changed.')], page['reasons'])
+        self.assertEqual([('rz-page-why', 'You cannot modify your motto. It has been blocked by the administrators! Nothing was changed.')], page['reasons'])
         self.assertEqual('https://example.com', page['boxes']['link1'][0])
         # Below the level for links: the line in their place, and a link posted is refused with the motto kept.
         low = self.hero('Low', level=4)
@@ -920,18 +946,21 @@ class GalleryPagesHttpTests(unittest.TestCase):
         page = motto(body)
         self.assertEqual(['Links open at level 5.'], page['blocked'])
         self.assertEqual(['motto'], list(page['boxes']))
-        before = self.state(low)
+        before = self.whole_state(low)
         body = self.save(low, {'motto': 'Soon', 'link1': 'https://example.com'}, 409, body)
-        self.assertEqual(before, self.state(low))
+        self.assertEqual(before, self.whole_state(low))
         page = motto(body)
-        self.assertEqual(([('rz-gallery-why', 'Links open at level 5. Nothing was changed.')], 'Soon'), (page['reasons'], page['boxes']['motto'][0]))
-        # A link that is wrong, below the level: its reason stands where the links would.
-        body = self.save(low, {'motto': 'Soon', 'link1': 'http://example.com'}, 400)
-        self.assertEqual([('rz-gallery-why', 'Link 1 must start with https://. Nothing was changed.')], motto(body)['reasons'])
-        # Blocked and below the level: no form.
+        self.assertEqual(([('rz-page-why', 'Links open at level 5. Nothing was changed.')], 'Soon'), (page['reasons'], page['boxes']['motto'][0]))
+        # A link that is wrong, below the level: the level is what stands in the way, whatever it holds.
+        body = self.save(low, {'motto': 'Soon', 'link1': 'http://example.com'}, 409)
+        self.assertEqual([('rz-page-why', 'Links open at level 5. Nothing was changed.')], motto(body)['reasons'])
+        # Blocked and below the level: the rest of the page is there to be saved.
         self.put(me.acctid, level=4)
-        page = motto(self.open_motto(me))
-        self.assertEqual((None, 2), (page['action'], len(page['blocked'])))
+        body = self.open_motto(me)
+        page = motto(body)
+        self.assertEqual((2, {}), (len(page['blocked']), page['boxes']))
+        self.save(me, {'banner': 'inn'}, body=body)
+        self.assertEqual('inn', self.query('SELECT banner FROM account_pages WHERE acctid=?', [me.acctid])[0]['banner'])
 
     # Leaving ------------------------------------------------------------------------------------------------------------
 
@@ -993,28 +1022,35 @@ class GalleryPagesHttpTests(unittest.TestCase):
     # The player's page and the staff's link ----------------------------------------------------------------------------
 
     def bio(self, client, who):
-        return self.get(client, f'bio.php?char={who}')
+        return self.page(client.request(f'bio.php?char={who}'), 200)
 
     def test_the_button_on_ones_own_page(self):
+        """One button for all of the page, the game's own, whether the gallery is on or off; until maintenance task 98 it was the gallery's "Edit Your Motto and Links"."""
         me = self.hero('OwnPage')
         other = self.hero('OtherPage')
-        body = self.bio(me, me.acctid)
-        found = re.search(r"<div class='rz-person-acts'>(.*?)</div>", body, re.S)[1]
-        self.assertEqual([('Edit Your Motto and Links', PROFILE)], [(plain(text), html.unescape(address).split('&c=')[0]) for address, text in re.findall(r'<a [^>]*href=\'([^\']+)\'[^>]*>(.*?)</a>', found, re.S)])
-        self.assertNotIn('Profile', menu(body))
-        self.assertNotIn('Edit your motto and links', said(body))
-        self.page(me.request(PROFILE), 200, 'Motto and Links')
-        self.assertNotIn('op=profile', self.bio(me, other.acctid))
-        self.query("UPDATE modules SET active=0 WHERE modulename='gallery'")
-        self.assertNotIn('op=profile', self.bio(me, me.acctid))
+        for active in (1, 0):
+            self.query("UPDATE modules SET active=? WHERE modulename='gallery'", [active])
+            body = self.bio(me, me.acctid)
+            found = re.search(r"<div class='rz-profile-acts'>(.*?)</div>", body, re.S)[1]
+            self.assertEqual([('Edit Your Page', EDIT)], [(plain(text), html.unescape(address)) for address, text in re.findall(r"<a [^>]*href='([^']+)'[^>]*>(.*?)</a>", found, re.S)])
+            self.assertNotIn('Profile', menu(body))
+            self.assertNotIn('motto and links', said(body).lower())
+            self.assertNotIn('op=profile', body)
+            self.page(me.request(EDIT), 200, 'Edit Your Page')
+            for page in (self.bio(me, other.acctid), self.bio(other, me.acctid)):
+                self.assertNotIn('op=profile', page)
+                self.assertNotIn(EDIT, page)
 
-    def test_the_staffs_link_only_while_the_gallery_is_on(self):
-        # The staff's pages ask a switched-off module's hooks only of a module manager, so the flag alone would show nothing off.
+    def test_the_staffs_link_whether_the_gallery_is_on_or_off(self):
+        """Mottos and Links is the game's own page beside Bios since maintenance task 98, for the same staff, and there with the gallery off; the gallery's own link is gone."""
         staff = self.hero('Warden', superuser=SU_EDIT_COMMENTS | SU_MANAGE_MODULES)
-        link = GALLERY.replace('&', '&amp;') + '&amp;op=profiles'
-        self.assertIn(link, self.get(staff, 'superuser.php'))
-        self.query("UPDATE modules SET active=0 WHERE modulename='gallery'")
-        self.assertNotIn(link, self.get(staff, 'superuser.php'))
+        others = self.hero('NoWarden', superuser=SU_MANAGE_MODULES)
+        for active in (1, 0):
+            self.query("UPDATE modules SET active=? WHERE modulename='gallery'", [active])
+            page = self.get(staff, 'superuser.php')
+            self.assertRegex(page, r'<a [^>]*href="bios\.php\?op=mottos(?:&amp;c=[0-9-]+)?"[^>]*>(?:(?!</a>).)*Mottos and Links')
+            self.assertNotIn('op=profiles', page)
+            self.assertNotIn('Mottos and Links', self.get(others, 'superuser.php'))
 
     # A host's own template, and the safe frame ------------------------------------------------------------------------
 

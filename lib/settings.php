@@ -102,14 +102,15 @@ function resurrection_requirevalidemail_allowed(): bool {
  * read mail with any other; 65535 bytes is what the mail table's body holds); and oldmail, the days daily maintenance
  * keeps player mail: at least 1, because 0 deleted every message at the next run while 0 means "keep" for every other
  * housekeeping setting, and at most 3650 (ten years), which keeps mail as long as any game runs and keeps the cutoff
- * date daily maintenance works out well inside the dates the database stores.
+ * date daily maintenance works out well inside the dates the database stores. The level from which a player may put links on their page (maintenance task 98;
+ * until then a setting of Thornquill's Gallery with the same limits): linklevel, 1, the first level, to 15, the last.
  *
  * @return array<string,array{0:int,1:int}> setting => [lowest, highest]
  */
 function resurrection_bounded_settings(): array {
 	return ['LOGINTIMEOUT' => [300, 86400], 'account_mail_hourly' => [10, 1000],
 		'signin_fail_pair' => [3, 100], 'signin_fail_address' => [5, 1000], 'signin_fail_account' => [20, 1000],
-		'signup_hourly' => [1, 100], 'comment_post_limit' => [1, 100], 'comment_post_window' => [10, 3600],
+		'signup_hourly' => [1, 100], 'comment_post_limit' => [1, 100], 'comment_post_window' => [10, 3600], 'linklevel' => [1, 15],
 		'mail_send_limit' => [1, 100], 'mail_send_window' => [60, 86400],
 		'gravefightsperday' => [1, 100], 'pvptimeout' => [60, 86400],
 		'mailsizelimit' => [1, 65535], 'inboxlimit' => [1, 10000], 'oldmail' => [1, 3650]];

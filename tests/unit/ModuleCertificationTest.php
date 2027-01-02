@@ -1558,8 +1558,8 @@ final class ModuleCertificationTest extends TestCase
 
     /**
      * Maintenance task 31: the gallery's file starts with Jim's license header, word for word; its info is the decision's
-     * (gallery 1.1 since maintenance task 32, Village, Jim Lunsford's own); its four prices and, since task 32, the link
-     * level are settings the form reads and bounds, with the decision's defaults, and a stored value the form refuses
+     * (gallery 1.2 since maintenance task 98, Village, Jim Lunsford's own); its four prices are settings the form reads and
+     * bounds, with the decision's defaults (the link level, one of them from task 32 to task 98, is the game's), and a stored value the form refuses
      * closes the shop.
      */
     public function testGalleryDeclaresItsHeaderInfoAndBoundedPriceSettings(): void
@@ -1575,10 +1575,10 @@ final class ModuleCertificationTest extends TestCase
         self::assertSame('<?php', $lines[0]);
         self::assertSame($header, array_map(static fn (string $line): string => (string)preg_replace('/\A\/\/ ?/', '', $line), array_slice($lines, 1, count($header))));
         $info = gallery_getmoduleinfo();
-        self::assertSame(["Thornquill's Gallery", 'Jim Lunsford', '1.1', 'Village'], [$info['name'], $info['author'], $info['version'], $info['category']]);
+        self::assertSame(["Thornquill's Gallery", 'Jim Lunsford', '1.2', 'Village'], [$info['name'], $info['author'], $info['version'], $info['category']]);
         self::assertArrayNotHasKey('prefs', $info);
         $schema = \Resurrection\Http\SettingDescriptor::declare($info['settings']);
-        self::assertSame(['titleprice' => ['5000', 0, 2147483647], 'levelprice' => ['100', 0, 6628035], 'raceprice' => ['1000', 0, 2147483647], 'dragonprice' => ['50000', 0, 2147483647], 'linklevel' => ['5', 1, 15]],
+        self::assertSame(['titleprice' => ['5000', 0, 2147483647], 'levelprice' => ['100', 0, 6628035], 'raceprice' => ['1000', 0, 2147483647], 'dragonprice' => ['50000', 0, 2147483647]],
             array_map(static fn (array $descriptor): array => [$descriptor['default'], $descriptor['min'], $descriptor['max']], $schema));
         // The highest price the level setting allows, at the kit's highest level (18), still fits a whole number of gold.
         self::assertSame(18, max(array_column(gallery_kit()['creature'], 'level')));
@@ -1586,17 +1586,15 @@ final class ModuleCertificationTest extends TestCase
         $this->gallery(function (int $id): void {
             self::galleryPatron($id, 0);
             self::assertSame(['titleprice' => 5000, 'levelprice' => 100, 'raceprice' => 1000, 'dragonprice' => 50000], gallery_settings());
-            foreach (['titleprice' => [0, 2147483647], 'levelprice' => [0, 6628035], 'raceprice' => [0, 2147483647], 'dragonprice' => [0, 2147483647], 'linklevel' => [1, 15]] as $setting => [$low, $high]) {
+            foreach (['titleprice' => [0, 2147483647], 'levelprice' => [0, 6628035], 'raceprice' => [0, 2147483647], 'dragonprice' => [0, 2147483647]] as $setting => [$low, $high]) {
                 $kept = get_module_setting($setting, 'gallery');
                 foreach ([$low, $high] as $value) {
                     set_module_setting($setting, (string)$value, 'gallery');
-                    self::assertSame($value, $setting === 'linklevel' ? gallery_linklevel() : gallery_settings()[$setting], "$setting $value");
+                    self::assertSame($value, gallery_settings()[$setting], "$setting $value");
                 }
                 foreach ([(string)($low - 1), (string)($high + 1), 'x', '1.5', ''] as $value) {
                     set_module_setting($setting, $value, 'gallery');
                     try { gallery_settings(); self::fail("$setting $value was read."); }
-                    catch (\DomainException $error) { self::assertSame('Invalid gallery settings.', $error->getMessage(), "$setting $value"); }
-                    try { gallery_linklevel(); self::fail("$setting $value was read as the link level."); }
                     catch (\DomainException $error) { self::assertSame('Invalid gallery settings.', $error->getMessage(), "$setting $value"); }
                     // A price that cannot be read closes the shop before anything is taken.
                     try { gallery_choose('r:elf'); self::fail("$setting $value sold a portrait."); }
@@ -1971,38 +1969,43 @@ final class ModuleCertificationTest extends TestCase
         });
     }
 
-    /**
-     * Maintenance task 32: the motto's rule (at most 60 characters after comment_sanitize(), counted with mb_strlen(),
-     * no control characters, valid text) and the link rules, each: 200 characters, no space or control character, a URL,
-     * https, a host with a dot, no user name or password, and nothing the word filter would change, by its own lists.
-     */
-    public function testGalleryMottoAndLinkRules(): void
+    /** What resurrection_page_examine() says of one field: the fault's words, or 'new: ' and what would be stored, or 'nothing new'. */
+    private static function pageField(string $field, string $typed): string
     {
-        require_once 'modules/gallery.php';
+        [$faults, $changes] = resurrection_page_examine([$field => $typed]);
+        return $faults !== [] ? $faults[$field][1] : (array_key_exists($field, $changes) ? 'new: ' . $changes[$field] : 'nothing new');
+    }
+
+    /**
+     * Maintenance task 32, and the core's since maintenance task 98 (lib/player_page.php): the motto's rule (at most 60 characters after
+     * comment_sanitize(), counted with mb_strlen(), no control characters, valid text) and the link rules, each: 200 characters, no
+     * space or control character, a URL, https, a host with a dot, no user name or password, and nothing the word filter would change,
+     * by its own lists.
+     */
+    public function testTheMottoAndLinkRulesOfAPlayersPage(): void
+    {
+        require_once 'lib/player_page.php';
         $this->gallery(function (int $id): void {
-            $bad = static function (string $motto): string {
-                try { gallery_clean_motto($motto); } catch (\InvalidArgumentException $error) { return $error->getCode() . ':' . $error->getMessage(); }
-                return 'accepted';
-            };
-            self::assertSame('', gallery_clean_motto(''));
-            self::assertSame('', gallery_clean_motto('   '));
-            self::assertSame(str_repeat('a', 60), gallery_clean_motto(' ' . str_repeat('a', 60) . ' '));
+            self::galleryPatron($id, 0, 0, 5);
+            $motto = static fn (string $typed): string => self::pageField('motto', $typed);
+            self::assertSame('nothing new', $motto(''));
+            self::assertSame('nothing new', $motto('   '));
+            self::assertSame('new: ' . str_repeat('a', 60), $motto(' ' . str_repeat('a', 60) . ' '));
             // Characters, not bytes: 60 two-byte characters fit, 61 do not.
-            self::assertSame(str_repeat('é', 60), gallery_clean_motto(str_repeat('é', 60)));
-            self::assertSame('3101:Your motto is too long: 60 characters at most. Nothing was changed.', $bad(str_repeat('é', 61)));
-            self::assertSame('3101:Your motto is too long: 60 characters at most. Nothing was changed.', $bad(str_repeat('a', 61)));
+            self::assertSame('new: ' . str_repeat('é', 60), $motto(str_repeat('é', 60)));
+            self::assertSame('Your motto is too long: 60 characters at most. Nothing was changed.', $motto(str_repeat('é', 61)));
+            self::assertSame('Your motto is too long: 60 characters at most. Nothing was changed.', $motto(str_repeat('a', 61)));
             // The limit is counted after comment_sanitize(): a stray backtick is written twice there, so 58 + "`z" is 61.
-            self::assertSame(str_repeat('a', 57) . '``z', gallery_clean_motto(str_repeat('a', 57) . '`z'));
-            self::assertSame('accepted', $bad(str_repeat('a', 57) . '`z'));
-            self::assertSame('3101:Your motto is too long: 60 characters at most. Nothing was changed.', $bad(str_repeat('a', 58) . '`z'));
+            self::assertSame('new: ' . str_repeat('a', 57) . '``z', $motto(str_repeat('a', 57) . '`z'));
+            self::assertSame('Your motto is too long: 60 characters at most. Nothing was changed.', $motto(str_repeat('a', 58) . '`z'));
             // A colour code the game knows is kept as typed.
-            self::assertSame('`@Hail `^the`0 road', gallery_clean_motto('`@Hail `^the`0 road'));
-            foreach (["two\nlines", "tab\there", "nul\0", "del\x7f"] as $motto) self::assertStringContainsString('control characters', $bad($motto));
-            self::assertStringContainsString('not valid text', $bad("bad \xC3\x28 utf8"));
+            self::assertSame('new: `@Hail `^the`0 road', $motto('`@Hail `^the`0 road'));
+            foreach (["two\nlines", "tab\there", "nul\0", "del\x7f"] as $typed) self::assertStringContainsString('control characters', $motto($typed));
+            self::assertStringContainsString('not valid text', $motto("bad \xC3\x28 utf8"));
 
             foreach (['https://example.com', 'https://www.example.com/a/b?c=d&e=f#g', 'https://example.com:8443/x', 'https://a.b', 'https://exa-mple.co.uk/~me',
                 'https://example.com/' . str_repeat('a', 200 - strlen('https://example.com/'))] as $link) {
-                self::assertNull(gallery_link_error($link), $link);
+                self::assertNull(resurrection_page_link_error($link), $link);
             }
             $refused = [
                 'http://example.com' => 'must start with https://', 'HTTPS://example.com' => 'must start with https://', 'ftp://example.com' => 'must start with https://',
@@ -2013,220 +2016,268 @@ final class ModuleCertificationTest extends TestCase
                 "https://example.com/a\tb" => 'cannot hold spaces or control characters',
                 'https://example.com/' . str_repeat('a', 181) => 'is longer than 200 characters',
                 "https://exämple.com" => 'is not a valid address'];
-            foreach ($refused as $link => $why) self::assertSame($why, gallery_link_error((string)$link), (string)$link);
+            foreach ($refused as $link => $why) self::assertSame($why, resurrection_page_link_error((string)$link), (string)$link);
 
             // The word filter's own lists, matched as soap() matches them: an address it would change is refused.
             self::galleryWords('badword', '', function (): void {
-                self::assertSame('is not allowed', gallery_link_error('https://example.com/badword'));
-                self::assertSame('is not allowed', gallery_link_error('https://badword.example.com'));
-                self::assertNull(gallery_link_error('https://example.com/goodword'));
+                self::assertSame('is not allowed', resurrection_page_link_error('https://example.com/badword'));
+                self::assertSame('is not allowed', resurrection_page_link_error('https://badword.example.com'));
+                self::assertNull(resurrection_page_link_error('https://example.com/goodword'));
                 self::assertTrue(resurrection_filter_changes('see badword now'));
                 self::assertFalse(resurrection_filter_changes('see goodword now'));
             });
             // A word on the good list is an exception, as it is to soap().
             self::galleryWords('badword', 'badword', function (): void {
-                self::assertNull(gallery_link_error('https://example.com/badword'));
+                self::assertNull(resurrection_page_link_error('https://example.com/badword'));
             });
             // A moderator's text passes soap() unchanged and its notice prints; the link check does not bend, and does not
             // touch the session's superuser flags.
-            self::galleryWords('badword', '', function () use ($id): void {
+            self::galleryWords('badword', '', function (): void {
                 $flags = $GLOBALS['session']['user']['superuser'];
                 $GLOBALS['session']['user']['superuser'] = SU_EDIT_COMMENTS;
                 $GLOBALS['session']['user']['prefs'] = [];
                 $GLOBALS['output'] = '';
                 self::assertSame('see badword now', soap('see badword now'));
                 self::assertStringContainsString('lenient', self::galleryText());
-                self::assertSame('is not allowed', gallery_link_error('https://example.com/badword'));
+                self::assertSame('is not allowed', resurrection_page_link_error('https://example.com/badword'));
                 self::assertSame('', self::galleryText());
                 self::assertSame(SU_EDIT_COMMENTS, $GLOBALS['session']['user']['superuser']);
                 $GLOBALS['session']['user']['superuser'] = 0;
                 self::assertNotSame('see badword now', soap('see badword now'));
-                self::assertSame('is not allowed', gallery_link_error('https://example.com/badword'));
+                self::assertSame('is not allowed', resurrection_page_link_error('https://example.com/badword'));
                 $GLOBALS['session']['user']['superuser'] = $flags;
             });
         });
     }
 
     /**
-     * Maintenance task 32: the bio page's motto and links (the bioinfo hook). The motto is shown through soap(); links
+     * Maintenance task 32, and the core's since maintenance task 98: a player's page shows the motto through soap(), without the word "Motto"; links
      * show only at the link level or with a dragon kill, each an escaped link with rel="nofollow ugc noopener noreferrer"
-     * and its address without https:// as the text, and a link the word filter would change since is not shown.
+     * and its address without https:// as the text, and a link the word filter would change since is not shown. The gallery prints none of it.
      */
-    public function testGalleryShowsTheMottoAndLinksOnTheBio(): void
+    public function testAPlayersPageShowsTheMottoAndTheLinks(): void
     {
-        require_once 'modules/gallery.php';
+        require_once 'lib/player_page.php';
         require_once 'lib/admin_authority.php';
         $this->gallery(function (int $id): void {
-            $show = function () use ($id): string {
-                // A player looks at the bio (the fixture account is staff, whom the word filter lets through).
+            $show = function () use ($id): array {
+                // A player looks at the page (the fixture account is staff, whom the word filter lets through).
                 $GLOBALS['session']['user']['prefs'] = [];
                 $flags = $GLOBALS['session']['user']['superuser'];
                 $GLOBALS['session']['user']['superuser'] = 0;
-                $GLOBALS['output'] = '';
-                try { modulehook('bioinfo', self::galleryTarget($id), false, 'gallery'); }
+                try { $own = resurrection_page_own(db_query('SELECT acctid,name,level,dragonkills,bio FROM accounts WHERE acctid=?', true, [$id])[0], resurrection_page_kept($id)); }
                 finally { $GLOBALS['session']['user']['superuser'] = $flags; }
-                return (string)$GLOBALS['output'];
+                return [$own['motto'], resurrection_page_links($own['links'])];
             };
-            self::galleryPatron($id, 0, 0, 5);
-            self::assertSame('', $show());
-            set_module_pref('motto', 'Hail <b>the</b> road', 'gallery', $id);
-            set_module_pref('link1', 'https://example.com/?a=1&b=2', 'gallery', $id);
-            set_module_pref('link2', "https://example.org/x'y", 'gallery', $id);
-            set_module_pref('link3', '', 'gallery', $id);
-            $html = $show();
-            self::assertStringContainsString('Hail &lt;b&gt;the&lt;/b&gt; road', $html);
-            self::assertStringNotContainsString('<b>the</b>', $html);
-            self::assertStringContainsString("<a href='https://example.com/?a=1&amp;b=2' rel='nofollow ugc noopener noreferrer'>example.com/?a=1&amp;b=2</a>", $html);
-            self::assertStringContainsString("href='https://example.org/x&#039;y'", $html);
-            self::assertStringContainsString('Motto:', $html);
-            self::assertSame(2, substr_count($html, 'rel=\'nofollow ugc noopener noreferrer\''));
-            // The motto is shown through the word filter, as the bio is.
-            self::galleryWords('road', '', function () use ($show): void {
-                self::assertStringNotContainsString('road', strip_tags($show()));
-                self::assertStringContainsString('Hail', $show());
-            });
-            // A link the filter would change now is not shown; the others are.
-            self::galleryWords('example.org', '', function () use ($show): void {
-                $html = $show();
-                self::assertStringNotContainsString('example.org', $html);
-                self::assertStringContainsString('example.com', $html);
-            });
-            // The level gate: below the link level, no links; a dragon kill opens them at any level.
-            self::galleryPatron($id, 0, 0, 4);
-            $html = $show();
-            self::assertStringNotContainsString('<a ', $html);
-            self::assertStringNotContainsString('Links:', $html);
-            self::assertStringContainsString('Motto:', $html);
-            self::galleryPatron($id, 0, 1, 1);
-            self::assertStringContainsString('example.com', $show());
-            self::galleryPatron($id, 0, 0, 5);
-            self::assertStringContainsString('example.com', $show());
-            set_module_setting('linklevel', '6', 'gallery');
-            self::assertStringNotContainsString('<a ', $show());
-            set_module_setting('linklevel', '5', 'gallery');
-            // A blocked motto shows the blocked marker, as a blocked bio does.
-            set_module_pref('motto', \RESURRECTION_BIO_BLOCKED, 'gallery', $id);
-            self::assertStringContainsString('Blocked for inappropriate usage', $show());
-            // The module off: nothing.
-            self::assertTrue(deactivate_module('gallery'));
-            $GLOBALS['output'] = '';
-            $GLOBALS['session']['user']['prefs'] = [];
-            modulehook('bioinfo', self::galleryTarget($id));
-            self::assertSame('', (string)$GLOBALS['output']);
-            self::assertTrue(activate_module('gallery'));
-            self::assertTrue(injectmodule('gallery'));
+            try {
+                db_query("UPDATE accounts SET bio='' WHERE acctid=?", true, [$id]);
+                self::galleryPatron($id, 0, 0, 5);
+                self::assertSame(['', ''], $show());
+                resurrection_page_write($id, ['motto' => 'Hail <b>the</b> road', 'link1' => 'https://example.com/?a=1&b=2', 'link2' => "https://example.org/x'y", 'link3' => '']);
+                [$motto, $links] = $show();
+                self::assertSame('Hail &lt;b&gt;the&lt;/b&gt; road', $motto);
+                self::assertStringContainsString("<a href='https://example.com/?a=1&amp;b=2' rel='nofollow ugc noopener noreferrer'>example.com/?a=1&amp;b=2</a>", $links);
+                self::assertStringContainsString("href='https://example.org/x&#039;y'", $links);
+                self::assertSame(2, substr_count($links, 'rel=\'nofollow ugc noopener noreferrer\''));
+                // The motto is shown through the word filter, as the words are.
+                self::galleryWords('road', '', function () use ($show): void {
+                    self::assertStringNotContainsString('road', strip_tags($show()[0]));
+                    self::assertStringContainsString('Hail', $show()[0]);
+                });
+                // A link the filter would change now is not shown; the others are.
+                self::galleryWords('example.org', '', function () use ($show): void {
+                    $links = $show()[1];
+                    self::assertStringNotContainsString('example.org', $links);
+                    self::assertStringContainsString('example.com', $links);
+                });
+                // The level gate: below the link level, no links; a dragon kill opens them at any level.
+                self::galleryPatron($id, 0, 0, 4);
+                [$motto, $links] = $show();
+                self::assertSame('', $links);
+                self::assertStringContainsString('Hail', $motto);
+                self::galleryPatron($id, 0, 1, 1);
+                self::assertStringContainsString('example.com', $show()[1]);
+                self::galleryPatron($id, 0, 0, 5);
+                self::assertStringContainsString('example.com', $show()[1]);
+                savesetting('linklevel', '6');
+                self::assertSame('', $show()[1]);
+                savesetting('linklevel', '5');
+                // A blocked motto shows the blocked marker, as blocked words do.
+                resurrection_page_write($id, resurrection_motto_plan('block', resurrection_page_kept($id))['write']);
+                self::assertStringContainsString('Blocked for inappropriate usage', $show()[0]);
+                // The gallery prints nothing among who they are, on or off, and the page is the same without it.
+                $GLOBALS['output'] = '';
+                modulehook('bioinfo', self::galleryTarget($id), false, 'gallery');
+                self::assertSame('', (string)$GLOBALS['output']);
+                $on = $show();
+                self::assertTrue(deactivate_module('gallery'));
+                self::assertSame($on, $show());
+                self::assertTrue(activate_module('gallery'));
+                self::assertTrue(injectmodule('gallery'));
+            } finally {
+                savesetting('linklevel', '5');
+                db_query('DELETE FROM account_pages WHERE acctid=?', true, [$id]);
+            }
         });
     }
 
     /**
-     * Maintenance task 32: the player's save. Only the posted fields change and an empty one removes its preference; a
+     * Maintenance task 32, and the core's since maintenance task 98: the player's save. Only the posted fields change and an empty one is stored empty; a
      * blocked motto refuses the save and changes nothing; links below the link level are refused; an unknown field is
      * refused; and a failure after the first write undoes the whole save.
      */
-    public function testGallerySavesAProfileOnlyAsTheRulesAllow(): void
+    public function testEditYourPageSavesOnlyAsTheRulesAllow(): void
     {
-        require_once 'modules/gallery.php';
+        require_once 'lib/player_page.php';
         require_once 'lib/admin_authority.php';
         $this->gallery(function (int $id): void {
             $csrf = $_POST['csrf_token'];
-            $save = function (array $fields) use ($id, $csrf): string {
-                $_POST = ['csrf_token' => $csrf, 'action_token' => 'x'] + $fields;
-                try { gallery_save_profile(gallery_profile_input()); }
-                catch (\InvalidArgumentException|\DomainException $error) { return get_class($error) . ':' . $error->getCode() . ':' . $error->getMessage(); }
-                return 'saved';
+            $save = function (array $fields) use ($id, $csrf): array|string {
+                $faults = resurrection_page_save(['csrf_token' => $csrf, 'action_token' => \Resurrection\Security\ActionToken::issue($_SESSION, 'page-edit', (string)$id), 'from' => ''] + $fields);
+                return $faults === [] ? 'saved' : array_map(static fn (array $fault): string => $fault[0] . ':' . $fault[1], $faults);
             };
-            $prefs = static fn (): array => self::galleryPrefs($id);
-            self::galleryPatron($id, 0, 0, 5);
-            self::assertSame('saved', $save(['motto' => '  Hail the road ', 'link1' => 'https://example.com', 'link2' => ' https://example.org/a ', 'link3' => '', 'link4' => '', 'link5' => '']));
-            $saved = $prefs();
-            self::assertSame(['link1' => 'https://example.com', 'link2' => 'https://example.org/a', 'motto' => 'Hail the road'], array_diff_key($saved, ['profiletime' => 1]));
-            self::assertMatchesRegularExpression('/\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\z/', $saved['profiletime']);
-            // Only what is posted changes: the motto alone leaves the links; a link field alone leaves the motto.
-            self::assertSame('saved', $save(['motto' => 'New']));
-            self::assertSame(['link1' => 'https://example.com', 'link2' => 'https://example.org/a', 'motto' => 'New'], array_diff_key($prefs(), ['profiletime' => 1]));
-            self::assertSame('saved', $save(['link2' => '']));
-            self::assertSame(['link1' => 'https://example.com', 'motto' => 'New'], array_diff_key($prefs(), ['profiletime' => 1]));
-            // The same values again change nothing, the stamp included.
-            db_query("UPDATE module_userprefs SET value='2020-01-02 03:04:05' WHERE modulename='gallery' AND userid=? AND setting='profiletime'", true, [$id]);
-            self::assertSame('saved', $save(['motto' => 'New', 'link1' => 'https://example.com']));
-            self::assertSame('2020-01-02 03:04:05', $prefs()['profiletime']);
-            // An empty profile has no stamp and no rows.
-            self::assertSame('saved', $save(['motto' => '', 'link1' => '']));
-            self::assertSame([], $prefs());
-            // What the player typed is refused with its reason, and nothing is written.
-            self::assertSame('InvalidArgumentException:3101:Link 2 is not a valid address. Nothing was changed.', $save(['motto' => 'Kept?', 'link1' => 'https://example.com', 'link2' => 'nonsense']));
-            self::assertSame([], $prefs());
-            self::assertSame('InvalidArgumentException:3101:Your motto is too long: 60 characters at most. Nothing was changed.', $save(['motto' => str_repeat('a', 61)]));
-            self::assertSame('InvalidArgumentException:3101:Link 5 is longer than 200 characters. Nothing was changed.', $save(['link5' => 'https://example.com/' . str_repeat('a', 200)]));
-            // Not a field of the page: refused, and not with a reason shown to the player.
-            self::assertSame('InvalidArgumentException:0:Unexpected field.', $save(['motto' => 'x', 'link6' => 'https://example.com']));
-            self::assertSame('InvalidArgumentException:0:Unexpected field.', $save(['motto' => 'x', 'bio' => 'y']));
-            self::assertSame([], $prefs());
-            // Links open at the link level, or with a dragon kill; a motto alone is fine below it.
-            self::galleryPatron($id, 0, 0, 4);
-            self::assertSame('DomainException:3100:Links open at level 5. Nothing was changed.', $save(['motto' => 'x', 'link1' => 'https://example.com']));
-            self::assertSame([], $prefs());
-            self::assertSame('saved', $save(['motto' => 'Low']));
-            self::galleryPatron($id, 0, 1, 1);
-            self::assertSame('saved', $save(['link1' => 'https://example.com']));
-            set_module_setting('linklevel', '15', 'gallery');
-            self::galleryPatron($id, 0, 0, 14);
-            self::assertSame('DomainException:3100:Links open at level 15. Nothing was changed.', $save(['link1' => 'https://example.net']));
-            set_module_setting('linklevel', '5', 'gallery');
-            // A blocked motto: the save is refused whole and changes nothing, links included; links alone still save.
-            self::galleryPatron($id, 0, 0, 5);
-            set_module_pref('mottoblocked', '1', 'gallery', $id);
-            set_module_pref('motto', \RESURRECTION_BIO_BLOCKED, 'gallery', $id);
-            $before = $prefs();
-            self::assertSame('DomainException:3100:You cannot modify your motto. It has been blocked by the administrators! Nothing was changed.', $save(['motto' => 'Free at last', 'link1' => 'https://example.net']));
-            self::assertSame($before, $prefs());
-            self::assertSame('saved', $save(['link1' => 'https://example.net']));
-            self::assertSame(['link1' => 'https://example.net', 'motto' => \RESURRECTION_BIO_BLOCKED, 'mottoblocked' => '1'], array_diff_key($prefs(), ['profiletime' => 1]));
-            self::assertSame($before['motto'], $prefs()['motto']);
-            db_query("DELETE FROM module_userprefs WHERE modulename='gallery' AND userid=?", true, [$id]);
-            $GLOBALS['module_prefs'] = [];
-            // The module off closes the page.
-            self::assertTrue(deactivate_module('gallery'));
-            self::assertSame('DomainException:0:The gallery is closed.', $save(['motto' => 'x']));
-            self::assertTrue(activate_module('gallery'));
-            self::assertTrue(injectmodule('gallery'));
-            // A failure after the first write undoes the whole save: no motto, no link, no stamp.
-            db_query("ALTER TABLE module_userprefs ADD CONSTRAINT fixture_mt32_link CHECK (modulename <> 'gallery' OR setting <> 'link2' OR value <> 'https://example.com/fail')");
+            $kept = static fn (): array => array_filter(array_diff_key(db_query('SELECT motto,mottoblocked,link1,link2,link3,link4,link5 FROM account_pages WHERE acctid=?', true, [$id])[0] ?? [], ['acctid' => 1]), static fn (mixed $value): bool => (string)$value !== '' && (string)$value !== '0');
+            $changed = static fn (): ?string => db_query('SELECT changed FROM account_pages WHERE acctid=?', true, [$id])[0]['changed'] ?? null;
             try {
-                try { $save(['motto' => 'Half', 'link1' => 'https://example.com', 'link2' => 'https://example.com/fail']); self::fail('The failure was hidden.'); }
-                catch (\RuntimeException $error) { self::assertSame('Database operation failed.', $error->getMessage()); }
-                self::assertSame([], $prefs());
+                self::galleryPatron($id, 0, 0, 5);
+                self::assertSame('saved', $save(['motto' => '  Hail the road ', 'link1' => 'https://example.com', 'link2' => ' https://example.org/a ', 'link3' => '', 'link4' => '', 'link5' => '']));
+                self::assertSame(['motto' => 'Hail the road', 'link1' => 'https://example.com', 'link2' => 'https://example.org/a'], $kept());
+                self::assertMatchesRegularExpression('/\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\z/', (string)$changed());
+                // Only what is posted changes: the motto alone leaves the links; a link field alone leaves the motto.
+                self::assertSame('saved', $save(['motto' => 'New']));
+                self::assertSame(['motto' => 'New', 'link1' => 'https://example.com', 'link2' => 'https://example.org/a'], $kept());
+                self::assertSame('saved', $save(['link2' => '']));
+                self::assertSame(['motto' => 'New', 'link1' => 'https://example.com'], $kept());
+                // The same values again change nothing, the time included, and neither does a banner change that.
+                db_query("UPDATE account_pages SET changed='2020-01-02 03:04:05' WHERE acctid=?", true, [$id]);
+                self::assertSame('saved', $save(['motto' => 'New', 'link1' => 'https://example.com']));
+                self::assertSame('saved', $save(['banner' => 'forest']));
+                self::assertSame('2020-01-02 03:04:05', $changed());
+                // A page with no motto and no link has no time: it is not on the staff's list.
+                self::assertSame('saved', $save(['motto' => '', 'link1' => '']));
+                self::assertSame([[], null], [$kept(), $changed()]);
+                // What the player typed is refused with its reason, each part its own, and nothing is written.
+                self::assertSame(['link2' => '400:Link 2 is not a valid address. Nothing was changed.'], $save(['motto' => 'Kept?', 'link1' => 'https://example.com', 'link2' => 'nonsense']));
+                self::assertSame([], $kept());
+                self::assertSame(['motto' => '400:Your motto is too long: 60 characters at most. Nothing was changed.', 'link5' => '400:Link 5 is longer than 200 characters. Nothing was changed.'],
+                    $save(['motto' => str_repeat('a', 61), 'link5' => 'https://example.com/' . str_repeat('a', 200)]));
+                // Not a field of the page: refused.
+                foreach ([['motto' => 'x', 'link6' => 'https://example.com'], ['motto' => 'x', 'bio' => 'y'], ['motto' => ['x']]] as $fields) {
+                    self::assertSame(['' => '400:That form holds something this page does not take. Nothing was changed.'], $save($fields));
+                }
+                self::assertSame([], $kept());
+                // Links open at the link level, or with a dragon kill; a motto alone is fine below it.
+                self::galleryPatron($id, 0, 0, 4);
+                self::assertSame(['links' => '409:Links open at level 5. Nothing was changed.'], $save(['motto' => 'x', 'link1' => 'https://example.com']));
+                self::assertSame([], $kept());
+                self::assertSame('saved', $save(['motto' => 'Low']));
+                self::galleryPatron($id, 0, 1, 1);
+                self::assertSame('saved', $save(['link1' => 'https://example.com']));
+                savesetting('linklevel', '15');
+                self::galleryPatron($id, 0, 0, 14);
+                self::assertSame(['links' => '409:Links open at level 15. Nothing was changed.'], $save(['link1' => 'https://example.net']));
+                savesetting('linklevel', '5');
+                // A blocked motto: the save is refused whole and changes nothing, links included; links alone still save.
+                self::galleryPatron($id, 0, 0, 5);
+                resurrection_page_write($id, resurrection_motto_plan('block', resurrection_page_kept($id))['write']);
+                $before = $kept();
+                self::assertSame(['motto' => '409:You cannot modify your motto. It has been blocked by the administrators! Nothing was changed.'], $save(['motto' => 'Free at last', 'link1' => 'https://example.net']));
+                self::assertSame($before, $kept());
+                self::assertSame('saved', $save(['link1' => 'https://example.net']));
+                self::assertEquals(['motto' => \RESURRECTION_BIO_BLOCKED, 'mottoblocked' => 1, 'link1' => 'https://example.net'], $kept());
+                db_query('DELETE FROM account_pages WHERE acctid=?', true, [$id]);
+                // With the gallery off the page saves the same (until maintenance task 98 that closed it), and takes no portrait.
+                self::assertTrue(deactivate_module('gallery'));
+                self::assertSame('saved', $save(['motto' => 'x']));
+                self::assertSame(['' => '400:That form holds something this page does not take. Nothing was changed.'], $save(['portrait' => 'r:human']));
+                self::assertTrue(activate_module('gallery'));
+                self::assertTrue(injectmodule('gallery'));
+                db_query('DELETE FROM account_pages WHERE acctid=?', true, [$id]);
+                // A failure after the first write undoes the whole save: no portrait, no motto, no link, no time.
+                db_query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','o:c:7',?,'1'),('gallery','u:c:7',?,'1')", true, [$id, $id]);
+                $GLOBALS['module_prefs'] = [];
+                db_query("ALTER TABLE account_pages ADD CONSTRAINT fixture_mt98_link CHECK (link2 <> 'https://example.com/fail')");
+                $whole = ['portrait' => 'c:7', 'motto' => 'Half', 'words' => 'Said.', 'link1' => 'https://example.com', 'link2' => 'https://example.com/fail'];
+                try {
+                    try { $save($whole); self::fail('The failure was hidden.'); }
+                    catch (\RuntimeException $error) { self::assertSame('Database operation failed.', $error->getMessage()); }
+                    self::assertSame([[], ['o:c:7' => '1', 'u:c:7' => '1'], ''], [$kept(), self::galleryPrefs($id), (string)db_query('SELECT bio FROM accounts WHERE acctid=?', true, [$id])[0]['bio']]);
+                } finally {
+                    db_query('ALTER TABLE account_pages DROP CONSTRAINT fixture_mt98_link');
+                }
+                $GLOBALS['module_prefs'] = [];
+                self::assertSame('saved', $save(['motto' => 'Whole'] + $whole));
+                self::assertSame(['Whole', 'c:7', 'Said.'], [$kept()['motto'], self::galleryPrefs($id)['shown'], (string)db_query('SELECT bio FROM accounts WHERE acctid=?', true, [$id])[0]['bio']]);
             } finally {
-                db_query('ALTER TABLE module_userprefs DROP CONSTRAINT fixture_mt32_link');
+                savesetting('linklevel', '5');
+                db_query('DELETE FROM account_pages WHERE acctid=?', true, [$id]);
             }
-            self::assertSame('saved', $save(['motto' => 'Whole', 'link1' => 'https://example.com', 'link2' => 'https://example.com/fail']));
-            self::assertSame('Whole', $prefs()['motto']);
         });
     }
 
     /**
-     * Maintenance task 32: what each staff action writes and mails, word for word, and that it refuses a profile it does
-     * not fit (a repeat or a stale form): Block needs a motto that is not blocked, Unblock a blocked one, Clear a link.
-     * The form's context changes with the profile it was shown.
+     * Maintenance task 98: the gallery gives the portraits a player owns (the hook ownportraits) and takes the one they choose (chooseportrait): the list is what the wall sells free,
+     * nothing of somebody else's, and what isn't owned is refused and changes nothing.
      */
-    public function testGalleryStaffActionsPlanTheirWritesAndMailsAndRefuseWhatDoesNotFit(): void
+    public function testTheGalleryGivesThePortraitsOwnedAndTakesAChoice(): void
     {
-        require_once 'modules/gallery.php';
+        require_once 'lib/player_page.php';
+        $this->gallery(function (int $id): void {
+            self::galleryPatron($id, 50, 1, 5, 'Dwarf');
+            $asked = static fn (): array => modulehook('ownportraits', ['acctid' => $id, 'portraits' => [], 'note' => '']);
+            self::assertSame(['r:dwarf'], array_keys($asked()['portraits']));
+            self::assertSame(['kind' => 'race', 'id' => 'dwarf', 'name' => 'Dwarf', 'worn' => true], $asked()['portraits']['r:dwarf']);
+            self::assertSame("The ones you own. Thornquill's Gallery, on Market Street, paints more.", $asked()['note']);
+            foreach (['u:c:7', 'o:c:7', 'u:c:9', 'o:m:3', 'o:d', 'o:r:elf'] as $owned) db_query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery',?,?,'1')", true, [$owned, $id]);
+            db_query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','o:c:9',?,'1'),('gallery','shown',?,'c:7')", true, [$id + 900000, $id]);
+            $GLOBALS['module_prefs'] = [];
+            $kit = gallery_kit();
+            $list = resurrection_page_portraits()['list'] ?? [];
+            // The one worn, the race's, the others by name.
+            $others = ['m:3' => $kit['master']['3']['name'], 'd' => 'The Green Dragon', 'r:elf' => 'Elf'];
+            uasort($others, 'strnatcasecmp');
+            self::assertSame(['c:7' => $kit['creature']['7']['name'], 'r:dwarf' => 'Dwarf', ...$others], array_map(static fn (array $one): string => $one['name'], $list));
+            self::assertSame(['c:7'], array_keys(array_filter($list, static fn (array $one): bool => $one['worn'])));
+            $choose = static fn (string $key): array => modulehook('chooseportrait', ['acctid' => $id, 'portrait' => $key, 'done' => false, 'refused' => '']);
+            foreach (['c:9', 'c:99999', 'x', '', 'r:troll'] as $none) {
+                $answer = $choose($none);
+                self::assertSame([false, 'c:7'], [$answer['done'], self::galleryPrefs($id)['shown']], $none);
+            }
+            self::assertTrue($choose('m:3')['done']);
+            self::assertSame('m:3', self::galleryPrefs($id)['shown']);
+            // Nothing is paid for it.
+            self::assertSame('50', (string)db_query('SELECT gold FROM accounts WHERE acctid=?', true, [$id])[0]['gold']);
+            db_query("DELETE FROM module_userprefs WHERE modulename='gallery' AND userid=?", true, [$id + 900000]);
+            self::assertTrue(deactivate_module('gallery'));
+            self::assertNull(resurrection_page_portraits(), 'no module answers: the part is not there');
+            self::assertTrue(activate_module('gallery'));
+            self::assertTrue(injectmodule('gallery'));
+        });
+    }
+
+    /**
+     * Maintenance task 32, and the core's since maintenance task 98: what each staff action writes and mails, word for word, and that it refuses a page it does
+     * not fit (a repeat or a stale form): Block needs a motto that is not blocked, Unblock a blocked one, Clear a link.
+     * The form's context changes with the page it was shown.
+     */
+    public function testStaffActionsOnMottosAndLinksPlanTheirWritesAndMailsAndRefuseWhatDoesNotFit(): void
+    {
+        require_once 'lib/player_page.php';
         require_once 'lib/admin_authority.php';
-        $profile = static fn (array $prefs): array => gallery_profile($prefs);
+        $profile = static fn (array $row): array => resurrection_page_read($row);
         $plain = $profile(['motto' => 'Hail', 'link2' => 'https://example.com']);
         self::assertSame(['subject' => ['Your motto has been blocked'],
             'message' => ['The system administrators have decided that your motto is inappropriate, so it has been blocked.`n`nIf you wish to appeal this decision, you may do so with the petition link.'],
-            'write' => ['motto' => \RESURRECTION_BIO_BLOCKED, 'mottoblocked' => '1']], gallery_staff_plan('block', $plain));
+            'write' => ['motto' => \RESURRECTION_BIO_BLOCKED, 'mottoblocked' => 1]], resurrection_motto_plan('block', $plain));
         self::assertSame(['subject' => ['Your profile links have been cleared'],
             'message' => ['The system administrators have removed the links on your profile.`n`nIf you wish to appeal this decision, you may do so with the petition link.'],
-            'write' => ['link1' => '', 'link2' => '', 'link3' => '', 'link4' => '', 'link5' => '']], gallery_staff_plan('clearlinks', $plain));
+            'write' => ['link1' => '', 'link2' => '', 'link3' => '', 'link4' => '', 'link5' => '']], resurrection_motto_plan('clearlinks', $plain));
         $blocked = $profile(['motto' => \RESURRECTION_BIO_BLOCKED, 'mottoblocked' => '1']);
         self::assertSame(['subject' => ['Your motto has been unblocked'],
             'message' => ['The system administrators have decided to unblock your motto.  You can once again enter a motto.'],
-            'write' => ['motto' => '', 'mottoblocked' => '']], gallery_staff_plan('unblock', $blocked));
-        $refuses = static function (string $op, array $profile): bool {
-            try { gallery_staff_plan($op, $profile); } catch (\DomainException) { return true; }
+            'write' => ['motto' => '', 'mottoblocked' => 0]], resurrection_motto_plan('unblock', $blocked));
+        $refuses = static function (string $act, array $page): bool {
+            try { resurrection_motto_plan($act, $page); } catch (\DomainException) { return true; }
             return false;
         };
         self::assertTrue($refuses('block', $blocked));
@@ -2235,12 +2286,12 @@ final class ModuleCertificationTest extends TestCase
         self::assertTrue($refuses('unblock', $plain));
         self::assertTrue($refuses('clearlinks', $blocked));
         self::assertTrue($refuses('clearlinks', $profile(['motto' => 'Hail'])));
-        // A form is bound to the profile it was shown with, and to its action and account.
-        $context = gallery_staff_context('block', 7, $plain);
-        self::assertSame($context, gallery_staff_context('block', 7, $plain));
-        foreach ([gallery_staff_context('unblock', 7, $plain), gallery_staff_context('block', 8, $plain), gallery_staff_context('block', 7, $profile(['motto' => 'Hail!', 'link2' => 'https://example.com'])),
-            gallery_staff_context('block', 7, $profile(['motto' => 'Hail', 'link2' => 'https://example.org'])), gallery_staff_context('block', 7, $profile(['motto' => 'Hail', 'link3' => 'https://example.com'])),
-            gallery_staff_context('block', 7, $blocked)] as $other) {
+        // A form is bound to the page it was shown with, and to its action and account.
+        $context = resurrection_motto_context('block', 7, $plain);
+        self::assertSame($context, resurrection_motto_context('block', 7, $plain));
+        foreach ([resurrection_motto_context('unblock', 7, $plain), resurrection_motto_context('block', 8, $plain), resurrection_motto_context('block', 7, $profile(['motto' => 'Hail!', 'link2' => 'https://example.com'])),
+            resurrection_motto_context('block', 7, $profile(['motto' => 'Hail', 'link2' => 'https://example.org'])), resurrection_motto_context('block', 7, $profile(['motto' => 'Hail', 'link3' => 'https://example.com'])),
+            resurrection_motto_context('block', 7, $blocked)] as $other) {
             self::assertNotSame($context, $other);
         }
     }

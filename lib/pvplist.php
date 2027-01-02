@@ -117,7 +117,7 @@ function pvplist($location=false,$link=false,$extra=false,$sql=false){
 		} else $do = $attack[$id] ?? '';
 		$rows[] = resurrection_player_row(array('acctid'=>$id, 'name'=>$row['name'], 'race'=>$row['race'] ?? '',
 			'line'=>array(resurrection_player_level($row['level'], $row['race'] ?? false), sprintf_translate("asleep in %s", $row['location'])),
-			'link'=>"bio.php?char=".$id."&ret=".urlencode($_SERVER['REQUEST_URI']), 'do'=>$do,
+			'link'=>resurrection_page_address($id), 'do'=>$do,
 			'clanshort'=>$row['clanshort'] ?? '', 'clanrank'=>$row['clanrank'] ?? 0));
 	}
 	resurrection_translator_loose();

@@ -106,6 +106,8 @@
   --scene-height-village-phone: 72px;
   --scene-height-fight: 104px;
   --scene-height-fight-phone: 64px;
+  --cover-height: 188px;
+  --cover-height-phone: 128px;
   --portrait-width: 64px;
   --portrait-width-phone: 44px;
   --portrait-width-strip: 36px;
@@ -115,7 +117,7 @@
   --portrait-width-chat: 36px;
   --portrait-width-row: 44px;
   --portrait-width-person: 132px;
-  --portrait-width-person-phone: 100px;
+  --portrait-width-person-phone: 104px;
   --icon-stroke: 1.8;
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;

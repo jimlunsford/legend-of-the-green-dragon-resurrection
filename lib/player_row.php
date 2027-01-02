@@ -17,7 +17,7 @@ require_once __DIR__ . '/../src/Compatibility/LegacySprintf.php';
  *
  * - acctid, name, race: the account's.
  * - line: the parts of the line about them, plain text, already translated; empty ones are left out.
- * - link: the page the name and the line lead to, which this allows; null for no link (a visitor's list).
+ * - link: the page the name and the line lead to, which this allows, but for a paper; null for no link (a visitor's list).
  * - quiet: the link sends no referrer (Maintenance task 97: the players one follows, in the feed).
  * - do: what stands at the row's end, HTML: a button's form, resurrection_player_mail(), a word.
  * - dead: the portrait is gray; the line says it in words.
@@ -47,7 +47,8 @@ function resurrection_player_row(array $who): string {
 		. ($line === '' ? '' : ' <small>' . $line . '</small>');
 	$link = $who['link'] ?? null;
 	if ($link !== null) {
-		addnav('', $link);
+		// A player's page is a paper, which no page has to allow (maintenance task 98).
+		if (!resurrection_paper_address($link)) addnav('', $link);
 		$text = '<a class="rz-who-text" href="' . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '"' . (empty($who['quiet']) ? '' : ' rel="noreferrer"') . '>' . $text . '</a>';
 	} else $text = '<span class="rz-who-text">' . $text . '</span>';
 	return '<li class="rz-who' . (empty($who['dead']) ? '' : ' rz-who-dead') . ($own && $rank !== null ? ' rz-who-me' : '') . '">'

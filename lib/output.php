@@ -1004,28 +1004,6 @@ function resurrection_nav_ways(){
 }
 
 /**
- * Where the page's way out leads (Maintenance task 94), before the navs are built and changing nothing: the link
- * resurrection_nav_ways() would pick among the page's navs, and whether it is a press. A way out the page only named,
- * with no nav of its own, counts only where the frame has a place for it ($placed), since only there is it added. Null
- * with none.
- *
- * @return array{link: string, press: bool}|null
- */
-function resurrection_way_out_leads(bool $placed): ?array {
-	global $session, $resurrection_nav_presses;
-	require_once __DIR__ . '/../src/Ui/WayOut.php';
-	$named = resurrection_nav_named_way();
-	list($ways, $chosen) = resurrection_nav_ways_found($named);
-	if ($named !== null && $chosen === null && $placed) $link = $named['link'];
-	else {
-		$chosen ??= \Resurrection\Ui\WayOut::pick($ways, full_sanitize((string)($session['user']['location'] ?? '')));
-		if ($chosen === null) return null;
-		$link = $ways[$chosen]['link'];
-	}
-	return array('link'=>$link, 'press'=>isset($resurrection_nav_presses[$link]));
-}
-
-/**
  * The way out the page named (resurrection_way_out()), if it has a link and a label and is not blocked.
  *
  * @return array{link: string, label: string}|null

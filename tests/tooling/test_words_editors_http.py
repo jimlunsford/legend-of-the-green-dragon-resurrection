@@ -1190,8 +1190,9 @@ class WordsEditorsHttpTests(staff.StaffPages, unittest.TestCase):
             self.assertEqual(reads, self.speaks(hero, words))
             self.assertEqual((reads, reads), self.writes(hero, FRIEND, words))
             self.query('UPDATE accounts SET bio=? WHERE acctid=?', [words, self.accounts[FRIEND]])
-            for name, value in (('motto', words), ('profiletime', '2026-12-01 00:00:00')):
-                self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery',?,?,?)", [name, self.accounts[FRIEND], value])
+            # The motto is the game's own since maintenance task 98 (account_pages; the gallery's preference until then).
+            self.addCleanup(self.query, 'DELETE FROM account_pages WHERE acctid=?', [self.accounts[FRIEND]])
+            self.query("INSERT INTO account_pages (acctid,motto,changed) VALUES (?,?,'2026-12-01 00:00:00')", [self.accounts[FRIEND], words])
             page = flat(self.at(hero, f"bio.php?char={self.accounts[FRIEND]}"))
             self.assertEqual(2, page.count(reads), page)
             self.assertNotIn(words, page)

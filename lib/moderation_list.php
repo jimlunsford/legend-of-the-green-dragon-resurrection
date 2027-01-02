@@ -240,8 +240,6 @@ function resurrection_moderation_talk(string $area, int $page, ?array $refused):
     } else {
         $names = $area === '' ? commentarylocs() : [];
         $pictures = resurrection_moderation_pictures($rows);
-        // The bio comes back to this place and this page of it (resurrection_bio_return()).
-        $back = $area === '' && $page === 0 ? 'moderate.php' : 'moderate.php?area=' . $area . '&comscroll=' . $page;
         $url = 'moderate.php?op=commentdelete&area=' . $area . '&comscroll=' . $page;
         addnav('', $url);
         rawoutput('<form method="POST" action="' . resurrection_admin_text($url) . '">' . resurrection_csrf_field() . '<input type="hidden" name="from" value="' . (int)$rows[count($rows) - 1]['commentid'] . '">');
@@ -255,9 +253,8 @@ function resurrection_moderation_talk(string $area, int $page, ?array $refused):
         foreach ($rows as $place => $row) {
             if ($place === $since) rawoutput("<li class='rz-comment-since'><span>" . resurrection_comment_attribute((string)translate_inline('New since you were here')) . '</span></li>');
             $id = (int)$row['commentid'];
-            $item = resurrection_comment_row($row, true, ['back' => $back, 'picture' => $pictures[(int)$row['acctid']] ?? RESURRECTION_MODERATION_NO_PICTURE,
+            $item = resurrection_comment_row($row, true, ['picture' => $pictures[(int)$row['acctid']] ?? RESURRECTION_MODERATION_NO_PICTURE,
                 'place' => $area === '' ? (string)full_sanitize(resurrection_comment_section_name((string)$row['section'], $names)) : '']);
-            addnav('', $item['link']);
             $controls = "<input type='checkbox' name='comment[$id]' id='comment-$id' value='1' aria-label='" . resurrection_moderation_label((string)$row['name'], (string)$row['comment']) . "'"
                 . (in_array($id, $refused['ticked'] ?? [], true) ? ' checked' : '') . '>';
             // The game's own line is nobody's, so there is nobody to ban (maintenance task 77; until then "Ban" led to an empty form).
@@ -368,7 +365,7 @@ function resurrection_moderation_record(array $options, string $chosen, array $r
         $name = $author === 0 ? '' : (string)($line['name'] ?? translate_inline('Unknown'));
         $item = resurrection_comment_row(['commentid' => (int)$line['commentid'], 'section' => (string)$line['section'], 'author' => $author, 'comment' => (string)$line['comment'],
             'postdate' => (string)$line['postdate'], 'name' => $name, 'acctid' => $author, 'clanrank' => (int)($line['clanrank'] ?? 0), 'clanshort' => (string)($line['clanshort'] ?? ''), 'race' => ''], false,
-            ['back' => 'moderate.php', 'picture' => $pictures[$author] ?? RESURRECTION_MODERATION_NO_PICTURE,
+            ['picture' => $pictures[$author] ?? RESURRECTION_MODERATION_NO_PICTURE,
                 'said' => "<span class='rz-comment-section'>" . ($place === '' ? '' : resurrection_comment_attribute($place) . '. ') . $said . '</span>']);
         resurrection_moderation_row($item['html'] . "<span class='rz-comment-mod'><input type='checkbox' name='mod[$id]' id='mod-$id' value='1' aria-label='" . resurrection_moderation_label($name, (string)$line['comment']) . "'></span>",
             $item['class'], 'mod-' . $id);

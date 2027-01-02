@@ -398,7 +398,7 @@ final class MailVerificationTest extends TestCase
         // fields and no others (maintenance task 73; test_preferences_http.py sends it with each).
         self::assertSame('verifyprompt', RESURRECTION_ACCOUNT_PROMPT_PREF);
         require_once 'lib/prefs_view.php';
-        self::assertSame(['bio', 'timestamp', 'timeformat', 'timeoffset', 'nojump', 'emailonmail', 'systemmail', 'dirtyemail', 'currentpassword', 'pass1', 'pass2', 'language', 'ihavenocheer', 'tabconfig'],
+        self::assertSame(['timestamp', 'timeformat', 'timeoffset', 'nojump', 'emailonmail', 'systemmail', 'dirtyemail', 'currentpassword', 'pass1', 'pass2', 'language', 'ihavenocheer', 'tabconfig'],
             array_merge(...array_values(RESURRECTION_PREFS_FIELDS)));
     }
 }

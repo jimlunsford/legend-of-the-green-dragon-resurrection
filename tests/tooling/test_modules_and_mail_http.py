@@ -48,6 +48,8 @@ SERVER_URL, SENDER = 'https://game.example.org/', 'keeper@example.org'
 FIXTURE = ROOT / 'tests' / 'fixtures' / 'modules-479e5db.json'
 # A module of this file's keeps what the changesetting hook told it.
 TOLD = 'resurrectiontoldfixture'
+# The end of what Thornquill's Gallery says of itself since maintenance task 98 (gallery_since()).
+GALLERY_SAYS = " Also a player's honors on their page."
 TOLD_CODE = """<?php
 function NAME_getmoduleinfo(){return ['name'=>'Told Fixture','version'=>'1','author'=>'Tests','category'=>'Tests'];}
 function NAME_dohook($hook,$args){
@@ -519,6 +521,29 @@ def options(body):
     return found
 
 
+def gallery_since(before):
+    """The record, which has Thornquill's Gallery at 1.1, with what maintenance task 98 made of it, 1.2, and nothing else: the hooks of a player's page and of the staff's menu and
+    the setting linklevel went to the game with the motto and the links, and the two hooks of Edit Your Page's portraits came; its description says so."""
+    was = " Also the profile page: honors, a motto and links on the bio page."
+    for press in before['modules']['gallery']:
+        for sign, hooks in ((sign, press[1].get('module_hooks', [])) for sign in '-+'):
+            if hooks and hooks[0][0] == sign:
+                rows_ = {hook.split(' | ')[1]: hook for hook in hooks}
+                for gone in ('bioactions', 'bioinfo', 'superuser'):
+                    del rows_[gone]
+                for new in ('chooseportrait', 'ownportraits'):
+                    rows_[new] = f'{sign}gallery_dohook | {new} | 50 | '
+                press[1]['module_hooks'] = sorted(rows_.values())
+        if 'module_settings' in press[1]:
+            press[1]['module_settings'] = [row for row in press[1]['module_settings'] if row[1:] != 'linklevel | 5']
+        for n, row in enumerate(press[1].get('modules', [])):
+            if isinstance(row, str):
+                assert row.count(was) == 1 and row.endswith(' | 1.1'), row
+                press[1]['modules'][n] = row.replace(was, GALLERY_SAYS)[:-len('1.1')] + '1.2'
+    del before['settings']['gallery']['linklevel']
+    return before
+
+
 class ModuleRecordTests(ModuleWalk, unittest.TestCase):
     """The pages held to what the code before the task did."""
 
@@ -526,7 +551,7 @@ class ModuleRecordTests(ModuleWalk, unittest.TestCase):
     def setUpClass(cls):
         super().setUpClass()
         try:
-            cls.before = json.loads(FIXTURE.read_text())
+            cls.before = gallery_since(json.loads(FIXTURE.read_text()))
             cls.names = bundled()
         except BaseException:
             cls.tearDownClass()
@@ -1037,7 +1062,7 @@ class ModulesAndMailHttpTests(StaffPages, unittest.TestCase):
             self.done(hops, 'modules.php?show=uninstalled', "Find Gems can't be installed: it needs Multiple Cities 1.0, which is turned off; Forest Fairy 9.9, and 1.1 is here; The <b>Nobody</b> Module 2.0, which isn't installed. Nothing was changed.")
             self.assertEqual({}, self.difference(before, self.snapshot()))
         self.query("DELETE FROM modules WHERE modulename=?", [TOLD])
-        for module, version in (('findgem', '1.1'), ('gallery', '1.1'), ('dag', '1.3')):
+        for module, version in (('findgem', '1.1'), ('gallery', '1.2'), ('dag', '1.3')):
             self.query('INSERT INTO modules (modulename,active,version) VALUES (?,0,?)', [module, version])
         self.query("INSERT INTO modules (modulename,active,version) VALUES (?,0,'1')", [TOLD])
         body = self.list(self.sign_in(), 'modules.php?show=uninstalled')

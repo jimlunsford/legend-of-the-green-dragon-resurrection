@@ -115,6 +115,8 @@ $default_settings = array(
 	"signup_hourly"=>5,
 	"comment_post_limit"=>6,
 	"comment_post_window"=>60,
+	// Maintenance task 98: the level a player's links on their page open at (lib/player_page.php); Thornquill's Gallery's setting until then.
+	"linklevel"=>5,
 	"mail_send_limit"=>10,
 	"mail_send_window"=>600,
 	// Maintenance task 7: the daily update check is on (lib/update_check.php; Jim's decision of 2026-12-01).

@@ -355,7 +355,8 @@
     return Math.floor(seconds / 86400) + word('d');
   }
 
-  // A question of a list's: a place's is a GET, and the feed's (maintenance task 97) a POST with the form token, so that no address names a post.
+  // A question of a list's: a place's is a GET, and the feed's (maintenance task 97) and a player's page's (task 98) a POST with the form token, so that no address
+  // names a post.
   function question(list, address, asks) {
     var options = { credentials: 'include', redirect: 'manual', cache: 'no-store', headers: { 'Accept': 'application/json' } };
     var url = new URL(address.href);
@@ -364,6 +365,7 @@
       var token = document.querySelector('form.rz-press input[name="csrf_token"]');
       options.method = 'POST';
       options.body = new URLSearchParams({ csrf_token: token ? token.value : '', feed: tab, page: list.getAttribute('data-rz-feed-page') || '1' });
+      ['player', 'from'].forEach(function (name) { var value = list.getAttribute('data-rz-feed-' + name); if (value) { options.body.set(name, value); } });
       Object.keys(asks).forEach(function (name) { options.body.set(name, asks[name]); });
     } else {
       options.method = 'GET';

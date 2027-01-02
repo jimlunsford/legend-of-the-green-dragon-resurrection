@@ -100,7 +100,7 @@ $kept = static fn (int $id, string $line): string => serialize(['commentid' => $
 foreach ([$kept(900001, 'Buy gold cheap.'), 'broken', $kept(900002, ':waves a purse')] as $n => $comment) db_query("INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (1,?,?)", true, [$ago(60 + $n), $comment]);
 db_query("UPDATE accounts SET bio='Keeps the forest road clear.',biotime=? WHERE acctid=2", true, [$now]);
 db_query("UPDATE accounts SET bio='`iBlocked for inappropriate usage`i',biotime='9999-12-31 23:59:59' WHERE acctid=3");
-foreach ([[2,'motto','Slow to anger.'],[2,'link1','https://example.com/crawl'],[2,'profiletime',$now],[3,'motto','`iBlocked for inappropriate usage`i'],[3,'mottoblocked','1'],[3,'profiletime',$now]] as [$who,$name,$value]) db_query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery',?,?,?)", true, [$name,$who,$value]);
+foreach ([[2,'Slow to anger.',0,'https://example.com/crawl'],[3,'`iBlocked for inappropriate usage`i',1,'']] as [$who,$motto,$blocked,$link]) db_query("INSERT INTO account_pages (acctid,motto,mottoblocked,link1,changed) VALUES (?,?,?,?,?)", true, [$who,$motto,$blocked,$link,$now]);
 foreach ([[1,3,0,'Buy gold cheap at my place.'],[2,2,0,'Looking for a clan.'],[3,3,2,'Mine is good.']] as [$id,$author,$parent,$line]) db_query("INSERT INTO criersboard (noticeid,author,parent,notice,postdate,removed) VALUES (?,?,?,?,?,0)", true, [$id,$author,$parent,$line,$ago(90 - $id)]);
 foreach ([[1,2,'Selling gold.'],[1,1,''],[3,2,'Rude.']] as [$item,$who,$why]) db_query("INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (?,?,?,?,0)", true, [$item,$who,$why,$now]);
 db_query("INSERT INTO criersboard (noticeid,author,parent,notice,postdate,removed) VALUES (4,3,0,'Gold! Gold!',?,1)", true, [$ago(200)]);
@@ -146,8 +146,7 @@ $say = $pdo->prepare("INSERT INTO commentary (section,author,comment,postdate) V
 foreach (["inn", "clan-1", "rzwwwwwwwwwwwwwwwwww"] as $section) foreach ([[2, str_repeat("W", 200)], [3, "`4<b>" . str_repeat("w", 190)], [0, "/game" . str_repeat("W", 195)]] as [$who, $line]) $say->execute([$section, $who, $line, $now]);
 $pdo->prepare("INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (1,?,?)")->execute([$now, serialize(["commentid" => 900009, "section" => "clan-1", "author" => "2", "comment" => str_repeat("W", 200), "postdate" => $now, "name" => $wide, "login" => "CrawlPlayer", "clanrank" => "20", "clanshort" => "WWWWW"])]);
 $pdo->prepare("UPDATE accounts SET bio=?,biotime=? WHERE acctid=2")->execute([str_repeat("W", 200) . " `4<b>bold</b>", $now]);
-$pref = $pdo->prepare("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (\'gallery\',?,2,?) ON DUPLICATE KEY UPDATE value=VALUES(value)");
-$pref->execute(["motto", str_repeat("W", 60)]); foreach ([1, 2, 3, 4, 5] as $n) $pref->execute(["link$n", "https://example.com/" . str_repeat("w", 180)]);
+$wides = "https://example.com/" . str_repeat("w", 180); $pdo->prepare("UPDATE account_pages SET motto=?,link1=?,link2=?,link3=?,link4=?,link5=? WHERE acctid=2")->execute([str_repeat("W", 60), $wides, $wides, $wides, $wides, $wides]);
 $pdo->prepare("REPLACE INTO criersboard (noticeid,author,parent,notice,postdate,removed) VALUES (5,2,0,?,?,0)")->execute([str_repeat("W", 280), $now]);
 foreach ([1, 3] as $who) $pdo->prepare("REPLACE INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (5,?,?,?,0)")->execute([$who, str_repeat("W", 100), $now]);
 $pdo->prepare("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby) VALUES (93,2,0,?,?,1234567,1,?,?,0)")->execute([str_repeat("W", 280), $now, str_repeat("W", 255), $now]);
@@ -288,7 +287,7 @@ echo "ok";');
 // And with nothing on any of them.
 file_put_contents('crawl-none.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec("UPDATE accounts SET donation=0,donationspent=0,lastip=\'\',uniqueid=\'\'");
-foreach (["commentary", "moderatedcomments", "criersboard", "criersboard_reports", "criersboard_audit", "petitions", "bans"] as $table) $pdo->exec("DELETE FROM $table"); $pdo->exec("DELETE FROM module_userprefs WHERE modulename=\'gallery\'"); $pdo->exec("UPDATE accounts SET bio=\'\',biotime=NULL"); echo "ok";');
+foreach (["commentary", "moderatedcomments", "criersboard", "criersboard_reports", "criersboard_audit", "petitions", "bans"] as $table) $pdo->exec("DELETE FROM $table"); $pdo->exec("DELETE FROM account_pages"); $pdo->exec("UPDATE accounts SET bio=\'\',biotime=NULL"); echo "ok";');
 """
 # Pages of the staff scripts that are not in the shell by design: none. (Popups, the MoTD window and the translator
 # tool, are not staff scripts here.)

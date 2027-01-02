@@ -920,7 +920,7 @@ class FeedHttpTests(unittest.TestCase):
         self.query('DELETE FROM account_follows')
         self.relate('account_blocks', *((me.acctid, acctid) for acctid in people.values()))
         body = self.open(me, 'feed.php?op=blocked', 'Players You Blocked')
-        self.assertEqual((25, 0), (len(rows(body)), body.count('from=feed')))
+        self.assertEqual((25, 0), (len(rows(body)), re.search(r'(?s)<main.*</main>', body)[0].count('from=feed')))
         body = self.open(me, 'feed.php?op=blocked&page=2', 'Players You Blocked')
         last = people['People29']
         body, to = (lambda answer: (self.open(me, answer[1]['Location'].split('#')[0], 'Players You Blocked'), answer[1]['Location']))(self.press(me, body, f'unblock:{last}')[0])
@@ -1039,31 +1039,35 @@ class FeedHttpTests(unittest.TestCase):
             self.assertEqual([(tab_, TITLE)], [(html.unescape(link), plain(words)) for link, words in re.findall(r'(?s)<a class="rz-wayout" href="([^"]*)"[^>]*>(.*?)</a>', page)])
             self.assertNotIn('id="rz-nav"', page)
             self.assertIn('Member in Order of the Post', plain(main))
-            # Nothing there leads into the game but the letter and the way back.
-            self.assertEqual({'mail.php?op=write&to=BioMaren', html.unescape(tab_)}, {html.unescape(link) for link in re.findall(r"""<(?:a|form)\b[^>]*\b(?:href|action)=["']([^"']*)["']""", main) if not link.startswith(('http', '#'))})
+            # Nothing there leads into the game but the letter, the way back and, by a press, the clan; its tabs and its posts are the page's own, and keep the way back.
+            own = f'bio.php?char={you}'
+            self.assertEqual({'mail.php?op=write&to=BioMaren', html.unescape(tab_), own + '&from=feed', own + '&tab=honors&from=feed', 'bio.php'},
+                             {html.unescape(link) for link in re.findall(r"""<(?:a|form)\b[^>]*\b(?:href|action)=["']([^"']*)["']""", main) if not link.startswith(('http', '#'))})
             self.assertEqual(before, self.left(me))
         # Blocked: it says so, and Unblock works there, by an address that names nobody.
         self.relate('account_blocks', (me.acctid, you))
         page = self.open(me, f'bio.php?char={you}&from=feed', 'Page BioMaren')
-        self.assertIn(same.BLOCKED, plain(page))
-        action, fields = next(found for found in self.forms(page) if found[1].get('press') == f'unblock:{you}')
-        self.assertEqual('bio.php?from=feed', action)
-        for more, status, words in (({'press': f'block:{you}'}, 400, 'That request cannot be read.'), ({'press': 'unblock:4294967000'}, 404, 'There is no such player here.'), ({'csrf_token': '0' * 64}, 403, 'That form is too old to use.')):
+        self.assertIn('You blocked this player.', plain(page))
+        self.assertIn("name='press' value='unblock:%d'" % you, page)
+        action, inside = re.search(r"(?s)<form id='rz-press-__page__' class='rz-press' method='POST' action='([^']*)' hidden>(.*?)</form>", page).groups()
+        fields = {**dict(HIDDEN.findall(inside)), 'press': f'unblock:{you}'}
+        self.assertEqual(('bio.php', 'feed', str(you)), (action, fields['from'], fields['char']))
+        for more, status, words in (({'press': f'pin:{post}'}, 404, "That isn't here any more."), ({'press': 'unblock:4294967000'}, 404, 'There is no such player here.'), ({'csrf_token': '0' * 64}, 403, 'That form is too old to use.')):
             answer = me.request(action, {**fields, **more})
             self.page(answer, status, 'Commentary')
             self.assertIn(words, plain(answer[2]))
-            self.assertRegex(answer[2], r'<a [^>]*href="feed\.php\?op=following"[^>]*>(?:(?!</a>).)*The Crier')
+            # The way back is the page it was pressed on, which names nobody the press did not.
+            self.assertRegex(answer[2], rf'<a [^>]*href="bio\.php\?char={you}&amp;from=feed"[^>]*>(?:(?!</a>).)*Return to the page')
         status, headers, _ = me.request(action, fields)
-        self.assertEqual((303, f'bio.php?char={you}&from=feed', []), (status, headers['Location'], self.pairs('account_blocks', 'blocker', 'blocked')))
-        self.assertIn('You unblocked BioMaren.', plain(self.open(me, headers['Location'], 'Page BioMaren')))
+        self.assertEqual((303, f'bio.php?char={you}&from=feed#rz-feed-at', []), (status, headers['Location'], self.pairs('account_blocks', 'blocker', 'blocked')))
+        self.assertIn('You unblocked BioMaren.', plain(self.open(me, headers['Location'].split('#')[0], 'Page BioMaren')))
         self.assertEqual(before, self.left(me))
-        # Opened from a place it is the page it was: the game's, with its links, and only where the game allows it.
-        self.assertNotEqual(200, me.request(f'bio.php?char={you}')[0])
-        page = self.show(me, f'bio.php?char={you}&ret=%2Fvillage.php', 'Page BioMaren')
-        self.assertIn('clan.php?detail=', page)
-        self.assertNotEqual(before['restorepage'], self.left(me)['restorepage'])
+        # Opened from a place it is the same paper since maintenance task 98, whose way back is the game; an old address with ret opens it, and ret does nothing.
+        for address in (f'bio.php?char={you}', f'bio.php?char={you}&ret=%2Fvillage.php'):
+            page = self.open(me, address, 'Page BioMaren')
+            self.assertRegex(page, r'<a class="rz-wayout" href="badnav\.php\?c=[0-9-]+"')
+            self.assertEqual(before, self.left(me))
         self.assertIn('already deleted', plain(self.open(me, 'bio.php?char=4000000000&from=feed', 'Character has been deleted')))
-
 
 if __name__ == '__main__':
     unittest.main()

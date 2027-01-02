@@ -95,13 +95,14 @@ function resurrection_comment_record(int $moderator, array $comment, bool $byaut
 /**
  * Snapshot one comment for the audit and delete it, inside the caller's transaction. The section, or null
  * when the comment is already gone. Its likes, its reports and its replies stay where they are: the rule for what a player sees hides them
- * with it, and they come back with it (maintenance task 95, lib/posts.php).
+ * with it, and they come back with it (maintenance task 95, lib/posts.php). A pin to it goes for good (maintenance task 98).
  */
 function resurrection_archive_comment(int $moderator, int $id): ?string {
     $rows = db_query('SELECT * FROM ' . db_prefix('commentary') . ' WHERE commentid=? FOR UPDATE', true, [$id]);
     $comment = db_fetch_assoc($rows);
     if (!$comment) { return null; }
     resurrection_comment_record($moderator, $comment, false);
+    resurrection_posts_unpin([$id]);
     db_query('DELETE FROM ' . db_prefix('commentary') . ' WHERE commentid=?', true, [$id]);
     return (string)$comment['section'];
 }

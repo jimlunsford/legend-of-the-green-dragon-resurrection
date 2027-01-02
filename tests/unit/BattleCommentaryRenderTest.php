@@ -403,12 +403,15 @@ final class BattleCommentaryRenderTest extends TestCase
                 // dots at the right of its head line.
                 foreach ($items as $item) {
                     $parts = $this->elements($item);
-                    self::assertSame(['SPAN', 'DIV'], array_map(static fn (\Dom\Element $e): string => $e->tagName, $parts));
-                    self::assertSame('rz-comment-portrait rz-comment-portrait-none', $parts[0]->getAttribute('class'));
+                    self::assertSame(['A', 'DIV'], array_map(static fn (\Dom\Element $e): string => $e->tagName, $parts));
+                    // The portrait leads to the player's page as the name does (maintenance task 98), and is read once.
+                    self::assertSame(['rz-post-face', 'true', '-1', $item->querySelector('a.rz-comment-name')?->getAttribute('href')], [$parts[0]->getAttribute('class'), $parts[0]->getAttribute('aria-hidden'), $parts[0]->getAttribute('tabindex'), $parts[0]->getAttribute('href')]);
+                    self::assertMatchesRegularExpression('/\Abio\.php\?char=[1-9][0-9]*\z/', (string)$parts[0]->getAttribute('href'));
+                    self::assertSame(['rz-comment-portrait rz-comment-portrait-none'], array_map(static fn (\Dom\Element $e): string => (string)$e->getAttribute('class'), $this->elements($parts[0])));
                     self::assertSame('rz-comment-body', $parts[1]->getAttribute('class'));
                     self::assertSame(['rz-post-top', 'rz-comment-text', 'rz-post-acts'], array_map(static fn (\Dom\Element $e): string => explode(' ', (string)$e->getAttribute('class'))[0], $this->elements($parts[1])));
                     $menu = $parts[1]->querySelectorAll('.rz-post-top > details.rz-post-more > ul.rz-post-menu > li > button[form="rz-press-village"]');
-                    self::assertSame(str_contains((string)$item->getAttribute('class'), 'rz-comment-own') ? ['Take Down', 'Delete'] : ['Follow RzTalkFriend', 'Block RzTalkFriend', 'Report This', 'Delete'],
+                    self::assertSame(str_contains((string)$item->getAttribute('class'), 'rz-comment-own') ? ['Pin to Your Page', 'Take Down', 'Delete'] : ['Follow RzTalkFriend', 'Block RzTalkFriend', 'Report This', 'Delete'],
                         array_map(static fn (\Dom\Element $e): string => $e->textContent, iterator_to_array($menu)));
                     self::assertSame(['removecomment', substr((string)$item->getAttribute('id'), strlen('rz-line-'))], [$menu[$menu->length - 1]->getAttribute('name'), $menu[$menu->length - 1]->getAttribute('value')]);
                     $time = $parts[1]->querySelector('.rz-comment-head > time.rz-comment-time');
@@ -700,8 +703,13 @@ final class BattleCommentaryRenderTest extends TestCase
         foreach ($document->querySelectorAll('.rz-content ul.rz-comments > li') as $item) {
             $parts = $this->elements($item);
             $portrait = null;
-            if ($parts !== [] && str_contains((string)$parts[0]->getAttribute('class'), 'rz-comment-portrait')) {
-                $first = array_shift($parts);
+            if ($parts !== [] && $parts[0]->getAttribute('class') === 'rz-post-face') {
+                // A player's portrait leads to their page, as their name does (maintenance task 98); the game's own line has none.
+                $way = array_shift($parts);
+                self::assertSame($item->querySelector('a.rz-comment-name')?->getAttribute('href'), $way->getAttribute('href'));
+                $inside = $this->elements($way);
+                self::assertCount(1, $inside);
+                $first = $inside[0];
                 $portrait = [$first->tagName, $first->getAttribute('class'), $first->getAttribute('src'), $first->getAttribute('alt')];
             }
             self::assertCount(1, $parts, 'the body after the portrait, and nothing else for a player');

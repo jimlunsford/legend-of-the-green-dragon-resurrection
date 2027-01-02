@@ -35,6 +35,7 @@ parameters:
         - lib/posts.php
         - lib/feed.php
         - lib/post_view.php
+        - lib/player_page.php
         - lib/typed_editor.php
         - lib/darkhorse_game.php
         - lib/darkhorse_entry.php

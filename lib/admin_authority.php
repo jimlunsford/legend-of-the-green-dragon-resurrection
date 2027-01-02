@@ -146,6 +146,141 @@ function resurrection_bio_moderate(string $op, int $id): string {
     return (string)sprintf_translate($op === 'block' ? "%s's bio is blocked. A letter tells them so." : '%s can write a bio again. A letter tells them so.', full_sanitize((string)$row['name']));
 }
 
+/** The way back to the staff's page of mottos and links from a refusal of its own (maintenance task 76). */
+const RESURRECTION_MOTTOS_WAY = ['Back to Mottos and Links', 'bios.php?op=mottos'];
+
+/** What is done on Mottos and Links, by its op in bios.php. */
+const RESURRECTION_MOTTO_ACTS = ['blockmotto' => 'block', 'unblockmotto' => 'unblock', 'clearlinks' => 'clearlinks'];
+
+/**
+ * A staff form's one-use action context: bound to the account and to what stood on its page when it was shown.
+ *
+ * @param array{motto: string, blocked: bool, links: array<int, string>, banner: string, pinned: int, changed: ?string} $page
+ */
+function resurrection_motto_context(string $act, int $id, array $page): string {
+    return hash('sha256', json_encode([$act, (string)$id, $page['motto'], $page['blocked'], $page['links']], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+}
+
+/**
+ * One button of a row of Mottos and Links (resurrection_staff_press()): a POST with the form token and an action token for this account, this act and what stands
+ * on its page.
+ *
+ * @param array{motto: string, blocked: bool, links: array<int, string>, banner: string, pinned: int, changed: ?string} $page
+ */
+function resurrection_motto_press(string $op, int $id, array $page, string $label, string $name): string {
+    require_once __DIR__ . '/staff_parts.php';
+    $act = RESURRECTION_MOTTO_ACTS[$op];
+    return resurrection_staff_press($label, 'bios.php?op=' . $op . '&userid=' . $id, resurrection_action_fields('page-' . $act . '-' . $id, resurrection_motto_context($act, $id, $page)), $name);
+}
+
+/**
+ * What an act on a page does: the letter to the player, and what it writes of their page (resurrection_page_write()); a DomainException when it does not apply to
+ * the page as it is (a repeat, or a stale form).
+ *
+ * @param array{motto: string, blocked: bool, links: array<int, string>, banner: string, pinned: int, changed: ?string} $page
+ * @return array{subject: list<string>, message: list<string>, write: array<string, string|int>}
+ */
+function resurrection_motto_plan(string $act, array $page): array {
+    if ($act === 'block') {
+        if ($page['blocked'] || $page['motto'] === '') throw new DomainException('No motto to block.');
+        return ['subject' => ['Your motto has been blocked'],
+            'message' => ['The system administrators have decided that your motto is inappropriate, so it has been blocked.`n`nIf you wish to appeal this decision, you may do so with the petition link.'],
+            'write' => ['motto' => RESURRECTION_BIO_BLOCKED, 'mottoblocked' => 1]];
+    }
+    if ($act === 'unblock') {
+        if (!$page['blocked']) throw new DomainException('Motto not blocked.');
+        return ['subject' => ['Your motto has been unblocked'],
+            'message' => ['The system administrators have decided to unblock your motto.  You can once again enter a motto.'],
+            'write' => ['motto' => '', 'mottoblocked' => 0]];
+    }
+    if (array_filter($page['links'], static fn (string $link): bool => $link !== '') === []) throw new DomainException('No links to clear.');
+    return ['subject' => ['Your profile links have been cleared'],
+        'message' => ['The system administrators have removed the links on your profile.`n`nIf you wish to appeal this decision, you may do so with the petition link.'],
+        'write' => ['link1' => '', 'link2' => '', 'link3' => '', 'link4' => '', 'link5' => '']];
+}
+
+/**
+ * Block or unblock a motto, or clear the links of one account, and say what was done, in one line (Mottos and Links, Thornquill's Gallery's until maintenance task 98): a POST
+ * with the form token and an action token bound to what was shown. Block and Clear ask first on a page from the server, because the motto is replaced and the
+ * links are not kept. The notice and the page's row commit together (resurrection_admin_mutation()); a repeated or stale form is refused, on the small
+ * page with the way back to the list.
+ */
+function resurrection_motto_moderate(string $op, int $id): string {
+    require_once __DIR__ . '/player_page.php';
+    $act = RESURRECTION_MOTTO_ACTS[$op];
+    $way = RESURRECTION_MOTTOS_WAY;
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') resurrection_refuse_page(405, 'Use the profile moderation form.', 'Not Now', 'Use the buttons on the page. Nothing was changed.', $way);
+    try {
+        resurrection_admin_fields($act === 'unblock' ? [] : ['confirmed']);
+        $account = resurrection_admin_account($id, 'acctid,name');
+        if ($account === null) throw new OutOfBoundsException('Account not found.');
+        $page = resurrection_page_kept($id);
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the profile list', $way); }
+    resurrection_require_post();
+    try { \Resurrection\Security\ActionToken::consume($_SESSION, 'page-' . $act . '-' . $id, resurrection_motto_context($act, $id, $page), $_POST['action_token'] ?? null); }
+    catch (DomainException) { resurrection_refuse_action(409, 'Expired or repeated action.', $way); }
+    try { resurrection_motto_plan($act, $page); }
+    catch (Throwable $error) { resurrection_admin_failure($error, 'the profile list', $way); }
+    if ($act !== 'unblock') {
+        if (!array_key_exists('confirmed', $_POST)) {
+            page_header('Mottos and Links');
+            resurrection_staff_way_out('bios.php', (string)translate_inline('Bios'));
+        }
+        $lines = $act === 'block'
+            ? [sprintf_translate('Its text, "%s", is replaced by "Blocked for inappropriate usage" and is not kept: unblocking leaves the motto empty.', full_sanitize($page['motto'])),
+                translate_inline('The player is sent a mail saying so, and cannot set a motto until it is unblocked.')]
+            : [sprintf_translate('Their links, %s, are removed and are not kept.', implode(', ', array_filter($page['links'], static fn (string $link): bool => $link !== ''))),
+                translate_inline('The player is sent a mail saying so, and can add new links.')];
+        require_once __DIR__ . '/admin_table.php';
+        resurrection_staff_question('bios.php?op=' . $op . '&userid=' . $id, 'Mottos and Links', translate_inline($act === 'block' ? 'Block This Motto?' : 'Clear These Links?'), full_sanitize((string)$account['name']), $lines,
+            translate_inline($act === 'block' ? 'Block the motto' : 'Clear the links'), RESURRECTION_MOTTOS_WAY[1], ['page-' . $act . '-' . $id, resurrection_motto_context($act, $id, $page)]);
+    }
+    try {
+        resurrection_admin_mutation(static function () use ($act, $id, $page): void {
+            global $session;
+            $locked = resurrection_page_kept($id);
+            if (resurrection_motto_context($act, $id, $locked) !== resurrection_motto_context($act, $id, $page)) throw new DomainException('Profile changed.');
+            $plan = resurrection_motto_plan($act, $locked);
+            if (!systemmail($id, $plan['subject'], $plan['message'])) throw new DomainException('Account no longer exists.');
+            resurrection_page_write($id, $plan['write']);
+            // The staff action's record, in the debug log with the notice and the page's row (as the user editor logs its changes).
+            debuglog($session['user']['name'] . '`0 ' . ['block' => 'blocked the motto', 'unblock' => 'unblocked the motto', 'clearlinks' => 'cleared the profile links'][$act], $id);
+        }, $id);
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the profile list', $way); }
+    return (string)sprintf_translate(['block' => "%s's motto is blocked. A letter tells them so.", 'unblock' => '%s can set a motto again. A letter tells them so.', 'clearlinks' => "%s's links are cleared. A letter tells them so."][$act],
+        full_sanitize((string)$account['name']));
+}
+
+/**
+ * Mottos and Links (bios.php?op=mottos, beside Bios, which is its way out): the players with a motto or links, latest first (at most 100), and the blocked
+ * mottos below, in the rows of Bios.
+ */
+function resurrection_mottos_page(): string {
+    require_once __DIR__ . '/player_page.php';
+    $from = ' FROM ' . db_prefix('account_pages') . ' AS p JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=p.acctid WHERE ';
+    $order = ' ORDER BY p.changed DESC, a.acctid DESC LIMIT 100';
+    $showing = array_values(db_query('SELECT a.name,a.race,p.*' . $from . "((p.mottoblocked=0 AND p.motto<>'') OR p.link1<>'' OR p.link2<>'' OR p.link3<>'' OR p.link4<>'' OR p.link5<>'')" . $order, true));
+    $blocked = array_values(db_query('SELECT a.name,a.race,p.*' . $from . 'p.mottoblocked=1' . $order, true));
+    $t = static fn (string $text): string => (string)translate_inline($text);
+    $portraits = resurrection_account_portraits(array_values(array_column(array_merge($showing, $blocked), null, 'acctid')));
+    $rows = static function (array $players, bool $off) use ($portraits, $t): string {
+        return resurrection_staff_rows(array_map(static function (array $row) use ($portraits, $off, $t): string {
+            $id = (int)$row['acctid'];
+            $name = trim((string)full_sanitize((string)$row['name']));
+            $page = resurrection_page_read($row);
+            $links = array_values(array_filter($page['links'], static fn (string $link): bool => $link !== ''));
+            $motto = $off || ($page['motto'] !== '' && !$page['blocked']);
+            $acts = $off ? resurrection_motto_press('unblockmotto', $id, $page, $t('Unblock'), $name)
+                : ($motto ? resurrection_motto_press('blockmotto', $id, $page, $t('Block Motto'), $name) : '') . ($links !== [] ? resurrection_motto_press('clearlinks', $id, $page, $t('Clear Links'), $name) : '');
+            return resurrection_staff_row(['picture' => $portraits[$id] ?? '', 'name' => $name, 'line' => [...($motto ? [trim((string)full_sanitize($page['motto']))] : []), ...($off ? [] : $links)], 'act' => $acts]);
+        }, $players));
+    };
+    return resurrection_staff_note($t('The mottos and links players put on their page, newest first. Block Motto takes a motto off it and stops a new one. Clear Links takes the links off, and they can add new ones.'))
+        . ($showing === [] ? resurrection_staff_note($t('Nobody has written one.')) : $rows($showing, false))
+        . resurrection_staff_heading($t('Blocked'))
+        . ($blocked === [] ? resurrection_staff_note($t('Nobody.')) : $rows($blocked, true));
+}
+
 /**
  * The points field: a whole number, not 0, whose magnitude the debug log can hold. Negative numbers remove
  * points, as 1.1.2's payment log offered for reversals. Null when it is not a valid amount.

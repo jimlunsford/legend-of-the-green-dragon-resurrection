@@ -236,7 +236,7 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
             exists = lambda: self.count('SELECT COUNT(*) AS n FROM accounts WHERE acctid=?', [acctid])
             before, page = self.asks(browser, page, f'prefs.php?op=suicide&userid={acctid}', f'Delete Farmboy {login}?', exists,
                                      thing='Level 3, 2 dragon kills. This is for good.', card=DRAWN, lines=[
-                'Deleted: your account and what exists only about you: your saved page, comments and the replies to them, mail sent and received, news lines, module '
+                'Deleted: your account and what exists only about you: what you put on your page, your saved page, comments and the replies to them, mail sent and received, news lines, module '
                 'preferences, account mail links, debug log lines, poll votes, your petitions with the staff\'s discussion of them, and your '
                 'account mail log rows older than a day.',
                 'Kept without you: what other players and staff rely on. A comment kept for the moderation history shows "Deleted character" as '

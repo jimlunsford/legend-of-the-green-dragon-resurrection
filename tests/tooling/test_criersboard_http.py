@@ -501,7 +501,8 @@ class CriersBoardHttpTests(unittest.TestCase):
         status, _, _ = self.opened(client, me, BOARD + '&op=post')
         self.assertEqual(403, status)
         self.assertEqual(rows, self.rows())
-        # The bio page: the player's notices at its foot, without Reply or Follow, and the way to all of them.
+        # The bio page: the player's notices at its foot, to read. It is a paper since maintenance task 98, as it was from the feed since task 97, so what led into the game
+        # from there, Take Down and the way to all of them, is pressed on the board and opened at its own address.
         body = self.see(client, me, BOARD)
         _, body = self.page(client, self.link(body, r'bio\.php\?char=' + str(me)))
         words = text(body)
@@ -509,9 +510,10 @@ class CriersBoardHttpTests(unittest.TestCase):
         self.assertIn('Following 0, Followers 0', words)
         self.assertNotRegex(body, r'>(?:Follow|Unfollow)</button>', 'none on your own')
         self.assertNotIn('rz-reply-box', body)
-        self.assertEqual({('Take Down', 'Take down your notice')}, {b for n in notices(body) for b in n['buttons']})
-        self.assertIn(f"All of Farmboy {LOGIN}'s notices (5)", words)
-        _, body = self.page(client, self.link(body, r'module=criersboard&amp;op=notices&amp;id=' + str(me)))
+        self.assertEqual(5, len(notices(body)))
+        self.assertEqual(set(), {b for n in notices(body) for b in n['buttons']})
+        self.assertNotIn('module=criersboard', body[body.index('<main'):body.index('</main>')])
+        body = self.see(client, me, BOARD + f'&op=notices&id={me}')
         self.assertEqual(f'Notices Pinned by Farmboy {LOGIN}', title(body))
         self.assertEqual(('Your Page', f'bio.php?char={me}'), wayout(body))
         self.assertEqual([], menu(body))
@@ -684,9 +686,12 @@ class CriersBoardHttpTests(unittest.TestCase):
         notice = self.notice(them, 'Heard by those who listen')
         body = self.see(client, me, tab('following'))
         self.assertIn(NOBODY, text(body))
-        # From the other player's bio page: Follow, which ends on their notices page and says so.
+        # Their bio page has the board's counts, and the board's own Follow no more than from the feed (maintenance task 98).
         body = self.see(client, me, f'bio.php?char={them}')
         self.assertIn('Following 0, Followers 0', text(body))
+        self.assertNotIn(BOARD.replace('&', '&amp;') + '&amp;op=follow', body)
+        # From their notices page: Follow, which ends there and says so.
+        body = self.see(client, me, BOARD + f'&op=notices&id={them}')
         action, fields = self.form(body, 'follow', ('id', str(them)))
         _, body = self.page(client, action, data=fields)
         words = text(body)
@@ -712,7 +717,7 @@ class CriersBoardHttpTests(unittest.TestCase):
         for sent, expected, said in ((str(me), 409, 'You cannot follow yourself. Nothing was changed.'),
                                      (str(them + 100000), 404, 'There is no such player on the board. Nothing was changed.'),
                                      ('1 OR 1=1', 400, 'That request cannot be read. Nothing was changed.')):
-            body = self.see(client, me, f'bio.php?char={them}')
+            body = self.see(client, me, BOARD + f'&op=notices&id={them}')
             out = self.press(client, body, 'unfollow', ('id', str(them)), expected=expected, id=sent)
             self.assertIn(said, text(out))
             self.assertEqual([(me, them)], self.follows())
@@ -726,8 +731,8 @@ class CriersBoardHttpTests(unittest.TestCase):
         page, links = self.kept(me)
         for told in (OTHER, 'Heard by those who listen', 'Unfollow', 'rz-secret-->'):
             self.assertNotIn(told, page)
-        # The one player's page it allows is the player's own, by their portrait and name (maintenance task 94): a tab leaves by op=leave.
-        self.assertEqual([f'bio.php?char={me}&ret=runmodule.php%3Fmodule%3Dcriersboard'], re.findall(r'bio\.php[^"]*', links))
+        # No player's page is among them, the player's own neither: it is a paper, which nothing allows (maintenance task 98).
+        self.assertEqual([], re.findall(r'bio\.php[^"]*', links))
         self.assertNotIn('id=', links)
         # A reply comes back to Everyone, opened at the reply; a foreign value in the field that names a tab is ignored.
         self.assertNotIn('from', self.form(body, 'reply', ('notice', str(notice)))[1])
@@ -748,10 +753,12 @@ class CriersBoardHttpTests(unittest.TestCase):
         there = self.link(body, r'op=bio')
         self.assertRegex(there, r'\Arunmodule\.php\?module=criersboard&op=bio&to=b[0-9a-f]{16}\Z')
         status, headers, _ = client.request(there)
-        # Maintenance task 41: with the board's front page as its way back, as a name on the board has.
-        self.assertEqual('bio.php?char=' + str(them) + '&ret=runmodule.php%3Fmodule%3Dcriersboard', headers.get('Location'), status)
+        # At the address a name on the board has; its way back is the game, the tab that was left.
+        left = self.query('SELECT allowednavs,restorepage FROM accounts WHERE acctid=?', [me])
+        self.assertEqual('bio.php?char=' + str(them), headers.get('Location'), status)
         _, bio = self.page(client, headers['Location'])
         self.assertIn('Following 0, Followers 1', text(bio))
+        self.assertEqual(left, self.query('SELECT allowednavs,restorepage FROM accounts WHERE acctid=?', [me]))
         # The other player: told of the replies on the tab until it is opened, and never of the follow.
         _, body = self.page(other, 'village.php')
         self.assertNotIn(LOGIN, text(body))
@@ -1064,13 +1071,16 @@ class CriersBoardHttpTests(unittest.TestCase):
         body = self.see(client, me, tab('everyone', 2))
         out = self.press(client, body, 'delete', ('id', str(ids[0])))
         self.assertEqual(tab('everyone', 2), self.question(out)[5])
-        # From the bio page, to Everyone.
+        # The bio page has the notices to read, and no Take Down since it is a paper (maintenance task 98); from Yours it ends there.
         body = self.see(client, me, f'bio.php?char={me}')
+        self.assertIn("Notices on the Crier's Board", text(body))
+        self.assertEqual(set(), {b for n in notices(body) for b in n['buttons']})
+        body = self.see(client, me, tab('yours'))
         out = self.press(client, body, 'delete', ('id', str(ids[-1])))
         _, _, _, _, answered, cancel = self.question(out)
-        self.assertEqual(BOARD, cancel)
-        _, out = self.page(client, answered[0], data=answered[1])
-        self.assertEqual(('Everyone', True), (tabs(out)[0][0], tabs(out)[0][2]))
+        self.assertEqual(tab('yours'), cancel)
+        self.page(client, answered[0], data=answered[1])
+        self.assertNotIn(ids[-1], [int(row['noticeid']) for row in self.query('SELECT noticeid FROM criersboard')])
 
     def test_the_question_shows_the_notices_letters_and_counts_the_replies_the_player_sees(self):
         """Maintenance task 89: the words as the list shows them, letter for letter, a backtick that is no color's among them (until then
@@ -1162,22 +1172,18 @@ class CriersBoardHttpTests(unittest.TestCase):
                 self.query('INSERT INTO criersboard_follows (follower,followed,followdate) VALUES (?,?,NOW())', [me, them])
             # Their name's link, taken from the board while they are not locked; then they are.
             self.query('UPDATE accounts SET locked=0 WHERE acctid=?', [them])
-            path = 'village.php'
-            if not follows:  # A bio's way back from the board is the board (maintenance task 41; the warrior list before).
-                _, body = self.page(client, self.link(body, BOARD_AGAIN))
-            else:
-                _, body = self.page(client, path)
-                _, body = self.page(client, self.link(body, BOARD_AGAIN))
+            _, body = self.page(client, 'village.php') if follows else ({}, board)
+            _, board = self.page(client, self.link(body, BOARD_AGAIN))
             self.query('UPDATE accounts SET locked=1 WHERE acctid=?', [them])
-            _, body = self.page(client, self.link(body, r'bio\.php\?char=' + str(them) + '&'))
+            kept = self.kept(me)
+            _, body = self.page(client, self.link(board, r'bio\.php\?char=' + str(them)))
             self.assertIn('Following 0, Followers ' + ('1' if follows else '0'), text(body))
-            self.assertEqual(follows, '>Unfollow</button>' in body)
-            self.assertNotIn('>Follow</button>', body)
-            kept, _ = self.kept(me)
-            self.assertEqual(1, kept.count(SECRET_NOTE), 'the note, once')
-            self.assertNotIn('<!--rz-secret-->', kept)
-            # The board's foot: from its heading to the end of the note.
-            foot = kept[kept.index('Notices on the Crier'):kept.index(SECRET_NOTE) + len(SECRET_NOTE)]
+            # The board's own buttons aren't there either way, and the page is a paper since maintenance task 98: what is kept is the board, as it was.
+            self.assertNotIn('op=follow', body)
+            self.assertNotIn('op=unfollow', body)
+            self.assertEqual(kept, self.kept(me))
+            # The board's foot, from its heading on.
+            foot = body[body.index('Notices on the Crier'):body.index('</main>')]
             feet.append(re.sub(r'Followers \d+', 'Followers N', foot))
         self.assertEqual(feet[0], feet[1])
 
@@ -1344,15 +1350,18 @@ class CriersBoardHttpTests(unittest.TestCase):
         _, body = self.page(client, 'village.php')
         _, board = self.page(client, self.link(body, BOARD_AGAIN))
         self.keys(board)
-        self.assertNotIn('>Block</button>', board, 'on the bio foot and the notices page only')
+        self.assertNotIn('>Block</button>', board, 'on the notices page only')
         _, body = self.page(client, self.link(board, r'op=blocked'))
         self.assertIn('You have not blocked anyone.', text(body))
         self.assertEqual(('Players You Blocked', ('The Board', BOARD), []), (title(body), wayout(body), menu(body)))
         self.assertNotIn(scene_address('board'), body)
         nobody = [self.same(part) for part in self.kept(me)]
-        # From the bio's foot: Block, beside Unfollow. It ends on Blocked players and says so; the follows went both ways.
+        # From their notices page (their bio has the board's buttons no more since it is a paper, maintenance task 98): Block, beside Unfollow. It ends on Blocked players and
+        # says so; the follows went both ways.
         _, body = self.page(client, self.link(body, BOARD_AGAIN))
-        _, body = self.page(client, self.link(body, r'bio\.php\?char=' + str(them)))
+        _, bio = self.page(client, self.link(body, r'bio\.php\?char=' + str(them)))
+        self.assertNotIn('op=block', bio)
+        body = self.see(client, me, BOARD + f'&op=notices&id={them}')
         action, fields = self.form(body, 'block', ('id', str(them)))
         _, body = self.page(client, action, data=fields)
         words = text(body)
@@ -1374,14 +1383,13 @@ class CriersBoardHttpTests(unittest.TestCase):
         status, _, again = client.request(action, fields)
         self.assertEqual((409, True), (status, 'That action has expired. Nothing was changed.' in text(again)))
         everything = self.everything()
-        bio = f'bio.php?char={me}'
         absent = 'There is no such player on the board. Nothing was changed.'
         third = self.signed_in('CriersBoardHttpThird')[0] and self.acctid
         for op, sent, expected, said in (('block', me, 409, 'You cannot block yourself. Nothing was changed.'), ('block', third + 9000, 404, absent), ('block', third, 404, absent),
                                          ('unblock', third + 9000, 404, absent), ('unblock', '2x', 400, 'That request cannot be read. Nothing was changed.')):
             self.query('UPDATE accounts SET locked=0 WHERE acctid=?', [third])
             if op == 'block':
-                token = self.tokens(client, me, f'bio.php?char={third}', op, ('id', str(third)))
+                token = self.tokens(client, me, BOARD + f'&op=notices&id={third}', op, ('id', str(third)))
             else:
                 token = self.tokens(client, me, BOARD + '&op=blocked', op, ('id', str(them)))
             self.query('UPDATE accounts SET locked=1 WHERE acctid=?', [third])
@@ -1392,15 +1400,14 @@ class CriersBoardHttpTests(unittest.TestCase):
             status, _, _ = self.opened(client, me, BOARD + '&op=' + op, {'id': str(third)})
             self.assertEqual(403, status, 'without the form token')
         self.assertEqual(everything, self.everything())
-        # The blocker's own pages: nothing of theirs on the board; their bio has Unblock alone of the board's buttons, among the
-        # page's own since maintenance task 57 (at its foot until then), and its foot the counts.
+        # The blocker's own pages: nothing of theirs on the board; their bio has none of the board's buttons, and its foot the counts.
         status, _, body = self.opened(client, me, BOARD)
         self.assertNotIn('Loud words', body)
         status, _, body = self.opened(client, me, f'bio.php?char={them}')
         foot = body[body.index('Notices on the Crier'):]
         self.assertEqual([], re.findall(r'<button', foot))
         self.assertIn('Following 0, Followers 0', text(foot))
-        self.assertEqual(['Unblock'], re.findall(r'<button type=\'submit\'[^>]*>([^<]*)</button>', body[body.index("<div class='rz-person-acts'>"):body.index("<dl class='rz-facts'>")]))
+        self.assertNotIn('op=unblock', body)
         self.assertNotIn('Loud words', foot)
         status, _, body = self.opened(client, me, BOARD + f'&op=notices&id={them}')
         self.assertEqual((404, True), (status, 'There is no such player on the board.' in text(body)))
@@ -1417,12 +1424,15 @@ class CriersBoardHttpTests(unittest.TestCase):
         self.assertEqual([], self.follows(), 'no follow comes back')
         self.assertNotIn(OTHER, self.kept(me)[0])
         self.assertNotIn('id=', self.kept(me)[1])
-        # A bio opened from a name on the board: its way back is the board's front page, exactly.
+        # A bio opened from a name on the board: its way back is the game, which is the board as it was left.
         _, body = self.page(client, self.link(body, BOARD_AGAIN))
         self.assertIn('Loud words', body)
         _, body = self.page(client, self.link(body, r'bio\.php\?char=' + str(them)))
-        self.assertIn('href="' + BOARD.replace('&', '&amp;'), body)
-        self.assertNotIn('list.php', body[body.index('id="rz-nav"'):] if 'id="rz-nav"' in body else body)
+        self.assertEqual('The Game', wayout(body)[0])
+        status, headers, _ = client.request(self.link(body, r'badnav\.php'))
+        self.assertEqual((303, True), (status, headers['Location'].startswith(BOARD + '&c=')), 'a page with a part that is theirs alone is opened again')
+        _, body = self.page(client, headers['Location'])
+        self.assertIn('Loud words', body)
 
     def test_a_blocked_player_gets_word_for_word_what_a_locked_account_gives(self):
         self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
@@ -1438,7 +1448,7 @@ class CriersBoardHttpTests(unittest.TestCase):
             self.query('UPDATE accounts SET locked=0 WHERE acctid=?', [them])
             # The forms of pages opened before: a Reply, a Follow and a Report.
             reply = self.tokens(client, me, BOARD, 'reply', ('notice', str(notice)))
-            follow = self.tokens(client, me, f'bio.php?char={them}', 'follow', ('id', str(them)))
+            follow = self.tokens(client, me, BOARD + f'&op=notices&id={them}', 'follow', ('id', str(them)))
             report = self.asked_token(client, me, notice)
             if how == 'blocked':
                 self.query('INSERT INTO criersboard_blocks (blocker,blocked,blockdate) VALUES (?,?,NOW())', [them, me])
@@ -1451,7 +1461,12 @@ class CriersBoardHttpTests(unittest.TestCase):
                                      ('a reply', BOARD + '&op=reply', dict(reply, text='Hello')),
                                      ('a follow', BOARD + '&op=follow', follow), ('a report', BOARD + '&op=report', report)):
                 status, _, body = self.opened(client, me, path, data)
-                self.assertNotRegex(text(body).replace('Players You Blocked', ''), r'(?i)\bblock', what)
+                said = text(body).replace('Players You Blocked', '')
+                # The bio's own dots offer Block for everybody (the core's, maintenance task 98).
+                if what == 'the bio':
+                    self.assertEqual(1, said.count(f'Block Farmboy {OTHER}'), what)
+                    said = said.replace(f'Block Farmboy {OTHER}', '')
+                self.assertNotRegex(said, r'(?i)\bblock', what)
                 self.assertNotIn('Not for you', body, what)
                 self.assertNotIn('Nor this', body, what)
                 kept, links = self.kept(me)

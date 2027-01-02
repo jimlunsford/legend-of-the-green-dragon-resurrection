@@ -17,16 +17,12 @@ require_once __DIR__ . '/../src/Security/NavigationState.php';
 
 /** The parts that prefs.php?op=save takes, each with the fields it sends. */
 const RESURRECTION_PREFS_FIELDS = [
-    'about' => ['bio'],
     'talk' => ['timestamp', 'timeformat', 'timeoffset', 'nojump'],
     'mail' => ['emailonmail', 'systemmail', 'dirtyemail'],
     'password' => ['currentpassword', 'pass1', 'pass2'],
     'language' => ['language', 'ihavenocheer'],
     'staff' => ['tabconfig'],
 ];
-
-/** What `accounts`.`bio` holds, in characters. */
-const RESURRECTION_PREFS_WORDS = 255;
 
 /** The id of the line in an open part that says what was saved or why nothing was: its form's address ends in it. */
 const RESURRECTION_PREFS_SAID = 'rz-prefs-said';
@@ -93,12 +89,6 @@ function resurrection_prefs_staff(): bool {
     return ((int)($session['user']['superuser'] ?? 0) & ~SU_DOESNT_GIVE_GROTTO) !== 0;
 }
 
-/** Whether the staff blocked the player's own words. */
-function resurrection_prefs_blocked(): bool {
-    global $session;
-    return (string)($session['user']['biotime'] ?? '') > '9000-01-01';
-}
-
 /**
  * Save the part a form names, and go back to the page; what comes back is a refusal, with nothing changed. A form that names none,
  * as a page from before this one had, is too old.
@@ -126,38 +116,9 @@ function resurrection_prefs_save(#[\SensitiveParameter] array $post, array $lang
     $used = resurrection_prefs_spend($part, 'prefs-' . $part, resurrection_prefs_change_context(), $typed);
     if ($used !== null) return $used;
     return match ($part) {
-        'about' => resurrection_prefs_save_words($sent, $typed),
         'password' => resurrection_prefs_save_password($sent),
         default => resurrection_prefs_save_values($part, $sent, $typed, $languages),
     };
-}
-
-/**
- * The player's own words, for their page. A line's end becomes a space; what does not fit is refused, never cut.
- *
- * @param array<string, string> $sent
- * @param array<string, string> $typed
- * @return array{part: string, status: int, why: string, field: string, typed: array<string, string>}
- */
-function resurrection_prefs_save_words(array $sent, array $typed): array {
-    global $session;
-    if (resurrection_prefs_blocked()) return resurrection_prefs_refused('about', 409, resurrection_prefs_blocked_words());
-    if (!isset($sent['bio']) || !mb_check_encoding($sent['bio'], 'UTF-8')) {
-        return resurrection_prefs_refused('about', 400, translate_inline("Your words couldn't be read. Nothing was saved."), 'bio', $typed);
-    }
-    $words = \Resurrection\Security\MailContent::readable((string)preg_replace('/\R/u', ' ', $sent['bio']));
-    $stored = (string)$session['user']['bio'];
-    // Sent back as they stand, or as they would be stored again: there is nothing to save.
-    if (in_array((string)comment_sanitize($words), [$stored, (string)comment_sanitize($stored)], true)) resurrection_prefs_go('about', $stored === '' ? 'about-none' : 'about');
-    // The words are stored as comment_sanitize() leaves them, which writes some marks twice, so that is what has to fit.
-    $over = \Resurrection\Security\MailContent::lettersOver($words, RESURRECTION_PREFS_WORDS, static fn (string $text): int => mb_strlen((string)comment_sanitize($text), 'UTF-8'));
-    if ($over > 0) {
-        return resurrection_prefs_refused('about', 400, $over === 1 ? translate_inline('Your words are 1 letter too long. Shorten them and save again. Nothing was saved.')
-            : sprintf_translate('Your words are %s letters too long. Shorten them and save again. Nothing was saved.', number_format($over)), 'bio', $typed);
-    }
-    $session['user']['bio'] = (string)comment_sanitize($words);
-    $session['user']['biotime'] = date('Y-m-d H:i:s');
-    resurrection_prefs_go('about', $words === '' ? 'about-none' : 'about');
 }
 
 /**
@@ -244,8 +205,6 @@ function resurrection_prefs_held(string $part, ResurrectionSignInHeld $held, arr
 /** The line on what was saved, by the name resurrection_prefs_go() kept; '' for one this page does not know. */
 function resurrection_prefs_saved(string $said): string {
     return match ($said) {
-        'about' => translate_inline('Your words are saved.'),
-        'about-none' => translate_inline('Your words are taken off your page.'),
         'talk' => translate_inline('How you see talk is saved.'),
         'mail' => translate_inline('What comes with your mail is saved.'),
         'password' => translate_inline("Your password is changed. You're signed out everywhere else."),
@@ -360,7 +319,7 @@ function resurrection_prefs_page(?array $refused, array $languages, array $modul
         debug('Setting ' . prevent_colors(resurrection_prefs_value((string)$key)) . ' to ' . prevent_colors(resurrection_prefs_value((string)($session['user']['prefs'][$key] ?? ''))));
     }
     $parts = [];
-    $parts['about'] = [resurrection_prefs_text('About You'), resurrection_prefs_text('What others read on your page'), resurrection_prefs_about($refused)];
+    $parts['about'] = [resurrection_prefs_text('About You'), resurrection_prefs_text('What others read on your page'), resurrection_prefs_about()];
     [$set, $body] = resurrection_prefs_talk($refused);
     $parts['talk'] = [resurrection_prefs_text('Talk'), $set, $body];
     [$set, $body] = resurrection_prefs_mail($refused);
@@ -401,32 +360,12 @@ function resurrection_prefs_now(?array $refused, string $part, string $key, stri
     return is_bool($stored) ? ($stored ? '1' : '0') : (string)$stored;
 }
 
-/** Today's two sentences where the staff blocked the player's words, as plain text. */
-function resurrection_prefs_blocked_words(): string {
-    return trim((string)full_sanitize(translate_inline('`$You cannot modify your bio.') . ' ' . translate_inline('It has been blocked by the administrators!`0`n')));
-}
-
-/**
- * About You: the words others read, and the way to the page they stand on.
- *
- * @param array{part: string, status: int, why: string, field: string, typed: array<string, string>}|null $refused
- */
-function resurrection_prefs_about(?array $refused): string {
+/** About You: the way to what others read on the player's page, which is changed there (maintenance task 98, lib/player_page.php; until then the words were a box here), and to that page. */
+function resurrection_prefs_about(): string {
     global $session;
-    $page = 'bio.php?char=' . (int)$session['user']['acctid'] . '&ret=prefs.php';
-    addnav('', $page);
-    $link = is_blocked($page) ? '' : '<a class="rz-tap" href="' . resurrection_prefs_value($page) . '">' . resurrection_prefs_text('See Your Page') . '</a>';
-    if (resurrection_prefs_blocked()) {
-        // A save refused for it says so already, at the part's top.
-        return ($refused !== null && $refused['why'] === resurrection_prefs_blocked_words() ? '' : '<p class="rz-blocked">' . resurrection_prefs_value(resurrection_prefs_blocked_words()) . '</p>')
-            . ($link === '' ? '' : '<p class="rz-prefs-way">' . $link . '</p>');
-    }
-    // As they were typed: a mark that is no color's is stored twice (comment_sanitize()), and would be twice that when saved again.
-    $words = $refused !== null && isset($refused['typed']['bio']) ? $refused['typed']['bio'] : str_replace('``', '`', (string)$session['user']['bio']);
-    // The line's end after the tag is the one a browser drops there, so words that begin with one keep it.
-    return resurrection_prefs_form('about', '<div class="rz-field"><label for="rz-prefs-bio">' . resurrection_prefs_text('A few words') . '</label><textarea rows="3"' . resurrection_prefs_box('bio', 'rz-prefs-bio', $refused, 'rz-prefs-bio-help') . ">\n"
-        . resurrection_prefs_value($words) . '</textarea><p class="rz-help" id="rz-prefs-bio-help">' . resurrection_plain_text(sprintf_translate('%s letters at most.', RESURRECTION_PREFS_WORDS)) . '</p></div>'
-        . resurrection_prefs_button(resurrection_prefs_text('Save'), true, false, $link));
+    $page = resurrection_page_address((int)$session['user']['acctid']);
+    return '<p class="rz-prefs-way"><a class="' . resurrection_button_class() . '" href="bio.php?op=edit">' . resurrection_prefs_text('Edit Your Page') . '</a>'
+        . (is_blocked($page) ? '' : '<a class="rz-tap" href="' . resurrection_prefs_value($page) . '">' . resurrection_prefs_text('See Your Page') . '</a>') . '</p>';
 }
 
 /**
@@ -545,7 +484,7 @@ function resurrection_prefs_ask(string $address): void {
         : ($kills === 1 ? sprintf_translate('Level %s, 1 dragon kill. This is for good.', $level) : sprintf_translate('Level %s, %s dragon kills. This is for good.', $level, number_format($kills)));
     $whole = '';
     foreach ([
-        'Deleted: your account and what exists only about you: your saved page, comments and the replies to them, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, your petitions with the staff\'s discussion of them, and your account mail log rows older than a day.',
+        'Deleted: your account and what exists only about you: what you put on your page, your saved page, comments and the replies to them, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, your petitions with the staff\'s discussion of them, and your account mail log rows older than a day.',
         'Kept without you: what other players and staff rely on. A comment kept for the moderation history shows "Deleted character" as its author. Debug log lines about another account, petitions you closed, clan and Message of the day texts you wrote and game log lines stay, with your account taken out.',
         'Kept as they are: bans, and the Daily News line that records the deletion and names you.',
         'This cannot be undone: you are signed out, and the character cannot be brought back.',

@@ -16,7 +16,7 @@ const [base, out] = process.argv.slice(2);
 const pictures = process.env.RZ_STAFF_PICTURES;
 const ADMIN = ['CrawlAdmin', 'Synthetic crawl admin password'], PLAYER = ['CrawlPlayer', 'Synthetic crawl player password'];
 // MAINT8A's inventory of scripts only staff can open, and a module's admin pages.
-const STAFF = /^(superuser|user|viewpetition|moderate|bios|donators|untranslated|titleedit|creatures|taunt|masters|mounts|companions|weaponeditor|armoreditor|badword|modules|configuration|referers|stats|gamelog|looteditor)\.php|^runmodule\.php\?(?=.*(?:act=editor|manage=true|op=profiles|op=names))/;
+const STAFF = /^(superuser|user|viewpetition|moderate|bios|donators|untranslated|titleedit|creatures|taunt|masters|mounts|companions|weaponeditor|armoreditor|badword|modules|configuration|referers|stats|gamelog|looteditor)\.php|^runmodule\.php\?(?=.*(?:act=editor|manage=true|op=names))/;
 // Every link that changes something, and pages that are not a staff page's own view.
 // (mounts.php?op=xml is the mount list's owner lookup, an XML answer for its script, not a page.)
 const SKIP = /op=(del|delete|save|saveban|delban|special|savemodule|lasthit|activate|deactivate|install|uninstall|mass|reinstall|webcron_|accountmail_|confirm|keepalive|newsdelete|repair|close|mark|status|addbounty|cleanup|closebounty|grant|rebuild|setstat|block|unblock|xml)|logout|setnewday|fixnavs|\bsubop=|commentid|removecomment|massmod|translatortool/i;
@@ -58,7 +58,7 @@ const PARTS = { home: 'superuser.php', chat: 'superuser.php?op=chat', log: 'game
   site: 'referers.php?site=example.com', sort: 'referers.php?op=rebuild', gone: 'referers.php?site=nowhere', rows: 'crawl-parts.php',
   accounts: 'user.php', sought: 'user.php?sort=emailaddress&q=Crawl', account: 'user.php?op=edit&userid=2', lines: 'user.php?op=edit&userid=2!', module: 'user.php?op=edit&subop=module&userid=2&module=outhouse',
   record: 'user.php?op=debuglog&userid=2', repair: 'user.php?op=repair&userid=3', nobody: 'user.php?op=edit&userid=999', nothing: 'user.php?q=nobody-has-this' };
-const BOARD = 'runmodule.php?module=criersboard&op=staff', MOTTOS = 'runmodule.php?module=gallery&op=profiles';
+const BOARD = 'runmodule.php?module=criersboard&op=staff', MOTTOS = 'bios.php?op=mottos';
 const MODERATES = { moderation: 'moderate.php', older: 'moderate.php?area=&comscroll=1', place: 'moderate.php?area=inn', hall: 'moderate.php?area=clan-1', silent: 'moderate.php?area=veterans', refused: 'moderate.php?area=nowhere',
   deletions: 'moderate.php?op=audit', mine: 'moderate.php?op=audit&moderator=1', bios: 'bios.php', mottos: MOTTOS, board: BOARD, opened: BOARD + '!', boards: BOARD + 'audit' };
 const BANS = 'user.php?op=removeban', ADD = 'user.php?op=setupban', PETITION = 'viewpetition.php?op=view&id=';

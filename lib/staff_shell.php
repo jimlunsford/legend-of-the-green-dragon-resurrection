@@ -56,6 +56,7 @@ const RESURRECTION_STAFF_ENTRIES = [
     'moderation' => ['Players', 'Moderation', 'moderate.php', SU_EDIT_COMMENTS],
     'donators' => ['Players', 'Contributor Points', 'donators.php', SU_EDIT_DONATIONS],
     'bios' => ['Players', 'Bios', 'bios.php', SU_EDIT_COMMENTS],
+    'mottos' => ['Players', 'Mottos and Links', 'bios.php?op=mottos', SU_EDIT_COMMENTS],
     'motd' => ['Players', 'Message of the Day', 'motd.php', SU_POST_MOTD],
     'creatures' => ['World', 'Creatures', 'creatures.php', SU_EDIT_CREATURES],
     'masters' => ['World', 'Masters', 'masters.php', SU_EDIT_CREATURES],
@@ -83,7 +84,7 @@ const RESURRECTION_STAFF_ENTRIES = [
  * The entries the Grotto did not have, with the keys each would like, in order: they take their keys after the
  * Grotto's links and the module links. Staff home would like G (the folded Return to the Grotto's key), then H.
  */
-const RESURRECTION_STAFF_NEW_KEYS = ['home' => 'GH', 'bans' => '', 'motd' => '', 'webcron' => '', 'accountmail' => '', 'audit' => ''];
+const RESURRECTION_STAFF_NEW_KEYS = ['home' => 'GH', 'bans' => '', 'mottos' => '', 'motd' => '', 'webcron' => '', 'accountmail' => '', 'audit' => ''];
 
 /** The template parts the shell uses: a template that lacks one gets the safe frame's (src/Ui/SafeFrame.php). */
 const RESURRECTION_STAFF_PARTS = ['staffmark', 'staffnavstart', 'staffnavend', 'staffnavhead', 'staffnavsub', 'staffback', 'pagenav', 'wayout'];
@@ -374,13 +375,14 @@ function resurrection_staff_shell_label(string $text, string $schema = 'nav'): s
 function resurrection_staff_shell_current(string $script, array $get): string {
     $script = basename($script);
     $op = is_string($get['op'] ?? null) ? $get['op'] : '';
-    $map = ['superuser.php' => 'home', 'viewpetition.php' => 'petitions', 'bios.php' => 'bios', 'donators.php' => 'donators',
+    $map = ['superuser.php' => 'home', 'viewpetition.php' => 'petitions', 'donators.php' => 'donators',
         'untranslated.php' => 'untranslated', 'titleedit.php' => 'titles', 'creatures.php' => 'creatures', 'taunt.php' => 'taunts',
         'masters.php' => 'masters', 'mounts.php' => 'mounts', 'companions.php' => 'companions', 'weaponeditor.php' => 'weapons',
         'armoreditor.php' => 'armor', 'badword.php' => 'badwords', 'modules.php' => 'modules', 'referers.php' => 'referers',
         'stats.php' => 'stats', 'gamelog.php' => 'gamelog', 'looteditor.php' => 'loot', 'motd.php' => 'motd'];
     if (isset($map[$script])) return $map[$script];
     if ($script === 'user.php') return resurrection_staff_shell_ban_op($op) ? 'bans' : 'accounts';
+    if ($script === 'bios.php') return in_array($op, ['mottos', 'blockmotto', 'unblockmotto', 'clearlinks'], true) ? 'mottos' : 'bios';
     if ($script === 'moderate.php') return $op === 'audit' ? 'audit' : 'moderation';
     if ($script === 'configuration.php') {
         if (str_starts_with($op, 'webcron')) return 'webcron';

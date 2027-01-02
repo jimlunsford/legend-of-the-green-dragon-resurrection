@@ -84,7 +84,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     const shown = (e) => e.checkVisibility() && e.getBoundingClientRect().width > 1;
     const main = document.querySelector('.rz-main');
     for (const e of main.querySelectorAll('*')) {
-      if (shown(e) && !e.closest('select, svg, input, textarea') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') found.push('cut ' + (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 40));
+      // A post's dots stand 12px into the card's own edge (maintenance task 96).
+      if (shown(e) && !e.closest('select, svg, input, textarea') && e.scrollWidth > e.clientWidth + (e.querySelector('.rz-post-more') ? 13 : 1) && getComputedStyle(e).display !== 'inline') found.push('cut ' + (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 40));
     }
     if (width <= 600) for (const e of main.querySelectorAll('a, button, summary, input:not([type=hidden]), select, textarea')) {
       const rects = [...e.getClientRects()], w = Math.max(...rects.map((r) => r.width)), h = Math.max(...rects.map((r) => r.height));

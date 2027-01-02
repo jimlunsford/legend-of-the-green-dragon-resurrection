@@ -724,7 +724,7 @@ class AccountsPagesHttpTests(unittest.TestCase):
                 self.assertEqual(out, wayout(body))
                 acts = re.search(r"</ul>\s*<div class='rz-letteracts rz-sacts'>(.*?)</div>", body, re.S)[1]
                 back = '%2Fuser.php%3Fop%3Dedit%26userid%3D' + str(acctid) + extra.replace('&', '%26').replace('=', '%3D')
-                self.assertEqual([('Their Page', f'bio.php?char={acctid}&ret={back}', False), ('Debug Log', f'user.php?op=debuglog&userid={acctid}{extra}', False), ('Last Page They Saw', f'user.php?op=lasthit&userid={acctid}', True),
+                self.assertEqual([('Their Page', f'bio.php?char={acctid}', False), ('Debug Log', f'user.php?op=debuglog&userid={acctid}{extra}', False), ('Last Page They Saw', f'user.php?op=lasthit&userid={acctid}', True),
                                   ('Contributor Points', f'donators.php?op=add1&name=AcctWhole&ret={back}', False), ('Ban', f'user.php?op=setupban&userid={acctid}', False)],
                                  [(words(said), bare(href), 'target="_blank" rel="noopener noreferrer"' in rest) for href, rest, said in re.findall(r'<a class="button" href="([^"]+)"([^>]*)>(.*?)</a>', acts)])
                 self.assertNotIn('<iframe', body)

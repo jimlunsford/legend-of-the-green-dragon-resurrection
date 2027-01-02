@@ -602,9 +602,9 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         self.allow('runmodule.php?module=drinksgone')
         self.small(browser.request('runmodule.php?module=drinksgone'), 200, 'Error', 'You are attempting to use a module which is no longer active, or has been uninstalled.',
                    ('village.php', f'Return to {village}'), paper=False)
-        self.allow('bio.php?char=NobodyHere&ret=list.php')
-        self.small(browser.request('bio.php?char=NobodyHere&ret=list.php'), 200, 'Character has been deleted', 'This character is already deleted.',
-                   ('list.php', 'Return to the warrior list'), paper=False)
+        # A player's page is a paper since maintenance task 98: nothing allows it, its way back is the game, and an old address's ret does nothing.
+        for address in ('bio.php?char=NobodyHere', 'bio.php?char=NobodyHere&ret=list.php'):
+            self.small(browser.request(address), 200, 'Character has been deleted', 'This character is already deleted.', ('badnav.php', 'The Game'), paper=False)
 
     # Logging out ------------------------------------------------------------------------------------------------------
 

@@ -5,7 +5,7 @@ docs/history/maintenance/MAINT76-20261228.md).
   address does.
 - What a press does and says: deleting, with a ban and without, putting back, blocking and unblocking, taking down and keeping, each back
   on the page it was made on by a 303, whatever is gone, changed or refused meanwhile.
-- The ways back from a bio, to the place and the page of it, or to an account with its petition.
+- The ways back from a player's page, a paper since maintenance task 98: to the place and the page of it that was left, or to the account with its petition.
 - The hooks of the list; the lists of Moderation and of The Crier's Board byte for byte as they were at 1eab5f5 (tests/fixtures/rows-1eab5f5.json), and the talk
   of every other page as maintenance task 96 drew it (tests/fixtures/talk-maintenance-96.json).
 - The pages in an older template and in the safe frame.
@@ -61,7 +61,7 @@ GAME = [('village', 'Degolburg Square'), ('superuser', 'Staff Chat'), ('shade', 
         ('at-mercenaries', 'Mercenary Camp')]
 BOARD = 'runmodule.php?module=criersboard&op=staff'
 BOARD_RECORD = BOARD + 'audit'
-MOTTOS = 'runmodule.php?module=gallery&op=profiles'
+MOTTOS = 'bios.php?op=mottos'
 LINE = 'New since you were here'
 NOT_YOURS = "That isn't one of the places you moderate. Nothing was changed."
 EXPIRED = 'That action has expired. Nothing was changed.'
@@ -202,7 +202,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
         fights.FightPageHttpTests.__dict__['tearDown'](self)
 
     def clear(self):
-        for table in ('commentary', 'moderatedcomments', 'bans', 'clans', 'petitions', 'criersboard', 'criersboard_audit', 'criersboard_blocks', 'criersboard_follows', 'criersboard_pins', 'criersboard_reports'):
+        for table in ('commentary', 'moderatedcomments', 'bans', 'clans', 'petitions', 'criersboard', 'criersboard_audit', 'criersboard_blocks', 'criersboard_follows', 'criersboard_pins', 'criersboard_reports', 'account_pages'):
             self.query(f'DELETE FROM {table}')
         self.query("UPDATE accounts SET bio='',biotime=NULL WHERE bio>''")
 
@@ -429,7 +429,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
                           ('', 'A bell rings.', '1h', 'Degolburg Square', 'The game: A bell rings.'), ('Page Corwin', 'Mine.', '1h', "Hunter's Lodge", 'Page Corwin: growls, "Mine."')],
                          [(line['name'], line['words'], line['time'], line['place'], line['label']) for line in found])
         self.assertTrue(all(line['for'] for line in found), 'the whole row is its box\'s label')
-        self.assertEqual([f'bio.php?char={author}&ret=moderate.php', f'bio.php?char={quiet}&ret=moderate.php', None, f'bio.php?char={author}&ret=moderate.php'], [line['bio'] for line in found])
+        self.assertEqual([f'bio.php?char={author}', f'bio.php?char={quiet}', None, f'bio.php?char={author}'], [line['bio'] for line in found])
         self.assertEqual([f'user.php?op=setupban&userid={author}&reason=' + urllib.parse.quote('Page Corwin sits by the hedge.', safe=''), f'user.php?op=setupban&userid={quiet}&reason=' + urllib.parse.quote('<i>Quiet</i> Q says, "<b>Bold</b> & "loud""', safe=''),
                           None, f'user.php?op=setupban&userid={author}&reason=' + urllib.parse.quote('Page Corwin growls, "Mine."', safe='')], [line['ban'] for line in found])
         self.assertEqual([1, 0, 0, 1], [line['part'].count("<img class='rz-comment-portrait' src=\"assets/portraits/race/elf.svg") for line in found])
@@ -960,19 +960,19 @@ class ModerationPagesHttpTests(unittest.TestCase):
         self.assertRegex(body, r'aria-current="page"[^>]*>(?:<span[^>]*>[^<]*</span>)?<span class="rz-navlabel">Mottos and Links</span>')
         self.assertNotIn('rz-pagenav', body)
         hespera, corwin = self.someone('ModeHespera'), self.someone('ModeCorwin')
+        # The rows are the game's own since maintenance task 98 (account_pages; the gallery's preferences until then).
         def prefs(acctid, **values):
-            for name, value in values.items():
-                self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery',?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [name, acctid, value])
-        held = lambda acctid: {row['setting']: row['value'] for row in self.query("SELECT setting,value FROM module_userprefs WHERE modulename='gallery' AND userid=? AND setting<>'profiletime'", [acctid])}
-        prefs(hespera, motto='Slow to anger & <b>quick</b>', link1='https://example.com/a?b=1&c=2', link3='https://example.org/', profiletime=self.at(5))
-        prefs(corwin, link2='https://example.net/', profiletime=self.at(9))
+            self.query('INSERT INTO account_pages (acctid,' + ','.join(values) + ') VALUES (?' + ',?' * len(values) + ') ON DUPLICATE KEY UPDATE ' + ','.join(f'{name}=VALUES({name})' for name in values), [acctid, *values.values()])
+        held = lambda acctid: {name: value for name, value in self.query('SELECT motto,mottoblocked,link1,link2,link3,link4,link5 FROM account_pages WHERE acctid=?', [acctid])[0].items() if value not in ('', '0')}
+        prefs(hespera, motto='Slow to anger & <b>quick</b>', link1='https://example.com/a?b=1&c=2', link3='https://example.org/', changed=self.at(5))
+        prefs(corwin, link2='https://example.net/', changed=self.at(9))
         body = self.show(keeper, MOTTOS)
         self.assertEqual([('Page ModeHespera', ['Slow to anger & <b>quick</b>', 'https://example.com/a?b=1&c=2', 'https://example.org/'], ['Block Motto', 'Clear Links']), ('Page ModeCorwin', ['https://example.net/'], ['Clear Links'])],
                          [(row['name'], row['lines'], row['acts']) for row in rows(body)])
-        address = lambda op, acctid: f'runmodule.php?module=gallery&op={op}&userid={acctid}'
-        for op, acctid, question, line, left in (('block', hespera, 'Block This Motto?', "Page ModeHespera's motto is blocked. A letter tells them so.", {'motto': BLOCKED, 'mottoblocked': '1', 'link1': 'https://example.com/a?b=1&c=2', 'link3': 'https://example.org/'}),
+        address = lambda op, acctid: f'bios.php?op={op}&userid={acctid}'
+        for op, acctid, question, line, left in (('blockmotto', hespera, 'Block This Motto?', "Page ModeHespera's motto is blocked. A letter tells them so.", {'motto': BLOCKED, 'mottoblocked': '1', 'link1': 'https://example.com/a?b=1&c=2', 'link3': 'https://example.org/'}),
                                                  ('clearlinks', hespera, 'Clear These Links?', "Page ModeHespera's links are cleared. A letter tells them so.", {'motto': BLOCKED, 'mottoblocked': '1'}),
-                                                 ('unblock', hespera, None, 'Page ModeHespera can set a motto again. A letter tells them so.', {})):
+                                                 ('unblockmotto', hespera, None, 'Page ModeHespera can set a motto again. A letter tells them so.', {})):
             with self.subTest(op=op):
                 url = address(op, acctid)
                 page = self.show(keeper, MOTTOS)
@@ -997,7 +997,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
         self.assertEqual(EXPIRED, self.assertSmall(self.sent(keeper, url, page), 409, 'Back to Mottos and Links', MOTTOS))
         fields = self.form(self.show(keeper, MOTTOS), url)
         for where, sent, status, line in ((url, {**fields, 'x': '1'}, 400, 'That form holds something this page does not take. Nothing was changed.'), (address('clearlinks', 99999999), fields, 404, "That account isn't here any more. Nothing was changed."),
-                                          (url, None, 405, 'Use the buttons on the page. Nothing was changed.'), (address('block', 0), fields, 400, "That isn't a profile this page can change. Nothing was changed.")):
+                                          (url, None, 405, 'Use the buttons on the page. Nothing was changed.'), (address('blockmotto', 0), fields, 400, "That isn't a profile this page can change. Nothing was changed.")):
             with self.subTest(refused=where, status=status):
                 self.allow(keeper.acctid, where)
                 self.assertEqual(line, self.assertSmall(keeper.request(where, sent), status, 'Back to Mottos and Links', MOTTOS))
@@ -1156,22 +1156,30 @@ class ModerationPagesHttpTests(unittest.TestCase):
                     shown = 'moderate.php' + (f'?area={place}&comscroll={page}' if page else f'?area={place}' if place else '')
                     body = self.show(keeper, shown)
                     wanted = said(body)
+                    # The page is a paper: it changes nothing of the one that was left, which its way back opens as it was.
+                    left = self.query('SELECT allowednavs,restorepage FROM accounts WHERE acctid=?', [keeper.acctid])
+                    self.assertEqual(f'bio.php?char={author}', lines(body)[0]['bio'])
                     bio = self.page(keeper.request(lines(body)[0]['bio']), 200, 'Page ModeTalker')
-                    label, back = wayout(bio)
-                    self.assertEqual('moderate.php' if place == '' and page == 0 else f'moderate.php?area={place}&comscroll={page}', back)
+                    self.assertEqual('badnav.php', wayout(bio)[1])
+                    self.assertEqual(left, self.query('SELECT allowednavs,restorepage FROM accounts WHERE acctid=?', [keeper.acctid]))
                     href = html.unescape(re.search(r'<a class="rz-wayout" href="([^"]+)"', bio)[1])
                     again = self.page(keeper.request(href), 200, 'Moderation')
                     self.assertEqual((wanted, [place]), (said(again), choice(again, 'area')[1]))
-        # What another address asks for: nothing but these shapes, and a hall this staff member is not offered is refused by the page.
+        # What an old address asked for with ret leads nowhere, whatever it is, and allows nothing: the way back is the page that was left.
         plain = self.staff('ModePlain', COMMENTS)
-        for ret, back in ((f'moderate.php?area=clan-{hall}&comscroll=0', f'moderate.php?area=clan-{hall}&comscroll=0'), ('moderate.php?area=inn&comscroll=0&op=audit', 'moderate.php'), ('moderate.php?op=audit', 'moderate.php'),
-                          ('configuration.php?area=inn&comscroll=0', 'list.php'), ('javascript:alert(1)//moderate.php?area=inn&comscroll=0', 'list.php'), ('https://example.org/moderate.php?area=inn&comscroll=0', 'list.php')):
+        self.show(plain, 'moderate.php')
+        left = self.query('SELECT allowednavs,restorepage FROM accounts WHERE acctid=?', [plain.acctid])
+        for ret in (f'moderate.php?area=clan-{hall}&comscroll=0', 'moderate.php?area=inn&comscroll=0&op=audit', 'moderate.php?op=audit', 'configuration.php?area=inn&comscroll=0', 'javascript:alert(1)//moderate.php?area=inn&comscroll=0',
+                    'https://example.org/moderate.php?area=inn&comscroll=0'):
             with self.subTest(ret=ret):
-                self.assertEqual(back, wayout(self.show(plain, f'bio.php?char={author}&ret=' + urllib.parse.quote(ret, safe='')))[1])
-        self.show(plain, f'bio.php?char={author}&ret=' + urllib.parse.quote(f'moderate.php?area=clan-{hall}&comscroll=0', safe=''))
-        found = self.query('SELECT allowednavs FROM accounts WHERE acctid=?', [plain.acctid])[0]['allowednavs']
-        href = next(address for address in self.read(found) if address.startswith('moderate.php?area=clan-'))
-        self.assertEqual(NOT_YOURS, self.assertSmall(plain.request(href), 403, 'Back to Moderation', 'moderate.php'))
+                body = self.page(plain.request(f'bio.php?char={author}&ret=' + urllib.parse.quote(ret, safe='')), 200, 'Page ModeTalker')
+                self.assertEqual('badnav.php', wayout(body)[1])
+                self.assertNotIn('area=', body)
+                self.assertNotIn('example.org', body)
+                self.assertEqual(left, self.query('SELECT allowednavs,restorepage FROM accounts WHERE acctid=?', [plain.acctid]))
+        # The hall itself is refused by the page for a staff member it is not offered to.
+        self.allow(plain.acctid, f'moderate.php?area=clan-{hall}&comscroll=0')
+        self.assertEqual(NOT_YOURS, self.assertSmall(plain.request(f'moderate.php?area=clan-{hall}&comscroll=0'), 403, 'Back to Moderation', 'moderate.php'))
 
     def test_a_players_page_comes_back_to_the_account_with_its_petition(self):
         keeper, author = self.staff(flags=COMMENTS | ACCOUNTS | PETITIONS), self.someone('ModeAsking')
@@ -1182,8 +1190,10 @@ class ModerationPagesHttpTests(unittest.TestCase):
                 account = f'user.php?op=edit&userid={author}{number}'
                 body = self.show(keeper, account, 'Page ModeAsking')
                 href = html.unescape(re.search(r'<a class="button" href="(bio\.php[^"]+)">Their Page</a>', body)[1])
+                self.assertEqual(f'bio.php?char={author}', href)
                 bio = self.page(keeper.request(href), 200, 'Page ModeAsking')
-                self.assertEqual(account, wayout(bio)[1])
+                # Back in the game: the account, as it was left.
+                self.assertEqual('badnav.php', wayout(bio)[1])
                 body = self.page(keeper.request(html.unescape(re.search(r'<a class="rz-wayout" href="([^"]+)"', bio)[1])), 200, 'Page ModeAsking')
                 self.assertEqual(way, wayout(body))
 
@@ -1210,8 +1220,23 @@ class ModerationPagesHttpTests(unittest.TestCase):
                                       # What the list tells its script since maintenance task 97: what to say when it stops, and what each post is like.
                                       (r" data-rz-feed-stopped='New messages have stopped coming in\.' data-rz-feed-told='(?:\d+:[0-9a-f]{12},?)*'", '')):
                     talk = re.sub(pattern, name, talk)
-                found[f'{who} {address}'] = talk
+                found[f'{who} {address}'] = self.before98(talk, '/' + address)
         return found
+
+    def before98(self, markup, back, name='rz-plain-link rz-comment-name', amp='&'):
+        """The markup with what maintenance task 98 changed read back as it was, and nothing else: a portrait was no link, a name's link had the page it came back to (none at the
+        Message of the Day, where a name was no link), and the address of a player's page is now whose it is, with where it was opened from the Message of the Day."""
+        end = f'{amp}from=motd' if back == '/motd.php' else ''
+        markup, faces = re.subn(rf"<a class='rz-post-face' href='bio\.php\?char=N{end}' tabindex='-1' aria-hidden='true'>((?:(?!</a>).)*)</a>", r'\1', markup)
+        link = f"<a href='bio.php?char=N{end}' class='{name}'>"
+        if '<li ' in markup:
+            self.assertGreater(markup.count(link), 0, back)
+        self.assertEqual(markup.count(link), markup.count('bio.php'), back)
+        if "rz-posts'" in markup:
+            self.assertEqual(faces, markup.count(link), 'a portrait for each name')
+        if end:
+            return re.sub(re.escape(link) + r'((?:(?!</a>).)*)</a>', r"<span class='rz-comment-name'>\1</span>", markup)
+        return markup.replace(link, f"<a href='bio.php?char=N{amp}ret={urllib.parse.quote(back, safe='')}' class='{name}'>")
 
     def test_the_talk_of_every_other_page_is_byte_for_byte_as_it_was(self):
         """tests/fixtures/talk-maintenance-96.json has a hash of each, made by this test on the code of maintenance task 96, which drew the talk anew. Until
@@ -1246,6 +1271,10 @@ class ModerationPagesHttpTests(unittest.TestCase):
             for pattern, name in ((r"""name=(['"])(?:csrf|action)_token\1 value=(['"])[^'"]*\2""", 'TOKEN'), (r'(?<=[?&;])c=[0-9-]+', 'c=N'), (r'(char|userid|id)=\d+', r'\1=N'), (r'comment([-\[])\d+', r'comment\1N'),
                                   (r'mod([-\[])\d+', r'mod\1N'), (r"(?:datetime|title)='[0-9][^']*'", 'WHEN'), (r'\?v=[0-9a-f]{12}', ''), (r'(?<=value="|value=\')\d+(?=["\'])', 'N'), (r'(criersboard-reply-[a-z]+-)\d+', r'\1N')):
                 markup = re.sub(pattern, name, markup)
+            if 'op=audit' not in address:
+                board = address.startswith('runmodule.php')
+                markup = self.before98(markup, BOARD.split('&')[0] if board else address, amp='&amp;' if board else '&')
+            self.assertEqual('op=audit' in address, 'bio.php' not in markup)
             found[re.sub(r'id=\d+', 'id=N', address)] = markup
         return found
 
@@ -1264,7 +1293,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
         self.says('inn', author, 'In a frame.')
         self.record(keeper.acctid, author, 'Out of one.')
         self.put(author, bio='A bio.', biotime=self.at(1))
-        self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','motto',?,'A motto.')", [author])
+        self.query("INSERT INTO account_pages (acctid,motto,changed) VALUES (?,'A motto.',NOW())", [author])
         self.reports(self.pin(author, 'A notice.'), (keeper.acctid, 'Why.'))
         self.query("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby) VALUES (9,?,0,'A record.',NOW(),0,?,'Why.',NOW(),0)", [author, keeper.acctid])
         for address, title, there in (('moderate.php', 'Moderation', 'In a frame.'), ('moderate.php?op=audit', 'Moderation Record', 'Out of one.'), ('bios.php', 'Bios', 'A bio.'), (MOTTOS, 'Mottos and Links', 'A motto.'),

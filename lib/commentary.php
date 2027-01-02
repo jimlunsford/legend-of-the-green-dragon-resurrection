@@ -83,11 +83,10 @@ function resurrection_comment_portrait(int $author, string $race): ?array {
  * moderator's pages (lib/moderation_list.php) and the Crier's Board build every row here; what stands in one is
  * resurrection_comment_parts()', of which a post is drawn too (maintenance task 96, lib/post_view.php: until then the page and the
  * chat feed had this row). $row is one commentary row joined with its author's name, acctid, clanrank and race and their
- * clan's clanshort; $linkbios links the name to the bio, else it is the unlinked span; $moderation, true, adds the section's
+ * clan's clanshort; $linkbios links the name to the player's page, else it is the unlinked span; $moderation, true, adds the section's
  * name in brackets to the head line (a module's own list with the message "X").
  *
- * For the moderator's pages (maintenance task 76) $moderation is what they have of their own: 'back', the address a bio
- * comes back to in place of this request's; 'picture', the author's portrait as markup, looked up with the whole page's in
+ * For the moderator's pages (maintenance task 76) $moderation is what they have of their own: 'picture', the author's portrait as markup, looked up with the whole page's in
  * one query; 'place', the place's name as plain text, after the time, '' where the page is that place's own; and 'said',
  * markup in place of the time and the place (the record's "Deleted by").
  *
@@ -98,11 +97,11 @@ function resurrection_comment_portrait(int $author, string $race): ?array {
  * task 69: a reply shows these and no portrait).
  *
  * @param array<string, mixed> $row
- * @param bool|array{back: string, picture: string, place?: string, said?: string} $moderation
+ * @param bool|array{picture: string, place?: string, said?: string} $moderation
  * @return array{html: string, class: string, link: string, ban: ?string, name?: string, time?: string, words?: string}
  */
 function resurrection_comment_row(array $row, bool $linkbios, bool|array $moderation, ?string $board = null): array {
-	$parts = resurrection_comment_parts($row, $linkbios, $moderation, $board !== null);
+	$parts = resurrection_comment_parts($row, $linkbios ? '' : false, $moderation, $board !== null);
 	$body = $parts['head'] === array() ? '' : "<div class='rz-comment-head'>" . implode(' ', $parts['head']) . "</div>";
 	$body .= $parts['text'];
 	if ($board !== null) $body .= $board;
@@ -117,14 +116,14 @@ function resurrection_comment_row(array $row, bool $linkbios, bool|array $modera
  * What stands in a line's row, each part its own markup (resurrection_comment_row(), and resurrection_post_built() in lib/post_view.php): the
  * portrait, the head line's parts (the name, the clan's tag, the verb, then $meta: the time and the place), the words in their element and the
  * words alone, as markup and as they were said, with the row's classes, the author's bio link and the ban reason. $plain reads the words as they stand: no emote, no verb and no
- * game master's line (the Crier's Board). $linkbios links the name to the bio, which comes back to this request's page; a text is
- * the end of the bio's address in place of that, the feed's (maintenance task 97), and such a link sends no referrer.
+ * game master's line (the Crier's Board). $linkbios links the name to the player's page, a paper, whose link no page has to allow (maintenance task 98): it is the
+ * end of its address, which says where its way back leads (resurrection_page_address()), and false is no link. One from the feed sends no referrer.
  *
  * @param array<string, mixed> $row
- * @param bool|array{back: string, picture: string, place?: string, said?: string} $moderation
+ * @param bool|array{picture: string, place?: string, said?: string} $moderation
  * @return array{portrait: string, head: list<string>, meta: list<string>, text: string, words: string, said: string, class: string, link: string, ban: ?string, game: bool}
  */
-function resurrection_comment_parts(array $row, bool|string $linkbios, bool|array $moderation, bool $plain = false): array {
+function resurrection_comment_parts(array $row, string|false $linkbios, bool|array $moderation, bool $plain = false): array {
 	global $session;
 	$clanrankcolors=array("`!","`#","`^","`&","`\$");
 	// The same colours as classes, for the clan tag's border (maintenance task 55).
@@ -141,8 +140,7 @@ function resurrection_comment_parts(array $row, bool|string $linkbios, bool|arra
 		}
 	}
 
-	$link = "bio.php?char=" . $row['acctid'] .
-		(is_string($linkbios) ? $linkbios : "&ret=".URLEncode(is_array($moderation) ? $moderation['back'] : $_SERVER['REQUEST_URI']));
+	$link = resurrection_page_address((int)$row['acctid'], (string)$linkbios);
 
 	if (substr($ft,0,2)=="::")
 		$ft = substr($ft,0,2);
@@ -236,7 +234,7 @@ function resurrection_comment_parts(array $row, bool|string $linkbios, bool|arra
 	$head = array();
 	if ($kind !== 'game') {
 		if ($name !== '') {
-			$head[] = $linkbios ? "<a href='$link' class='rz-plain-link rz-comment-name'" . (is_string($linkbios) ? " rel='noreferrer'" : "") . ">$name</a>" : "<span class='rz-comment-name'>$name</span>";
+			$head[] = $linkbios !== false ? "<a href='$link' class='rz-plain-link rz-comment-name'" . resurrection_page_quiet($linkbios) . ">$name</a>" : "<span class='rz-comment-name'>$name</span>";
 		}
 		if ($clan !== '') $head[] = $clan;
 		if ($kind === 'verb') $head[] = "<span class='rz-comment-verb'>" . resurrection_comment_markup($verb) . "</span>";
@@ -455,6 +453,22 @@ const RESURRECTION_TALK_REFUSALS = [
         'self' => "You can't follow yourself. Nothing was changed.",
         'full' => 'You already follow 500 players, the most you can. Unfollow someone first. Nothing was changed.',
     ],
+    // A post of one's own, pinned to one's page (maintenance task 98).
+    'pin' => [
+        'gone' => "That isn't here any more. Nothing was changed.",
+        'not-theirs' => "That was not pinned: it isn't yours. Nothing was changed.",
+        'not-a-post' => 'That was not pinned: you can pin a post, not a reply. Nothing was changed.',
+        'place' => 'That was not pinned: only what you said in the open can stand on your page. Nothing was changed.',
+    ],
+    // And a player's page, reported.
+    'page' => [
+        'gone' => "Your report was not sent: that page isn't here any more. Nothing was changed.",
+        'unreadable' => "Your report was not sent: the reason can't hold line breaks or control characters. Nothing was changed.",
+        'long' => 'Your report was not sent: the reason is longer than 100 letters. Nothing was changed.',
+        'self' => "You can't report your own page. Nothing was changed.",
+        'already' => 'You already reported this page. Nothing was changed.',
+        'full' => 'You already have 20 reports waiting for staff, the most you can. Staff read those first. Nothing was changed.',
+    ],
     'block' => [
         'gone' => 'There is no such player here. Nothing was changed.',
         'self' => "You can't block yourself. Nothing was changed.",
@@ -471,27 +485,28 @@ const RESURRECTION_TALK_REFUSALS = [
  * @return array{0: string, 1: int, 2: int}|null
  */
 function resurrection_talk_asked(mixed $press, bool $feed = false): ?array {
-    if (!is_string($press) || preg_match('/\A(like|unlike|reply|takedown|report|follow|unfollow|block|unblock' . ($feed ? '|all' : '') . '):([1-9][0-9]{0,9})' . ($feed ? '(?::([1-9][0-9]{0,9}))?' : '') . '\z/', $press, $asked) !== 1) return null;
+    if (!is_string($press) || preg_match('/\A(like|unlike|reply|takedown|report|pin|unpin|follow|unfollow|block|unblock' . ($feed ? '|all' : '') . '):([1-9][0-9]{0,9})' . ($feed ? '(?::([1-9][0-9]{0,9}))?' : '') . '\z/', $press, $asked) !== 1) return null;
     $at = (int)($asked[3] ?? 0);
     return (int)$asked[2] > 4294967295 || $at > 4294967295 ? null : [$asked[1], (int)$asked[2], $at];
 }
 
 /**
- * Whether this request is the feed's (maintenance task 97, feed.php): its page mixes the places, so its form, its tokens, its way back and what a press
- * did are the feed's own (RESURRECTION_FEED, lib/feed.php), and whatever stands in them of whom a player follows is in no address.
+ * Whether this request is the feed's (maintenance task 97, feed.php), or a player's page's (maintenance task 98, bio.php), whose posts are the feed's: its page
+ * mixes the places, so its form, its tokens, its way back and what a press did are its own (resurrection_feed_name(), lib/feed.php), and whatever stands in them
+ * of whom a player follows is in no address.
  */
 function resurrection_talk_on_feed(): bool {
     return !empty($GLOBALS['resurrection_feed_page']);
 }
 
-/** Where a talk's presses go: the address its box posts to, and on the feed its own, which names no tab. */
+/** Where a talk's presses go: the address its box posts to, and on the feed and a player's page its own, which names no tab and nobody. */
 function resurrection_talk_posts_to(): string {
-    return resurrection_talk_on_feed() ? RESURRECTION_FEED_ADDRESS : resurrection_talk_address('comment=1');
+    return resurrection_talk_on_feed() ? resurrection_feed_posts_to() : resurrection_talk_address('comment=1');
 }
 
 /** The page a press was made on: of the talk, or the feed's tab. */
 function resurrection_talk_way(string $page = ''): string {
-    return resurrection_talk_on_feed() ? resurrection_feed_url(resurrection_feed_asked($_POST)) : resurrection_talk_address($page . 'refresh=1');
+    return resurrection_talk_on_feed() ? resurrection_feed_url(resurrection_feed_pressed()) : resurrection_talk_address($page . 'refresh=1');
 }
 
 /**
@@ -500,7 +515,7 @@ function resurrection_talk_way(string $page = ''): string {
  * @return array<string, string>
  */
 function resurrection_talk_hands_on(string $section): array {
-    return ['section' => $section] + (resurrection_talk_on_feed() ? resurrection_feed_fields(resurrection_feed_asked($_POST)) : ['page' => (string)resurrection_talk_page_number()]);
+    return ['section' => $section] + (resurrection_talk_on_feed() ? resurrection_feed_fields(resurrection_feed_pressed()) : ['page' => (string)resurrection_talk_page_number()]);
 }
 
 /** A press, where the request is one: done and answered, and the request ends. */
@@ -515,7 +530,8 @@ function resurrection_talk_press(): void {
     $feed = resurrection_talk_on_feed();
     $asked = resurrection_talk_asked($_POST['press'], $feed);
     $section = $_POST['section'] ?? null;
-    if ($asked === null || !is_string($section) || preg_match('/\A[A-Za-z0-9_-]{1,20}\z/', $section) !== 1 || ($section === RESURRECTION_FEED) !== $feed) {
+    if ($asked === null || !is_string($section) || preg_match('/\A[A-Za-z0-9_-]{1,20}\z/', $section) !== 1
+        || ($feed ? $section !== resurrection_feed_name() : in_array($section, [RESURRECTION_FEED, RESURRECTION_PLAYER_PAGE], true))) {
         resurrection_talk_refused(400, 'That request cannot be read. Nothing was changed.');
     }
     [$what, $id, $at] = $asked;
@@ -527,6 +543,7 @@ function resurrection_talk_press(): void {
         'reply' => $id = resurrection_talk_reply($id, $section),
         'takedown' => resurrection_talk_take_down($id, $section),
         'report' => resurrection_talk_report($id, $section),
+        'pin', 'unpin' => resurrection_talk_pin($id, $section, $what === 'pin'),
         default => resurrection_talk_relation($what, $id, $section, $at),
     };
     resurrection_talk_back($section, $id, $what === 'all');
@@ -608,6 +625,12 @@ function resurrection_talk_reply(int $post, string $section): int {
     return (int)$done['id'];
 }
 
+/** "Pin to Your Page" and "Unpin", and what the page after it says (maintenance task 98). */
+function resurrection_talk_pin(int $id, string $section, bool $pin): void {
+    $done = resurrection_talk_done('pin', resurrection_post_pin($id, $pin));
+    resurrection_talk_say($section, (string)translate_inline(!$pin ? 'Unpinned.' : ($done['already'] ? "It's pinned already." : 'Pinned to your page.')));
+}
+
 /** Follow, Unfollow, Block and Unblock, and what the page after it says over its box. $at is the line it was pressed at, on the feed. */
 function resurrection_talk_relation(string $what, int $player, string $section, int $at = 0): never {
     $follow = str_ends_with($what, 'follow');
@@ -618,9 +641,11 @@ function resurrection_talk_relation(string $what, int $player, string $section, 
         $what === 'unfollow' => sprintf_translate('You no longer follow %s.', $name),
         $what === 'block' => sprintf_translate("You blocked %s. Neither of you sees the other's posts.", $name),
         default => sprintf_translate('You unblocked %s.', $name),
-    }, match ($what) {
-        'follow' => ['unfollow:' . $player . ($at > 0 ? ':' . $at : ''), (string)translate_inline('Unfollow')],
-        'block' => ['unblock:' . $player . ($at > 0 ? ':' . $at : ''), (string)translate_inline('Unblock')],
+    }, match (true) {
+        // On that player's own page the button that takes it back stands there already.
+        resurrection_talk_on_feed() && ($GLOBALS['resurrection_feed_page']['player'] ?? 0) === $player => null,
+        $what === 'follow' => ['unfollow:' . $player . ($at > 0 ? ':' . $at : ''), (string)translate_inline('Unfollow')],
+        $what === 'block' => ['unblock:' . $player . ($at > 0 ? ':' . $at : ''), (string)translate_inline('Unblock')],
         default => null,
     });
     if (resurrection_talk_on_feed()) resurrection_feed_back($at);
@@ -841,57 +866,6 @@ function resurrection_talk_muted(string $section, ?string &$printed = null): ?st
         $output = $before;
     }
     return $muted;
-}
-
-/**
- * A player's page (bio.php) for somebody who blocks them: that they do, with Unblock. It is there on every such page but one's own, with nothing in it for
- * everybody else, and so is its address, so that neither the kept page nor the links it allows tell. $paper is the page as the feed opens it (maintenance task 97).
- *
- * @param array<string, mixed> $target the page's account
- */
-function resurrection_bio_block(array $target, string $return, bool $paper = false): void {
-    require_once 'lib/web_security.php';
-    $id = (int)$target['acctid'];
-    addnav('', 'bio.php');
-    $said = resurrection_talk_said_taken('bio-' . $id);
-    $html = $said === null ? '' : "<div class='rz-boardline' role='status'><span>" . resurrection_comment_attribute($said['words']) . '</span></div>';
-    // Translated on every page: translate_inline() prints a line break, which would tell in the kept page.
-    $blocked = (string)translate_inline("You blocked this player. Neither of you sees the other's posts.");
-    $unblock = (string)translate_inline('Unblock');
-    if (resurrection_blocks($id)) {
-        $html .= "<div class='rz-boardline'><span>" . resurrection_comment_attribute($blocked) . "</span><form action='bio.php" . ($paper ? '?from=feed' : '') . "' method='POST'>" . resurrection_csrf_field()
-            . "<input type='hidden' name='press' value='unblock:" . $id . "'><input type='hidden' name='ret' value='" . resurrection_comment_attribute($return) . "'><button type='submit' class='" . resurrection_button_class() . "'" . resurrection_button_once() . '>'
-            . resurrection_comment_attribute($unblock) . '</button></form></div>';
-    }
-    resurrection_private_output($html, true);
-}
-
-/**
- * Unblock, pressed on a player's page: done and answered by a redirect to it. Its address names nobody. On the page as the feed opens it, a paper, $feed is the way
- * back to the feed (maintenance task 97).
- */
-function resurrection_bio_unblock(?string $feed = null): void {
-    if (!isset($_POST['press'])) return;
-    require_once 'lib/web_security.php';
-    $refuse = static function (int $status, string $message) use ($feed): never {
-        if ($feed !== null) resurrection_refuse_paper($status, $message, 'Commentary', $message, ["The Crier's Board", $feed]);
-        resurrection_refuse_page($status, $message, 'Commentary', $message, ['Return whence you came', resurrection_bio_return($_POST['ret'] ?? '')]);
-    };
-    if ($feed !== null) resurrection_form_refusal(static fn (): never => $refuse(403, RESURRECTION_OLD_FORM));
-    resurrection_require_post();
-    tlschema('commentary');
-    $asked = resurrection_talk_asked($_POST['press']);
-    $return = resurrection_bio_return($_POST['ret'] ?? '');
-    if ($asked === null || $asked[0] !== 'unblock') $refuse(400, 'That request cannot be read. Nothing was changed.');
-    $done = resurrection_block($asked[1], false);
-    if ($done['status'] !== 200) $refuse($done['status'], RESURRECTION_TALK_REFUSALS['block'][$done['result']]);
-    resurrection_talk_say('bio-' . $asked[1], (string)sprintf_translate('You unblocked %s.', resurrection_talk_called($asked[1], (string)$done['name'])));
-    if ($feed !== null) {
-        header('Location: bio.php?char=' . $asked[1] . RESURRECTION_FEED_BIO, true, 303);
-        exit;
-    }
-    addnav('', 'bio.php');
-    resurrection_done_go('bio.php?char=' . $asked[1] . '&ret=' . rawurlencode($return));
 }
 
 function addcommentary() {
@@ -1163,7 +1137,7 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 	$args = modulehook("blockcommentarea", array("section"=>$section));
 	if (isset($args['block']) && ($args['block'] == "yes"))
 		return;
-	// The phone tab bar's Talk tab jumps here (Phase 5 task 8).
+	// A press of the talk opens the page here (maintenance task 96).
 	rawoutput(resurrection_talk_anchor());
 	if ($heading != "") rawoutput("<h2 class='rz-talkplace-head'>" . resurrection_plain_text(translate_inline($heading)) . "</h2>");
 	$hint = $hint != "" ? resurrection_plain_text(translate_inline($hint)) : "";
@@ -1172,14 +1146,9 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 		$schema=$translation_namespace;
 	tlschema("commentary");
 
-	$nobios = array("motd.php"=>true);
-	if (!array_key_exists(basename($_SERVER['SCRIPT_NAME']),$nobios)) $nobios[basename($_SERVER['SCRIPT_NAME'])] = false;
-	if ($nobios[basename($_SERVER['SCRIPT_NAME'])])
-		$linkbios=false;
-	else
-		$linkbios=true;
-
-	if ($message=="X") $linkbios=true;
+	// A name and a portrait lead to that player's page, under the Message of the Day too (maintenance task 98; none there until then). A visitor has no
+	// such page, as in the warriors' list.
+	$linkbios = !empty($session['loggedin']) ? resurrection_page_from() : false;
 
 	if ($doublepost) output("`\$`bDouble post?`b`0`n");
 	if ($emptypost) output("`\$`bWell, they say silence is a virtue.`b`0`n");
@@ -1296,9 +1265,6 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 		$list .= resurrection_post_item($post, $view, $speaks);
 		if ($place === $since) $list .= "<li class='rz-comment-since'><span>" . resurrection_comment_attribute(translate_inline("Before your last visit")) . "</span></li>";
 	}
-	// A post's author, and a reply's, has a way to their page where the names are links.
-	foreach ($posts as $post) foreach ($post['links'] as $link) addnav("", $link);
-
 	$jump = false;
 	if (!isset($session['user']['prefs']['nojump']) || $session['user']['prefs']['nojump'] == false) {
 		$jump = true;
@@ -1432,7 +1398,7 @@ const RESURRECTION_COMMENTARY_FEED_POSTS = 100;
  * seconds of the section's last answer, which changes nothing; else 200 with
  * {"rows": [{"id", "class", "html", "told"}], "posts": [{"id", "html", "told"}], "gone": [ids], "more", "now"}:
  * - rows: at most RESURRECTION_COMMENTARY_FEED_ROWS new posts, the oldest first, of what the player sees (resurrection_posts_shown(), lib/posts.php),
- *   each drawn as the page draws it (lib/post_view.php), with the names unlinked and every button, through the viewcommentary hook;
+ *   each drawn as the page draws it (lib/post_view.php), with every link and button, through the viewcommentary hook;
  * - posts: of each named post that stands there and isn't as the page was told, what is under its words now: its buttons, its counts and its replies;
  * - gone: the named ones this player doesn't see there. They are looked for at this place alone and by the one rule, so that one from another place,
  *   one that is closed to them and one that never was get the same answer;
@@ -1442,7 +1408,7 @@ const RESURRECTION_COMMENTARY_FEED_POSTS = 100;
  * talk. It waits for nothing. 404 for a post that isn't there for this player.
  *
  * A POST is a heart pressed on the page ($post: the form token and the button's own value): what the press does, as JSON, {"liked", "likes"}. With $post['feed'] it is a
- * question of the feed's page (maintenance task 97), answered as a place's is (resurrection_feed_answer(), lib/feed.php).
+ * question of the feed's page (maintenance task 97) or a player's (task 98), answered as a place's is (resurrection_feed_answer(), lib/feed.php).
  *
  * @param array<mixed> $query the request's query ($_GET)
  * @param array<mixed> $post the request's body ($_POST)
@@ -1494,7 +1460,9 @@ function resurrection_commentary_feed(string $method, array $query, array $post 
 	$hanging = resurrection_posts_hanging(array_values(array_unique(array(...$new, ...array_keys($there)))), $open);
 
 	tlschema("commentary");
-	$view = resurrection_post_view($section, false, false, '', $_SESSION['commentary_shown'][$section]['at'] ?? '');
+	// A player's page opened from the talk under the Message of the Day leads back there.
+	$at = (string)($_SESSION['commentary_shown'][$section]['at'] ?? '');
+	$view = resurrection_post_view($section, str_starts_with($at, 'motd.php') ? RESURRECTION_PAGE_FROM['motd'] : '', false, '', $at);
 	$speaks = resurrection_may_speak($section) && resurrection_talk_muted($section) === null;
 	$rows = array();
 	foreach (resurrection_posts_heard(resurrection_posts_built($found, $hanging, $view)) as $drawn) $rows[] = resurrection_commentary_feed_row($drawn, $view, $speaks);

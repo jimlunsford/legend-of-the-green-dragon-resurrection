@@ -152,6 +152,39 @@ function resurrection_posts_schema(): array {
     ];
 }
 
+/**
+ * A player's page (maintenance task 98; lib/player_page.php): what a player put there, one row a player, and the reports of a page, made as commentary_reports
+ * is. upgrades/0021-a-players-page.php holds its own literal copy, because a step on main never changes.
+ * @return array<string, array<string, array<string, mixed>>>
+ */
+function resurrection_pages_schema(): array {
+    $link = static fn (int $n): array => ['name' => 'link' . $n, 'type' => 'varchar(255)', 'default' => ''];
+    return [
+        'account_pages' => [
+            'acctid' => ['name' => 'acctid', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'motto' => ['name' => 'motto', 'type' => 'varchar(255)', 'default' => ''],
+            'mottoblocked' => ['name' => 'mottoblocked', 'type' => 'tinyint(4) unsigned', 'default' => '0'],
+            'link1' => $link(1), 'link2' => $link(2), 'link3' => $link(3), 'link4' => $link(4), 'link5' => $link(5),
+            'banner' => ['name' => 'banner', 'type' => 'varchar(32)', 'default' => ''],
+            'pinned' => ['name' => 'pinned', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'changed' => ['name' => 'changed', 'type' => 'datetime', 'null' => true],
+            'key-PRIMARY' => ['name' => 'PRIMARY', 'type' => 'primary key', 'unique' => '1', 'columns' => 'acctid'],
+        ],
+        'account_page_reports' => [
+            'reportid' => ['name' => 'reportid', 'type' => 'int(11) unsigned', 'extra' => 'auto_increment'],
+            'acctid' => ['name' => 'acctid', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'reporter' => ['name' => 'reporter', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'reason' => ['name' => 'reason', 'type' => 'varchar(100)', 'default' => ''],
+            'reportdate' => ['name' => 'reportdate', 'type' => 'datetime'],
+            'closed' => ['name' => 'closed', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'key-PRIMARY' => ['name' => 'PRIMARY', 'type' => 'primary key', 'unique' => '1', 'columns' => 'reportid'],
+            'key-open' => ['name' => 'open', 'type' => 'key', 'columns' => 'closed,acctid'],
+            'key-page' => ['name' => 'page', 'type' => 'key', 'columns' => 'acctid,reporter'],
+            'key-reporter' => ['name' => 'reporter', 'type' => 'key', 'columns' => 'reporter,closed'],
+        ],
+    ];
+}
+
 /** @return array<string, array<string, array<string, mixed>>> */
 function resurrection_fresh_schema(): array {
     $tables = get_all_tables();
@@ -189,6 +222,8 @@ function resurrection_fresh_schema(): array {
     $tables['mail']['key-originator'] = ['name' => 'originator', 'type' => 'key', 'columns' => 'originator,sent'];
     // The one feed (maintenance task 95): the same tables as upgrades/0018-one-feed-ground.php, which a fresh install records as applied.
     foreach (resurrection_posts_schema() as $table => $descriptor) { $tables[$table] = $descriptor; }
+    // A player's page (maintenance task 98): the same tables as upgrades/0021-a-players-page.php, recorded as applied too.
+    foreach (resurrection_pages_schema() as $table => $descriptor) { $tables[$table] = $descriptor; }
     // Resurrection's applied upgrade steps (lib/upgrade.php).
     $tables['upgrade_steps'] = resurrection_upgrade_ledger_descriptor();
     return $tables;

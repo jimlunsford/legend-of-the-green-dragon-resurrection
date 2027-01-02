@@ -3,8 +3,8 @@
 docs/UI-DESIGN-SPEC.md, "Your own page" and "The way out").
 
 At 320, 390, 800 and 1366 wide, which show the phone's header, the strip and the character panel:
-- from the village, the bank, the inn, the forest, the gallery and the Shades, the name and the portrait are pressed and the
-  way back is pressed, by the game's own navigation;
+- from the village, the bank, the inn, the forest, the gallery, the feed and the Shades, the name and the portrait are pressed and
+  the way back is pressed, and the page that was left is there again;
 - the name keeps its colors and is underlined on hover and focus, the portrait is not in the tab order, and on a phone every
   such link is 44px high or more;
 - the way back beside a title has the main button's colors, on a staff page and a paper too;

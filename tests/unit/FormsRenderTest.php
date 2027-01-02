@@ -255,6 +255,12 @@ final class FormsRenderTest extends TestCase
         foreach ($parts as $part) {
             self::assertSame($part->getAttribute('id') === 'rz-prefs-about', $part->hasAttribute('open'));
             self::assertSame('SUMMARY', $part->firstElementChild?->tagName);
+            if ($part->getAttribute('id') === 'rz-prefs-about') {
+                // What a player says of themselves is edited on a page of its own (maintenance task 98): the part is the way there, and saves nothing.
+                self::assertSame(0, $part->querySelectorAll('form, input, textarea, select, button')->length);
+                self::assertSame(['bio.php?op=edit' => 'Edit Your Page'], array_column(array_map(static fn (\Dom\Element $link): array => [(string)$link->getAttribute('href'), trim($link->textContent)], iterator_to_array($part->querySelectorAll('a.button'))), 1, 0));
+                continue;
+            }
             self::assertSame(1, $part->querySelectorAll('form')->length);
             self::assertSame($part->getAttribute('id') === 'rz-prefs-delete' ? 0 : 1, $part->querySelectorAll('button.rz-button-primary')->length);
         }

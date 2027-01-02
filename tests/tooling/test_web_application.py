@@ -1982,7 +1982,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                 # Maintenance task 57: a row's envelope names whom it writes to, and a player's page has a button (the mail mark until then). Both open in the same tab since maintenance task 70.
                 if url.split('?')[0] in ('list.php','bio.php'):
                     self.assertRegex(body,{'list.php':r'<a class="rz-who-mail" href="mail\.php\?op=write&amp;to=[^"]+" aria-label="Write to [^"]+"><svg [^>]*aria-hidden="true"',
-                        'bio.php':r"<a href='mail\.php\?op=write&amp;to=[^']+' class='button rz-button-primary'>Send Mail</a>"}[url.split('?')[0]],url)
+                        'bio.php':r"<a href='mail\.php\?op=write&amp;to=[^']+' class='button'>Send Mail</a>"}[url.split('?')[0]],url)
                     self.assertNotIn('newscroll',body,url)
             status,body=self._security_client(login=None)('create.php'); self.assertEqual(200,status,body[:1500]); pages['create.php']=content(body)
             self.query('UPDATE accounts SET superuser=? WHERE acctid=?',[64|2|65536,player])
@@ -2013,8 +2013,9 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     self.assertEqual(running.get(url,[]),[href for href,cls in pages[url].links if href in running.get(url,[])],url)
                 with self.subTest(url=url):
                     self.assertTrue(links,url)
-                    # Each is 44px each way by its class (test_ui_forms.py): the envelope, the button, the marked link.
-                    self.assertEqual([],[link for link in links if not {'rz-tap','rz-who-mail','rz-button-primary'}&set(link[1].split())],url)
+                    # Each is 44px each way by its class (test_ui_forms.py): the envelope, the button, the marked link. A button needn't be the gold one: on a
+                    # player's page that is Follow since maintenance task 98, and Send Mail is beside it.
+                    self.assertEqual([],[link for link in links if not {'rz-tap','rz-who-mail','button'}&set(link[1].split())],url)
             # The shops' item buttons (6.6).
             for url in ['weapons.php','armor.php']:
                 with self.subTest(url=url):
@@ -7637,7 +7638,8 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 self.assertNotIn('new.gif',body);self.assertNotIn('assets/icons/new.svg',body)
             # GET only displays: the 1.1.2 block link changes nothing and mails no one.
             status,body=request('bios.php');self.assertEqual(200,status);self.assertNotIn('<img src=x>',body);self.assertNotIn('<b>bio</b>',body)
-            self.assertNotRegex(body,r"href=['\"]bios\.php\?op=");self.assertEqual(before,state())
+            # Mottos and Links, beside Bios in the staff's menu, is a page of the same file since maintenance task 98, and the one such link.
+            self.assertEqual(['mottos'],re.findall(r"href=['\"]bios\.php\?op=(\w+)",body));self.assertEqual(before,state())
             for op in ['block','unblock']: self.assertEqual(405,request(act(op))[0]);self.assertEqual(before,state())
             for url in ['bios.php?op=x&userid=1','bios.php?op=block','bios.php?op=block&userid=abc','bios.php?op=block&userid=0','bios.php?op=block&userid=4294967296','bios.php?op=block&userid[]=1']:
                 self.assertEqual(400,request(url,{'x':'1'})[0],url)
@@ -7665,15 +7667,13 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             done(request(act('unblock'),fields),f'{name} can write a bio again. A letter tells them so.');self.assertEqual(('',None,2),state())
             self.assertIn('Your bio has been unblocked',q('SELECT subject FROM mail WHERE msgto=? ORDER BY messageid DESC LIMIT 1',[target])[0]['subject'])
             self.assertEqual(409,request(act('unblock'),fields)[0]);self.assertEqual(('',None,2),state())
-            # A moderator's own bio: prefs.php honors the block, and after unblock (NULL biotime) the bio can be set again.
-            # prefs.php renders every boolean preference it shows; give the fixture player all of them.
+            # A moderator's own bio: Edit Your Page (prefs.php until maintenance task 98) honors the block, and after unblock (NULL biotime) the bio can be set again.
             settings={'ihavenocheer':0,'timestamp':0,'timeoffset':0,'emailonmail':0,'systemmail':0,'dirtyemail':0,'nojump':0,'tabconfig':1}
             q("UPDATE accounts SET bio='Moderator bio',biotime='2026-01-02 03:04:05',prefs=? WHERE acctid=?",
                 ['a:%d:{%s}'%(len(settings),''.join(f's:{len(k)}:"{k}";i:{v};' for k,v in settings.items())),player]);m=state(player)[2]
-            csrf=form('block',player)['csrf_token']
-            # The page's own form for the words (maintenance task 73); where there is none, one with the session's token alone.
+            # The page's own form, which is there without the box for the words while they are blocked.
             def prefs(bio):
-                return request('prefs.php?op=save',{**(self._prefs_form(request('prefs.php')[1],'about') or {'csrf_token':csrf,'part':'about'}),'bio':bio})
+                return request('bio.php?op=edit',{**self._security_fields(request('bio.php?op=edit')[1],'bio.php?op=edit#rz-page-why'),'words':bio})
             fields=form('block',player);self.assertEqual(303,request(act('block',player),{**fields,'confirmed':'1'})[0]);self.assertEqual((*blocked,m+1),state(player))
             status,body=prefs('Changed');self.assertEqual(409,status);self.assertIn('You cannot modify your bio',body);self.assertEqual((*blocked,m+1),state(player))
             fields=form('unblock',player);self.assertEqual(303,request(act('unblock',player),fields)[0]);self.assertEqual(('',None,m+2),state(player))
@@ -9212,9 +9212,9 @@ function MODULE_dohook($hook,$args) {
                 with self._datacache_server(*calls) as (cache,state['call'],peer):
                     try:
                         entry=cache/f'datacache_mountdata-{mount}'
-                        status,body=visit(f'bio.php?char={offline}');self.assertIn("Probe O'Reilly 雪 <b>x</b>",text(body));self.assertTrue(entry.exists())
+                        status,body=visit(f'bio.php?char={offline}&tab=honors');self.assertIn("Probe O'Reilly 雪 <b>x</b>",text(body));self.assertTrue(entry.exists())
                         fields=form(f'mounts.php?op=edit&id={mount}',f'mounts.php?op=save&id={mount}');self.assertEqual(303,post(f'mounts.php?op=save&id={mount}',fields,**{**good,'mountname':'Renamed Probe','mountcostgold':'260'})[0]);self.assertEqual('1',row()['mountactive'])
-                        self.assertIn('<dt>Mount</dt><dd>Renamed Probe</dd>',visit(f'bio.php?char={offline}')[1])
+                        self.assertIn('<dt>Mount</dt><dd>Renamed Probe</dd>',visit(f'bio.php?char={offline}&tab=honors')[1])
                         fields=listed('deactivate',mount);self.assertTrue(entry.exists());self.assertEqual(303,request(f'mounts.php?op=deactivate&id={mount}',fields)[0]);self.assertFalse(entry.exists())
                     finally: state['call'],peer=calls
                 self.assertEqual('0',row()['mountactive'])
@@ -9327,8 +9327,8 @@ function MODULE_dohook($hook,$args) {
             # bio.php: anonymous visitors are sent to log in, as in 1.1.2; a player sees any character.
             self.assertIn(self._security_client(login=None)(f'bio.php?char={plain}')[0],[302,303])
             # A character without a mount shows 1.1.2's "None" (PHP 8 failed on the missing mount row).
-            status,body=call(f'bio.php?char={plain}');self.assertEqual(200,status,body[:2000]);self.assertIn('<h1 class="rz-title">BioPlainName</h1>',body);self.assertIn('<dt>Mount</dt><dd>None</dd>',body)
-            status,body=call('bio.php?char=BioRider');self.assertEqual(200,status,body[:2000]);self.assertIn('<h1 class="rz-title">BioRiderName</h1>',body);self.assertIn(f'<dt>Mount</dt><dd>{html.escape(re.sub("`.","",name))}</dd>',body)
+            status,body=call(f'bio.php?char={plain}&tab=honors');self.assertEqual(200,status,body[:2000]);self.assertIn('<h1 class="rz-title">BioPlainName</h1>',body);self.assertIn('<dt>Mount</dt><dd>None</dd>',body)
+            status,body=call('bio.php?char=BioRider&tab=honors');self.assertEqual(200,status,body[:2000]);self.assertIn('<h1 class="rz-title">BioRiderName</h1>',body);self.assertIn(f'<dt>Mount</dt><dd>{html.escape(re.sub("`.","",name))}</dd>',body)
             # The login is plain text: a quote is part of it, not SQL.
             status,body=call('bio.php?char='+urllib.parse.quote("Bio O'Brien"));self.assertEqual(200,status,body[:2000]);self.assertIn('<h1 class="rz-title">BioQuotedName</h1>',body)
             for probe in ["x' OR '1'='1","x' OR acctid='"+str(rider),'BioRider%']:
@@ -9510,7 +9510,7 @@ function MODULE_dohook($hook,$args) {
             def text(url):
                 q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[self._current_game_day(),player]);self._security_allow(player,url)
                 status,body=call(url);self.assertEqual(200,status,body[:2000]);return re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
-            for url in ['news.php',f'bio.php?char={target}']:
+            for url in ['news.php',f'bio.php?char={target}&tab=honors']:
                 page=text(url)
                 # PHP 5 returned false for the stray % (the taunt is empty), dropped the unknown %y, and formats the clean one as before.
                 self.assertIn('NewsVictimStray has been slain in the forest by RatStray.',page,url)
@@ -9549,7 +9549,7 @@ function MODULE_dohook($hook,$args) {
                 q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[self._current_game_day(),player]);self._security_allow(player,url)
                 status,body=call(url);self.assertEqual(200,status,body[:2000])
                 return html.unescape(body),re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
-            for url in ['news.php',f'bio.php?char={target}']:
+            for url in ['news.php',f'bio.php?char={target}&tab=honors']:
                 body,text=page(url)
                 self.assertIn('ArgVictimBefore has been slain in the forest by RatBefore. "Bob again", says the Rat.',text,url)
                 self.assertIn('ArgVictimAfter has been slain in the forest by RatAfter. "Bob, finally", says the Rat.',text,url)
@@ -10099,39 +10099,29 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
 
     def test_bio_return_link_stays_on_known_pages_http(self):
         # 1.1.2 used whatever followed the last "/" of ret as the Return nav and allowed it, so a link to
-        # bio.php?ret=/motd.php?x=/forest.php?op=fight let a player into the forest fight. Only known on-site pages return.
+        # bio.php?ret=/motd.php?x=/forest.php?op=fight let a player into the forest fight. Only known on-site pages returned, until maintenance task 98
+        # made the page a paper: an old address with ret opens it, ret leads nowhere and allows nothing, and the way back is the page that was left.
         q=self.query;player=int(q('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']);target=None
         call=self._security_client();day=self._current_game_day()
-        def bio(ret,char):
-            url=f'bio.php?char={char}&ret='+urllib.parse.quote(ret,safe='')
-            q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[day,player]);self._security_allow(player,url)
-            status,body=call(url);self.assertEqual(200,status,body[:2000])
-            stored=q('SELECT allowednavs FROM accounts WHERE acctid=?',[player])[0]['allowednavs']
-            return body,{re.sub(r'[?&]c=[0-9]+-[0-9]+\Z','',link) for link in re.findall(r's:[0-9]+:"([^"]*)";b:1;',stored)}
+        left=lambda:q('SELECT allowednavs,restorepage FROM accounts WHERE acctid=?',[player])[0]
         try:
             target=int(self._security_target('BioReturnTarget'))
-            for ret,expected in [('','list.php'),('/list.php','list.php'),('/village.php','village.php'),('/logd/inn.php?c=3-1','inn.php'),
-                                 ('/motd.php?x=/forest.php?op=fight','motd.php'),('/user.php?op=edit&userid=5','user.php?op=edit&userid=5'),
-                                 ('javascript:alert(1)','list.php'),('http://evil.example/village.php','list.php'),('//evil.example/village.php','list.php'),
-                                 # Maintenance task 94: the forest is a page's way out, and returned to without its words, never the fight.
-                                 ('/runmodule.php?module=darkhorse&op=x','list.php'),('/forest.php?op=fight','forest.php'),("/village.php'><script>",'list.php')]:
+            q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[day,player]);self._security_allow(player,'news.php');before=left()
+            for ret in ['','/list.php','/village.php','/logd/inn.php?c=3-1','/motd.php?x=/forest.php?op=fight','/user.php?op=edit&userid=5','javascript:alert(1)','http://evil.example/village.php','//evil.example/village.php',
+                        '/runmodule.php?module=darkhorse&op=x','/forest.php?op=fight',"/village.php'><script>"]:
                 for char in [target,4294967295]:
                     with self.subTest(ret=ret,char=char):
-                        body,navs=bio(ret,char);self.assertIn(expected,navs)
-                        forest=[link for link in navs if 'forest' in link]
-                        # Where the forest is the return, it and the player's own page with the same way back (maintenance task 94).
-                        if expected=='forest.php': self.assertEqual({'forest.php',f'bio.php?char={player}&ret=forest.php'},set(forest),navs)
-                        else: self.assertEqual([],forest,navs)
-                        self.assertFalse([link for link in navs if 'op=fight' in link or 'evil' in link or 'javascript' in link or 'runmodule' in link or "'" in link],navs)
-                        # The page's only link, so its way out, beside the title (maintenance task 47), by its whole name; of a
-                        # player who is gone, the small page's wide button (maintenance task 48).
-                        name,label=('Return to the warrior list','The warrior list') if expected=='list.php' else ('Return whence you came','Back')
+                        status,body=call(f'bio.php?char={char}&ret='+urllib.parse.quote(ret,safe=''));self.assertEqual(200,status,body[:2000])
+                        self.assertEqual(before,left(),'nothing is allowed, and the page that was left is as it was')
+                        shown=body[body.index('<main'):body.index('</main>')]
+                        for led in ['op=fight','evil','javascript:','darkhorse','userid=5','<script>','ret=']: self.assertNotIn(led,shown)
+                        # Its way out beside the title, by its whole name; of a player who is gone, the small page's wide button (maintenance task 48).
                         ways=re.findall(r'<a class="rz-wayout" href="([^"]*)"[^>]* aria-label="([^"]*)">.*?<span class="rz-wayout-label">([^<]*)</span></a>',body)
                         if char!=target:
                             self.assertEqual([],ways)
-                            ways=[(link,said,label) for link,said in re.findall(r'<div class="rz-next"><a href="([^"]*)"[^>]* class="button rz-button-primary">([^<]*)</a></div>',body)]
-                        self.assertEqual([(expected,name,label)],[(re.sub(r'[?&]c=[0-9a-z-]+$','',html.unescape(link)),said,shown) for link,said,shown in ways])
-                        if char!=target: self.assertIn('This character is already deleted.',body)
+                            ways=[(link,said,said) for link,said in re.findall(r'<div class="rz-next"><a href="([^"]*)"[^>]* class="button rz-button-primary">([^<]*)</a></div>',body)]
+                            self.assertIn('This character is already deleted.',body)
+                        self.assertEqual([('badnav.php','The Game','The Game')],[(re.sub(r'[?&]c=[0-9a-z-]+$','',html.unescape(link)),said,label) for link,said,label in ways])
         finally:
             if target is not None: q('DELETE FROM accounts_output WHERE acctid=?',[target]);q('DELETE FROM accounts WHERE acctid=?',[target])
 
@@ -14145,7 +14135,7 @@ function MODULE_run() {
         shows. Maintenance task 67 gave the pages their frames, rows and answers, and leaving its own redirect. The PHPUnit tests (ModuleCertificationTest, testGallery*) hold the prices, the unlocks, the
         settings' bounds and the one transaction.
         Maintenance task 32 adds the profile page (_gallery_profile_checks): the bio's honors, motto and links, the player's
-        editing page and its save, and the staff's Profiles page with Block, Unblock and Clear."""
+        editing page and its save, and the staff's Profiles page with Block, Unblock and Clear. All but the honors are the game's own since maintenance task 98."""
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         prior=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         active=self.query('SELECT active FROM modules WHERE modulename=?',['gallery'])[0]['active']
@@ -14251,11 +14241,14 @@ function MODULE_run() {
             self.assertNotIn("sketching your jaw",text(request('village.php')[1]),'once')
             # A setting the game cannot read closes the shop, on every page.
             self.query("INSERT INTO module_settings (modulename,setting,value) VALUES ('gallery','raceprice','-1') ON DUPLICATE KEY UPDATE value='-1'")
-            for op in ['','wall','rolls','profile']:
+            for op in ['','wall','rolls']:
                 status,body=request('runmodule.php?module=gallery'+('&op='+op if op else '')); self.assertEqual(409,status,op)
                 self.assertIn("Thornquill's Gallery is closed. Nothing was changed.",text(body))
             self.assertEqual(proclaimed,state())
-            # Maintenance task 32: the profile page (honors, the motto and links, and the staff's Profiles page).
+            # The old editing page's address leads to Edit Your Page all the same, which sells nothing (maintenance task 98).
+            status,_=request('runmodule.php?module=gallery&op=profile'); self.assertEqual(303,status)
+            self.assertEqual(200,request('bio.php?op=edit')[0]); self.assertEqual(proclaimed,state())
+            # Maintenance task 32: a player's page (honors, the motto and links, and the staff's page of them), the game's own since maintenance task 98.
             self.query("UPDATE module_settings SET value='1000' WHERE modulename='gallery' AND setting='raceprice'")
             self._gallery_profile_checks(player)
         finally:
@@ -14268,7 +14261,7 @@ function MODULE_run() {
             self.query('UPDATE modules SET active=? WHERE modulename=?',[active,'gallery'])
 
     def _gallery_profile_checks(self,player):
-        """Maintenance task 32: Thornquill's Gallery's profile page on the game's own pages. The bio page's honors, motto
+        """Maintenance task 32: a player's page, Thornquill's Gallery's own until maintenance task 98 (bio.php, bios.php?op=mottos, account_pages since). The bio page's honors, motto
         and links (escaped, rel="nofollow ugc noopener noreferrer", links only from the link level or with a dragon kill);
         the player's editing page, its save (a POST with the form token and a one-use action token: a replay, a missing
         token, a field the page does not have, a link below the level and a link the rules refuse change nothing); and
@@ -14276,11 +14269,12 @@ function MODULE_run() {
         in the debug log and mailed, and each refuses a replay and a form made stale by a change."""
         q=self.query
         text=lambda body: re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',body)))
-        prefs=lambda who=player:{r['setting']:r['value'] for r in q('SELECT setting,value FROM module_userprefs WHERE modulename=? AND userid=?',['gallery',who])}
+        prefs=lambda who=player:{k:v for k,v in (q('SELECT motto,mottoblocked,link1,link2,link3,link4,link5,changed AS profiletime FROM account_pages WHERE acctid=?',[who]) or [{}])[0].items() if v not in ('','0',None)}
+        put=lambda who,**row:q('INSERT INTO account_pages (acctid,'+','.join(row)+') VALUES (?'+',?'*len(row)+') ON DUPLICATE KEY UPDATE '+','.join(f'{k}=VALUES({k})' for k in row),[who,*row.values()])
         mails=lambda who:[(r['subject'],r['body']) for r in q('SELECT subject,body FROM mail WHERE msgto=? ORDER BY messageid',[who])]
         logs=lambda who:[(r['actor'],r['message']) for r in q("SELECT actor,message FROM debuglog WHERE target=? AND (message LIKE '%the motto' OR message LIKE '%the profile links') ORDER BY id",[who])]
-        edit='runmodule.php?module=gallery&op=profile'; save='runmodule.php?module=gallery&op=saveprofile'
-        posted=save+'#rz-gallery-why'  # the form's address ends in the first reason's id (maintenance task 67)
+        edit=save='bio.php?op=edit'
+        posted=save+'#rz-page-why'  # the form's address ends in the first reason's id (maintenance task 67)
         call=None
         def login(role):
             nonlocal call
@@ -14292,37 +14286,40 @@ function MODULE_run() {
             self.assertNotRegex(body,r'(?i)<[^>]+\sstyle=|<script(?![^>]*\bsrc=)','no inline style or script'); return body
         def send(extra,expected,fields=None):
             fields=fields or self._security_fields(page(edit),posted)
-            status,body=request(save,{**fields,**extra}); self.assertEqual(expected,status,body[-1500:]); return fields,body
+            # Saved, it leads to the player's own page, which says so.
+            status,body=request(save,{**fields,**extra}); self.assertEqual(303 if expected==200 else expected,status,body[-1500:])
+            return fields,page(f'bio.php?char={player}') if expected==200 else body
         marker='`iBlocked for inappropriate usage`i'
         target=int(self._security_target('GalleryProfile')); missing=target+1000
         try:
             q('DELETE FROM module_userprefs WHERE modulename=?',['gallery'])
             q("UPDATE accounts SET dragonkills=3,level=5,bestdragonage=41,race='Dwarf',bio='' WHERE acctid=?",[target])
-            for setting,value in {'u:c:7':'1','u:c:8':'1','o:r:elf':'1','motto':'Hail <b>the</b> road','link1':'https://example.com/?a=1&b=2','profiletime':'2026-01-02 03:04:05'}.items():
+            put(target,motto='Hail <b>the</b> road',link1='https://example.com/?a=1&b=2',changed='2026-01-02 03:04:05')
+            for setting,value in {'u:c:7':'1','u:c:8':'1','o:r:elf':'1'}.items():
                 q('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)',['gallery',setting,target,value])
             q("UPDATE accounts SET dragonkills=0,level=4,bestdragonage=0,ctitle='' WHERE acctid=?",[player])
             login(0)
             # Another player's bio: the honors, the motto and the link, escaped; no nav to edit it.
             kills=q('SELECT COUNT(DISTINCT dk) AS n FROM titles WHERE dk<=3')[0]['n']; self.assertGreater(int(kills),1)
-            body=page('bio.php?char=GalleryProfile'); shown=text(body)
+            body=page('bio.php?char=GalleryProfile'); shown=text(body); honors=page('bio.php?char=GalleryProfile&tab=honors')
             # The honors are tiles since maintenance task 57, after the game's own dragon kills (lines of text before them until then).
             tiles=lambda page: re.findall(r'<div><dt>([^<]*)</dt><dd>([^<]*)</dd></div>',page)
-            self.assertEqual([('Dragon kills','3'),('Fastest dragon kill','41 days'),('Creatures beaten','2 of 288'),('Portraits owned','2 of 307'),('Titles reached',str(kills)),('Resurrections','0')],tiles(body)[:6])
-            self.assertIn('Motto: Hail <b>the</b> road',shown); self.assertNotIn('<b>the</b>',body)
+            self.assertEqual([('Dragon kills','3'),('Fastest dragon kill','41 days'),('Creatures beaten','2 of 288'),('Portraits owned','2 of 307'),('Titles reached',str(kills)),('Resurrections','0')],tiles(honors)[:6])
+            self.assertIn("<p class='rz-profile-motto'>Hail &lt;b&gt;the&lt;/b&gt; road</p>",body); self.assertNotIn('Motto:',shown); self.assertNotIn('<b>the</b>',body)
             self.assertIn("<a href='https://example.com/?a=1&amp;b=2' rel='nofollow ugc noopener noreferrer'>example.com/?a=1&amp;b=2</a>",body)
-            self.assertNotIn('op=profile',body)
+            self.assertNotIn('op=profile',body); self.assertNotIn('op=edit',body)
             # The player's own bio offers the editing page; a new player has no fastest kill and owns their own race.
-            body=page(f'bio.php?char={player}'); self.assertRegex(body,r'runmodule\.php\?module=gallery&amp;op=profile'); self.assertIn('Edit Your Motto and Links',text(body))
-            shown=text(body); self.assertNotIn('Fastest dragon kill',shown); self.assertIn(('Portraits owned','1 of 307'),tiles(body)); self.assertNotIn('Motto:',shown)
+            body=page(f'bio.php?char={player}'); self.assertIn("<a class='button' href='bio.php?op=edit'>Edit Your Page</a>",body); self.assertNotIn('Edit Your Motto and Links',text(body))
+            honors=page(f'bio.php?char={player}&tab=honors'); self.assertNotIn('Fastest dragon kill',text(honors)); self.assertIn(('Portraits owned','1 of 307'),tiles(honors)); self.assertNotIn('rz-profile-motto',body)
             # The editing page below the link level: a motto field, no link fields.
             before=prefs(); body=page(edit); shown=text(body); self.assertEqual(before,prefs(),'the page changes nothing')
-            self.assertIn('Motto and Links',shown); self.assertIn('Up to 60 letters',shown); self.assertIn('Links open at level 5.',shown)
-            self.assertNotIn('name="link1"',body); self.assertIn('name="motto"',body); self.assertEqual(1,len(re.findall(r'<button type="submit"[^>]*>Save</button>',body)))
+            self.assertIn('Edit Your Page',shown); self.assertIn('60 letters at most.',shown); self.assertIn('Links open at level 5.',shown)
+            self.assertNotIn("name='link1'",body); self.assertIn("name='motto'",body); self.assertEqual(1,len(re.findall(r"<button type='submit'[^>]*>Save</button>",body)))
             # A save: trimmed, stored, stamped; a replay and a missing form token change nothing.
-            fields,body=send({'motto':'  Hail <b>the</b> road '},200); self.assertIn('Your motto and links are saved.',text(body))
+            fields,body=send({'motto':'  Hail <b>the</b> road '},200); self.assertIn('Your page is saved.',text(body))
             saved=prefs(); self.assertEqual('Hail <b>the</b> road',saved['motto']); self.assertRegex(saved['profiletime'],r'\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\Z')
             send({'motto':'Replayed'},409,fields); self.assertEqual(saved,prefs())
-            fields=self._security_fields(page(edit),posted); self.assertIn('value="Hail &lt;b&gt;the&lt;/b&gt; road"',page(edit))
+            fields=self._security_fields(page(edit),posted); self.assertIn("value='Hail &lt;b&gt;the&lt;/b&gt; road'",page(edit))
             self.assertEqual(403,request(save,{'action_token':fields['action_token'],'motto':'x'})[0]); self.assertEqual(saved,prefs())
             # Refused with its reason and the token spent: a link below the level, a field the page does not have, a long motto.
             _,body=send({'motto':'x','link1':'https://example.com'},409); self.assertIn('Links open at level 5. Nothing was changed.',text(body)); self.assertEqual(saved,prefs())
@@ -14331,8 +14328,8 @@ function MODULE_run() {
             # At the link level: five link fields, each labelled Link.
             q('UPDATE accounts SET level=5 WHERE acctid=?',[player])
             body=page(edit); shown=text(body)
-            for n in range(1,6): self.assertIn(f'name="link{n}"',body)
-            self.assertEqual(5,len(re.findall(r'<label for="gallery-link\d"><span class="rz-sr">Link </span>\d</label>',body))); self.assertNotIn('Links open at level',shown)
+            for n in range(1,6): self.assertIn(f"name='link{n}'",body)
+            self.assertEqual(5,len(re.findall(r"<label for='rz-page-link\d'><span class='rz-sr'>Link </span>\d</label>",body))); self.assertNotIn('Links open at level',shown)
             fields=self._security_fields(body,posted)
             for bad,why in [({'link1':'http://example.com'},'Link 1 must start with https://'),({'link2':'https://exa mple.com'},'Link 2 cannot hold spaces or control characters'),
                             ({'link3':'https://user:pw@example.com'},'Link 3 cannot hold a user name or password'),({'link4':'https://localhost'},'Link 4 must have a host name with a dot in it'),
@@ -14343,25 +14340,24 @@ function MODULE_run() {
             body=page(f'bio.php?char={player}'); self.assertIn("href='https://example.org/x&#039;y' rel='nofollow ugc noopener noreferrer'",body); self.assertEqual(2,body.count('ugc noopener'))
             _,body=send({'link2':''},200); self.assertEqual(['link1'],[k for k in prefs() if k.startswith('link')])
             # The level gate on show: below the link level no link shows; a dragon kill opens links at any level.
-            q('UPDATE accounts SET level=4 WHERE acctid=?',[player]); body=page(f'bio.php?char={player}'); self.assertNotIn('ugc noopener',body); self.assertIn('Motto: Hail',text(body))
+            q('UPDATE accounts SET level=4 WHERE acctid=?',[player]); body=page(f'bio.php?char={player}'); self.assertNotIn('ugc noopener',body); self.assertIn('Hail',text(body))
             q('UPDATE accounts SET level=2 WHERE acctid=?',[target]); body=page('bio.php?char=GalleryProfile'); self.assertEqual(1,body.count('ugc noopener'),'a dragon kill opens links at any level')
-            q('UPDATE accounts SET dragonkills=0,bestdragonage=0 WHERE acctid=?',[target]); body=page('bio.php?char=GalleryProfile'); self.assertNotIn('ugc noopener',body); self.assertNotIn('Fastest dragon kill',text(body)); self.assertIn('Motto: Hail',text(body))
+            q('UPDATE accounts SET dragonkills=0,bestdragonage=0 WHERE acctid=?',[target]); body=page('bio.php?char=GalleryProfile'); self.assertNotIn('ugc noopener',body); self.assertNotIn('Fastest dragon kill',text(page('bio.php?char=GalleryProfile&tab=honors'))); self.assertIn('Hail',text(body))
             q('UPDATE accounts SET dragonkills=3,bestdragonage=41 WHERE acctid=?',[target])
             # An empty motto and no links clears the profile, and its stamp.
             q('UPDATE accounts SET level=5 WHERE acctid=?',[player]); send({'motto':'','link1':''},200); self.assertEqual({},prefs())
             # The staff's Mottos and Links ("Profiles" until maintenance task 76). Every bit but SU_EDIT_COMMENTS is insufficient; GET only displays.
-            q("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','motto',?,'Mine'),('gallery','link1',?,'https://example.net/m'),('gallery','profiletime',?,'2026-02-01 00:00:00')",[player,player,player])
-            q("DELETE FROM module_userprefs WHERE modulename='gallery' AND userid=? AND setting IN ('motto','link1')",[target])
-            q("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','link2',?,'https://example.org/t'),('gallery','motto',?,'Target motto')",[target,target])
-            list_url='runmodule.php?module=gallery&op=profiles'
-            act=lambda op,who=target:f'runmodule.php?module=gallery&op={op}&userid={who}'
+            put(player,motto='Mine',link1='https://example.net/m',changed='2026-02-01 00:00:00')
+            put(target,motto='Target motto',link1='',link2='https://example.org/t')
+            list_url='bios.php?op=mottos'
+            act=lambda op,who=target:'bios.php?op='+{'block':'blockmotto','unblock':'unblockmotto'}.get(op,op)+f'&userid={who}'
             for role in [0,32|8|1024]:
                 login(role)
                 for url,data in [(list_url,None),(act('block'),None),(act('block'),{'x':'1'})]: self.assertEqual(403,request(url,data)[0],(role,url))
             login(16); body=page(list_url); shown=text(body)
             self.assertIn('The mottos and links players put on their page, newest first.',shown); self.assertRegex(shown,r'Blocked\s+Nobody\.'); self.assertNotIn('<img src=x>',body)
             self.assertLess(shown.index('Mine'),shown.index('Target motto'),'latest first')
-            self.assertRegex(page('superuser.php'),r'module=gallery&amp;op=profiles'); self.assertIn('Mottos and Links',text(page('superuser.php'))); self.assertNotIn('Profiles',text(page('superuser.php')))
+            self.assertRegex(page('superuser.php'),r'bios\.php\?op=mottos'); self.assertNotIn('op=profiles',page('superuser.php')); self.assertIn('Mottos and Links',text(page('superuser.php'))); self.assertNotIn('Profiles',text(page('superuser.php')))
             name=q('SELECT name FROM accounts WHERE acctid=?',[target])[0]['name'].removeprefix('`2')
             def form(op,who=target):
                 return self._security_fields(page(list_url),act(op,who))
@@ -14370,7 +14366,7 @@ function MODULE_run() {
                 self.assertEqual(303,answered[0],answered[1][-1500:]); self.assertIn(line,text(page(list_url)))
             before=(prefs(target),mails(target),logs(target))
             for op in ['block','unblock','clearlinks']: self.assertEqual(405,request(act(op))[0]); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
-            for url in ['runmodule.php?module=gallery&op=block','runmodule.php?module=gallery&op=block&userid=abc','runmodule.php?module=gallery&op=block&userid=0','runmodule.php?module=gallery&op=block&userid=4294967296']:
+            for url in ['bios.php?op=blockmotto','bios.php?op=blockmotto&userid=abc','bios.php?op=blockmotto&userid=0','bios.php?op=blockmotto&userid=4294967296']:
                 self.assertEqual(400,request(url,{'x':'1'})[0],url)
             fields=form('block')
             self.assertEqual(403,request(act('block'),{'action_token':fields['action_token']})[0]); self.assertEqual(400,request(act('block'),{**fields,'bio':'x'})[0])
@@ -14388,9 +14384,9 @@ function MODULE_run() {
             self.assertEqual(409,request(act('block'),{**fields,'confirmed':'1'})[0],'a replay'); self.assertEqual(now,prefs(target)); self.assertEqual(1,len(mails(target)))
             # A blocked motto is listed below and offered only Unblock; a form made before a change is stale.
             body=page(list_url); self.assertIn('Unblock',text(body)); self.assertNotIn(html.escape(act('block'))+'"',body); self.assertIn(html.escape(act('unblock'))+'"',body)
-            fields=form('unblock'); q("UPDATE module_userprefs SET value='x' WHERE modulename='gallery' AND userid=? AND setting='motto'",[target])
+            fields=form('unblock'); q("UPDATE account_pages SET motto='x' WHERE acctid=?",[target])
             self.assertEqual(409,request(act('unblock'),fields)[0]); self.assertEqual(1,len(mails(target)))
-            q("UPDATE module_userprefs SET value=? WHERE modulename='gallery' AND userid=? AND setting='motto'",[marker,target])
+            q("UPDATE account_pages SET motto=? WHERE acctid=?",[marker,target])
             # Unblock asks nothing: the motto is left empty, the player can set one again, and is mailed.
             fields=form('unblock'); self.assertEqual(409,request(act('block'),fields)[0]); fields=form('unblock')
             done(request(act('unblock'),fields),f'{name} can set a motto again. A letter tells them so.')
@@ -14408,7 +14404,7 @@ function MODULE_run() {
             # A moderator's own profile is a player's too: blocked, the page says so and saves nothing; unblocked, it saves again.
             fields=form('block',player); fields=self._security_fields(request(act('block',player),fields)[1],act('block',player))
             self.assertEqual(303,request(act('block',player),{**fields,'confirmed':'1'})[0]); self.assertEqual((marker,'1'),(prefs()['motto'],prefs()['mottoblocked']))
-            body=page(edit); self.assertIn('Your motto has been blocked by the administrators, so you cannot change it.',text(body)); self.assertNotIn('name="motto"',body); self.assertIn('name="link1"',body)
+            body=page(edit); self.assertIn('Your motto has been blocked by the administrators, so you cannot change it.',text(body)); self.assertNotIn("name='motto'",body); self.assertIn("name='link1'",body)
             kept=prefs(); fields=self._security_fields(body,posted)
             status,body=request(save,{**fields,'motto':'Free at last'}); self.assertEqual(409,status); self.assertIn('You cannot modify your motto. It has been blocked by the administrators! Nothing was changed.',text(body)); self.assertEqual(kept,prefs())
             send({'link1':'https://example.net/n'},200); self.assertEqual('https://example.net/n',prefs()['link1']); self.assertEqual(marker,prefs()['motto'])
@@ -14417,7 +14413,7 @@ function MODULE_run() {
         finally:
             for who in (player,target):
                 q('DELETE FROM mail WHERE msgto=?',[who]); q("DELETE FROM debuglog WHERE target=? AND (message LIKE '%the motto' OR message LIKE '%the profile links')",[who])
-            q('DELETE FROM module_userprefs WHERE modulename=?',['gallery']); q('DELETE FROM accounts_output WHERE acctid=?',[target]); q('DELETE FROM accounts WHERE acctid=?',[target])
+            q('DELETE FROM account_pages WHERE acctid IN (?,?)',[player,target]); q('DELETE FROM module_userprefs WHERE modulename=?',['gallery']); q('DELETE FROM accounts_output WHERE acctid=?',[target]); q('DELETE FROM accounts WHERE acctid=?',[target])
 
     def test_module_cities_travel_road_fight_event_and_replay(self):
         """Maintenance task 28: Multiple Cities (modules/cities.php), the second module admitted from the archive, played on
@@ -14589,7 +14585,9 @@ function MODULE_run() {
                         ready(place,clanid=clan,clanrank=10)
                         # A link under My Clan since maintenance task 57 (in the menu of every view until then), and on the player's page the clan's name.
                         for address in ['list.php?op=clan',f'bio.php?char={player}']:
-                            status,body=request(address); self.assertEqual(200,status,body[-1500:]); self.assertEqual(offered,'clan.php' in links(body),(place,address))
+                            # The player's page is a paper since maintenance task 98: the clan's name is a press there, offered where the warriors' list, the page that was left, offers the halls.
+                            status,body=request(address) if address.startswith('list') else call(address); self.assertEqual(200,status,body[-1500:])
+                            self.assertEqual(offered,f"value='clan:{player}'" in body if address.startswith('bio') else 'clan.php' in links(body),(place,address))
                         self.assertIn('Member in Cities Hall',re.sub(r'<[^>]+>','',body))
                         status,body=request('list.php?op=clan'); shown=links(body)
                         self.assertIn('village.php',shown,place)

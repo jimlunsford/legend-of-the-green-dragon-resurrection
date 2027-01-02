@@ -42,6 +42,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const calm = [
     account("gold=1457,gems=6,turns=60,hitpoints=73,maxhitpoints=96,experience=5075,attack=16,defense=16,weapon='Broadsword',armor='Chain Mail',hashorse=1,level=8,dragonkills=0,dragonpoints='a:0:{}',superuser=0,location='Degolburg',specialinc='',badguy='',bufflist='a:0:{}',companions='a:0:{}',name='Yeoman Rowan',title='Yeoman',ctitle=''"),
     ["DELETE FROM module_userprefs WHERE userid=4 AND modulename IN ('gallery','lodgebook')", []],
+    ['DELETE FROM account_pages WHERE acctid=4', []],
     pref('u:c:304', 1), pref('u:c:62', 1),
   ];
   const rich = account('gold=100000');
@@ -63,8 +64,9 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     const shown = (e) => e.checkVisibility() && e.getBoundingClientRect().width > 1;
     const main = document.querySelector('.rz-main');
     for (const e of main.querySelectorAll('*')) {
+      // A post's dots stand 12px into the card's own edge (maintenance task 96).
       // A long address scrolls inside the box it is typed in, as any text box's words do.
-      if (shown(e) && !e.closest('select, svg, input') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') found.push('cut ' + (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 40));
+      if (shown(e) && !e.closest('select, svg, input') && e.scrollWidth > e.clientWidth + (e.querySelector('.rz-post-more') ? 13 : 1) && getComputedStyle(e).display !== 'inline') found.push('cut ' + (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 40));
     }
     if (width <= 600) for (const e of main.querySelectorAll('a, button, summary, input:not([type=hidden]), select')) {
       const rects = [...e.getClientRects()], w = Math.max(...rects.map((r) => r.width)), h = Math.max(...rects.map((r) => r.height));
@@ -105,7 +107,9 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const front = go(GALLERY);
   const wall = go(GALLERY + '&op=wall');
   const rollsPage = go(GALLERY + '&op=rolls');
+  // The gallery's editing page until maintenance task 98; its old address leads there.
   const motto = go(GALLERY + '&op=profile');
+  const page = (fields) => ['INSERT INTO account_pages (acctid,' + Object.keys(fields).join(',') + ',changed) VALUES (4,' + Object.keys(fields).map(() => '?').join(',') + ',NOW())', Object.values(fields).map(String)];
   const fill = (values) => async (page) => { for (const [name, value] of Object.entries(values)) await page.locator(`[name=${name}]`).evaluate((e, v) => { e.removeAttribute('maxlength'); e.value = v; }, value); };
   const save = press('.rz-daybar button');
   const wrongMotto = { motto: 'x'.repeat(61) };
@@ -134,11 +138,11 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     'rolls-short': [rollsPage, [kills(3, 'Gladiator'), account('gold=10')]],
     'rolls-none': [rollsPage],
     'title-read': [then(rollsPage, press('.rz-ware form button')), rolled],
-    'motto': [motto, [pref('motto', 'Hunt at dusk.'), pref('link1', 'https://example.com')]],
-    'motto-long-link': [motto, [pref('link1', 'https://example.com/' + 'w'.repeat(180))]],
+    'motto': [motto, [page({ motto: 'Hunt at dusk.', link1: 'https://example.com' })]],
+    'motto-long-link': [motto, [page({ link1: 'https://example.com/' + 'w'.repeat(180) })]],
     'motto-saved': [then(motto, fill({ motto: 'Hunt at dusk.' }), save)],
     'motto-refused': [then(motto, fill({ ...wrongMotto, ...wrongLink }), save)],
-    'motto-blocked-low': [motto, [pref('motto', '`iBlocked for inappropriate usage`i'), pref('mottoblocked', 1), account('level=2')]],
+    'motto-blocked-low': [motto, [page({ motto: '`iBlocked for inappropriate usage`i', mottoblocked: 1 }), account('level=2')]],
     'motto-low': [motto, [account('level=2')]],
     'own-page': [go('bio.php?char=4')],
     'left': [leave],
@@ -171,7 +175,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     ['bought', then(wall, press('.rz-frame-card form button')), [], { 390: [['.rz-answer', 1]], 1280: [['.rz-answer', 1]] }],
     ['rolls', rollsPage, rolled, { 390: [['.rz-ware', 3]], 1280: [['.rz-ware', 3]] }],
     ['title-read', then(rollsPage, press('.rz-ware form button')), rolled, { 390: [['.rz-answer', 1]], 1280: [['.rz-answer', 1]] }],
-    ['motto', motto, [], { 390: [['#gallery-motto', 1], ['#gallery-link1', 1]], 1280: [['#gallery-motto', 1], ['#gallery-link1', 1]] }],
+    ['motto', motto, [], { 390: [['.rz-facepicks > label', 1]], 1280: [['.rz-facepicks > label', 1]] }],
   ];
   for (const [name, reach, queries, per] of screens) {
     for (const [width, height] of [[390, 844], [1280, 650]]) {
@@ -210,8 +214,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
 
   // A refused page opens at its first wrong box: the reason and the box on the first screen.
   const refused = [
-    ['motto', then(motto, fill(wrongMotto), save), [], '#gallery-motto', '#rz-gallery-why'],
-    ['link', then(motto, fill(wrongLink), save), [], '#gallery-link3', '#rz-gallery-why'],
+    ['motto', then(motto, fill(wrongMotto), save), [], '#rz-page-motto', '#rz-page-why'],
+    ['link', then(motto, fill(wrongLink), save), [], '#rz-page-link3', '#rz-page-why'],
     ['colors', colors, [points], '#rz-colorname', '#rz-colorname-why'],
   ];
   const opensThere = async (who, page) => {
@@ -269,9 +273,9 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     check(`the rolls at ${width}, no scripts: a title`, (await bare.locator('.rz-answer h2').textContent()).startsWith('You Are '), true);
     await set(bare, ...calm);
     await bare.goto(base + GALLERY + '&op=profile');
-    await bare.fill('#gallery-motto', 'Hunt at dusk.');
+    await bare.fill('#rz-page-motto', 'Hunt at dusk.');
     await save(bare);
-    check(`the motto at ${width}, no scripts: saved`, await bare.locator('.rz-donenote').textContent(), 'Your motto and links are saved.');
+    check(`the motto at ${width}, no scripts: saved`, (await bare.locator('.rz-boardline').textContent()).trim(), 'Your page is saved.');
   }
   check('no message in the console, the Content Security Policy\'s among them', messages, []);
   fs.writeFileSync(out, JSON.stringify(steps));

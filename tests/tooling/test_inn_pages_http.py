@@ -22,6 +22,7 @@ import re
 import subprocess
 import threading
 import unittest
+import urllib.parse
 from contextlib import contextmanager
 
 import test_fight_page_http as fights
@@ -1017,22 +1018,30 @@ class InnPagesHttpTests(unittest.TestCase):
             dag = self.get(guest, 'runmodule.php?module=dag', "Dag Durnick's Table")
             link = re.search(r'<a class="rz-who-text" href="([^"]+)">', dag)[1]
             link = html.unescape(link)
-            self.assertIn(f'bio.php?char={wanted.acctid}&ret=runmodule.php%3Fmodule%3Ddag', link)
+            self.assertEqual(f'bio.php?char={wanted.acctid}', link)
+            left = (self.row(guest)['allowednavs'], self.row(guest)['restorepage'])
             status, _, bio = guest.request(link)
             self.assertEqual(200, status)
+            # A paper since maintenance task 98: its way back is the game, and that is Dag's table as it was left.
+            self.assertEqual(left, (self.row(guest)['allowednavs'], self.row(guest)['restorepage']))
             back = re.search(r'<a class="rz-wayout" href="([^"]+)"', bio)[1]
-            self.assertEqual('runmodule.php?module=dag', re.sub(r'[?&]c=[0-9-]+\Z', '', html.unescape(back)))
+            self.assertEqual('badnav.php', re.sub(r'[?&]c=[0-9-]+\Z', '', html.unescape(back)))
             self.page(guest.request(html.unescape(back)), 200, "Dag Durnick's Table")
         finally:
             self.query('DELETE FROM bounty WHERE target=?', [wanted.acctid])
 
     def test_a_made_up_address_leads_nowhere_new(self):
-        code = 'require "lib/return_links.php"; echo json_encode(array_map("resurrection_bio_return", ' + 'json_decode(' + json.dumps(json.dumps([
-            'runmodule.php?module=dag', 'runmodule.php?module=dag&op=finalize&x=1', 'runmodule.php?op=x&module=dag&c=2-101010', '/logd/runmodule.php?module=dag',
-            'runmodule.php?module=dagger', 'runmodule.php?xmodule=dag', 'runmodule.php?module=drinks', 'runmodule.php', 'https://example.com/runmodule.php?module=dag',
-            'runmodule.php?module=criersboard', 'dag.php?module=dag'])) + ',true)));'
-        dag, list_ = 'runmodule.php?module=dag', 'list.php'
-        self.assertEqual([dag, dag, dag, dag, list_, list_, list_, list_, list_, 'runmodule.php?module=criersboard', list_], json.loads(self.game(code)))
+        """An old address of a player's page had the page it came back to, ret. Since maintenance task 98 it opens the page, and whatever ret holds does nothing."""
+        guest, wanted = self.guest('DagMadeUp'), self.guest('DagNamed')
+        self.get(guest, 'runmodule.php?module=dag', "Dag Durnick's Table")
+        left = (self.row(guest)['allowednavs'], self.row(guest)['restorepage'])
+        for ret in ('runmodule.php?module=dag', 'runmodule.php?module=dag&op=finalize&x=1', 'runmodule.php?op=x&module=dag&c=2-101010', '/logd/runmodule.php?module=dag', 'runmodule.php?module=dagger', 'runmodule.php?xmodule=dag',
+                    'runmodule.php?module=drinks', 'runmodule.php', 'https://example.com/runmodule.php?module=dag', 'runmodule.php?module=criersboard', 'dag.php?module=dag'):
+            with self.subTest(ret=ret):
+                body = self.page(guest.request(f'bio.php?char={wanted.acctid}&ret=' + urllib.parse.quote(ret, safe='')), 200)
+                self.assertEqual('badnav.php', re.sub(r'[?&]c=[0-9-]+\Z', '', html.unescape(re.search(r'<a class="rz-wayout" href="([^"]+)"', body)[1])))
+                self.assertNotIn('runmodule.php', body[body.index('<main'):body.index('</main>')])
+                self.assertEqual(left, (self.row(guest)['allowednavs'], self.row(guest)['restorepage']))
 
     # A host's own ---------------------------------------------------------------------------------------------------
 

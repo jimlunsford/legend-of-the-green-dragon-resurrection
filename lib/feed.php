@@ -10,6 +10,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  *   tab, a count or an answer.
  * - A post is drawn by lib/post_view.php, a line is taken by lib/commentary.php's addcommentary() and its box is talkform()'s: this file has neither of its own.
  *   It has the page round them, and the way back from a press.
+ * - A player's page (lib/player_page.php, maintenance task 98) has the same posts of one player. What a press there leads to and what its script asks is here too,
+ *   by what $GLOBALS['resurrection_feed_page'] says the page is: a tab of the feed, or 'player'.
  * - Whom a player follows or blocks is theirs alone. On no tab does an address name a post, a reply or a player but the links on the names, which send no
  *   referrer: a press and the script's questions are POSTs, and where a press leads to is a tab, a page's number and a place that is the same whatever was
  *   pressed (RESURRECTION_FEED_AT). What to show there is kept in the session for that one page.
@@ -39,9 +41,6 @@ const RESURRECTION_FEED_BLOCKED = 'feed.php?op=blocked';
 /** The place a press opens the page at, the same whatever was pressed. */
 const RESURRECTION_FEED_AT = 'rz-feed-at';
 
-/** The end of a player's page's address where the feed leads to it (bio.php): a paper then, whose way back is the feed. */
-const RESURRECTION_FEED_BIO = '&from=feed';
-
 /** What the dead are told: over the tabs, and for a line or a reply written while they were alive. */
 const RESURRECTION_FEED_DEAD = [
     'box' => "The dead can read and like here. You can post once you're alive again.",
@@ -66,12 +65,37 @@ function resurrection_feed_asked(array $source): array {
     return ['tab' => $tab, 'page' => $number($source['page'] ?? null), 'players' => $tab === 'following' ? $number($source['players'] ?? null) : 1];
 }
 
+/** Whether this is a player's page, and not the feed itself. */
+function resurrection_feed_of_player(): bool {
+    return ($GLOBALS['resurrection_feed_page']['tab'] ?? '') === 'player';
+}
+
+/** The name of this page's form, its grants, its tokens and what a press did: the feed's, or a player's page's. */
+function resurrection_feed_name(): string {
+    return resurrection_feed_of_player() ? RESURRECTION_PLAYER_PAGE : RESURRECTION_FEED;
+}
+
+/** Where this page's forms go. */
+function resurrection_feed_posts_to(): string {
+    return resurrection_feed_of_player() ? RESURRECTION_PAGE_ADDRESS : RESURRECTION_FEED_ADDRESS;
+}
+
 /**
- * The address of a page of a tab.
+ * The page a press was made on, as its fields say: of the feed, or a player's.
  *
- * @param array{tab: string, page?: int, players?: int} $at
+ * @return array{tab: string, page: int, players: int, player?: int, show?: string, from?: string}
+ */
+function resurrection_feed_pressed(): array {
+    return resurrection_feed_of_player() ? resurrection_page_asked($_POST) : resurrection_feed_asked($_POST);
+}
+
+/**
+ * The address of a page of a tab, or of a player's page.
+ *
+ * @param array{tab: string, page?: int, players?: int, player?: int, show?: string, from?: string} $at
  */
 function resurrection_feed_url(array $at): string {
+    if ($at['tab'] === 'player') return resurrection_page_url($at);
     $address = $at['tab'] === 'blocked' ? RESURRECTION_FEED_BLOCKED : RESURRECTION_FEED_TABS[$at['tab']][1];
     foreach (['page', 'players'] as $pages) {
         if (($at[$pages] ?? 1) > 1) $address .= (str_contains($address, '?') ? '&' : '?') . $pages . '=' . $at[$pages];
@@ -82,10 +106,11 @@ function resurrection_feed_url(array $at): string {
 /**
  * What a form of the feed hands on, so that its press comes back to the tab and the page it was made on.
  *
- * @param array{tab: string, page: int, players: int} $at
+ * @param array{tab: string, page: int, players: int, player?: int, show?: string, from?: string} $at
  * @return array<string, string>
  */
 function resurrection_feed_fields(array $at): array {
+    if ($at['tab'] === 'player') return resurrection_page_fields($at);
     return ['tab' => $at['tab'], 'page' => (string)$at['page'], 'players' => (string)$at['players']];
 }
 
@@ -293,13 +318,13 @@ function resurrection_feed_public_line(string $what, int $id): void {
  * With $open every reply to the post is shown, and so they are where the line wouldn't show without.
  */
 function resurrection_feed_back(int $line = 0, bool $open = false): never {
-    $at = resurrection_feed_asked($_POST);
+    $at = resurrection_feed_pressed();
     $shown = 0;
     $all = 0;
     if ($line > 0 && $at['tab'] !== 'blocked') {
         $row = resurrection_post_seen($line);
         $post = $row === null ? $line : ((int)$row['parent'] ?: $line);
-        $where = resurrection_feed_where($at['tab'], $post);
+        $where = $at['tab'] === 'player' ? resurrection_page_where($at, $post) : resurrection_feed_where($at['tab'], $post);
         if ($where !== null) {
             $at['page'] = $where['page'];
             $shown = $where['post'] === $post ? $line : $where['post'];
@@ -317,7 +342,7 @@ function resurrection_feed_back(int $line = 0, bool $open = false): never {
 /**
  * What the next page of this session opens at, when it is this tab and page.
  *
- * @param array{tab: string, page: int, players: int} $at
+ * @param array{tab: string, page: int, players: int, player?: int, show?: string, from?: string} $at
  */
 function resurrection_feed_keep(array $at, int $line, int $all): void {
     global $session;
@@ -328,7 +353,7 @@ function resurrection_feed_keep(array $at, int $line, int $all): void {
  * What was kept for this page: the line it opens at and the post whose replies are all shown, 0 for none. It is kept on for the same page asked for
  * again, so that a reload shows the same.
  *
- * @param array{tab: string, page: int, players: int} $at
+ * @param array{tab: string, page: int, players: int, player?: int, show?: string, from?: string} $at
  * @return array{0: int, 1: int}
  */
 function resurrection_feed_opens(array $at): array {
@@ -434,23 +459,15 @@ function resurrection_feed_show(): never {
 
     output_notl('`0');
     // What the last press did stands where the page opens: over its post, and with none there, over the box.
-    $said = resurrection_feed_said();
-    $mark = "<span id='" . RESURRECTION_FEED_AT . "'></span>";
     $shown = false;
     $items = '';
     $told = [];
     foreach ($posts as $post) {
         $speaks = resurrection_feed_speaks($post['section'], $dead);
         $told[$post['id']] = resurrection_post_told($post['now'], $speaks);
-        $item = resurrection_post_item($post, $view, $speaks);
-        $own = "id='rz-line-" . $line . "'>";
-        if (!$shown && $line > 0 && str_contains($item, $own)) {
-            $shown = true;
-            $item = $said !== '' ? "<li class='rz-feed-said' id='" . RESURRECTION_FEED_AT . "'>" . $said . '</li>' . $item : str_replace($own, $own . $mark, $item);
-        }
-        $items .= $item;
+        $items .= resurrection_feed_opened(resurrection_post_item($post, $view, $speaks), $line, $shown);
     }
-    if (!$shown) rawoutput($mark . $said);
+    if (!$shown) rawoutput("<span id='" . RESURRECTION_FEED_AT . "'></span>" . resurrection_feed_said());
     resurrection_feed_box($dead);
     rawoutput(resurrection_talk_form(RESURRECTION_FEED, $at['page'], $all, resurrection_feed_fields($at)));
     resurrection_feed_tabs($at['tab']);
@@ -500,7 +517,7 @@ function resurrection_feed_blocked(array $at): never {
  * @return array<string, mixed>
  */
 function resurrection_feed_view(array $at, bool $dead): array {
-    return resurrection_post_view(RESURRECTION_FEED, true, false, '', RESURRECTION_FEED_ADDRESS, ['places' => resurrection_feed_places(), 'fields' => resurrection_feed_fields($at), 'dead' => $dead]);
+    return resurrection_post_view(RESURRECTION_FEED, RESURRECTION_PAGE_FROM['feed'], false, '', RESURRECTION_FEED_ADDRESS, ['places' => resurrection_feed_places(), 'fields' => resurrection_feed_fields($at), 'dead' => $dead]);
 }
 
 /** Whether the reader may answer what was said at a place: the living, where no module mutes them. Each place is asked once. */
@@ -522,11 +539,24 @@ function resurrection_feed_answered(array $posts, int $seen): array {
         [...resurrection_posts_reader(), ...$posts, resurrection_posts_reader()[0], $seen]), 'parent'));
 }
 
+/**
+ * A post's item where the page opens at it, or at a reply under it: what the last press did stands over it, and with nothing said the mark to open at stands at the line.
+ *
+ * @param bool $shown whether one was opened already; true once this one is
+ */
+function resurrection_feed_opened(string $item, int $line, bool &$shown): string {
+    $own = "id='rz-line-" . $line . "'>";
+    if ($shown || $line < 1 || !str_contains($item, $own)) return $item;
+    $shown = true;
+    $said = resurrection_feed_said();
+    return $said !== '' ? "<li class='rz-feed-said' id='" . RESURRECTION_FEED_AT . "'>" . $said . '</li>' . $item : str_replace($own, $own . "<span id='" . RESURRECTION_FEED_AT . "'></span>", $item);
+}
+
 /** What the last press here did, with the button that takes it back; '' for none. */
 function resurrection_feed_said(): string {
-    $said = resurrection_talk_said_taken(RESURRECTION_FEED);
+    $said = resurrection_talk_said_taken(resurrection_feed_name());
     if ($said === null) return '';
-    $button = $said['button'] === null ? '' : resurrection_post_button(['section' => RESURRECTION_FEED], $said['button'][0], resurrection_comment_attribute($said['button'][1]), sprintf(" class='%s'", resurrection_button_class()));
+    $button = $said['button'] === null ? '' : resurrection_post_button(['section' => resurrection_feed_name()], $said['button'][0], resurrection_comment_attribute($said['button'][1]), sprintf(" class='%s'", resurrection_button_class()));
     return "<div class='rz-boardline' role='status'><span>" . resurrection_comment_attribute($said['words']) . '</span>' . $button . '</div>';
 }
 
@@ -550,7 +580,7 @@ function resurrection_feed_box(bool $dead): void {
 /** The four tabs, the open one marked for a screen reader too. Replies has how many are new, as the button has. */
 function resurrection_feed_tabs(string $current): void {
     $html = '';
-    $new = resurrection_replies_new();
+    $new = resurrection_feed_new();
     foreach (RESURRECTION_FEED_TABS as $tab => [$words, $address]) {
         $count = $tab !== 'replies' || $new < 1 ? '' : "<span class='rz-badge' aria-hidden='true'>" . $new . "</span><span class='rz-sr'>, " . resurrection_comment_attribute((string)sprintf_translate('%s new', $new)) . '</span>';
         $html .= "<a class='button' href='" . $address . "'" . ($tab === $current ? " aria-current='page'" : '') . '><span>' . resurrection_comment_attribute((string)translate_inline($words)) . '</span>' . $count . '</a>';
@@ -559,14 +589,15 @@ function resurrection_feed_tabs(string $current): void {
 }
 
 /**
- * The list of the posts, with what its script needs: where it asks, by which tab and page, and how ages are said. It is there with no post in it too, so that the
- * first one comes in.
+ * The list of the posts, with what its script needs: where it asks, by which tab and page, of whose page and from where, and how ages are said. It is there with no
+ * post in it too, so that the first one comes in.
  *
- * @param array{tab: string, page: int, players: int} $at
+ * @param array{tab: string, page: int, players: int, player?: int, show?: string, from?: string} $at
  * @param array<int, string> $told what each post is like, by its number
  */
 function resurrection_feed_posts(array $at, string $items, array $told): string {
-    return "<ul class='rz-comments rz-posts' data-rz-talk='chatfeed.php' data-rz-feed='chatfeed.php' data-rz-feed-tab='" . $at['tab'] . "' data-rz-feed-page='" . $at['page'] . "' data-rz-feed-after='" . ($told === [] ? 0 : max(array_keys($told))) . "' data-rz-feed-limit='" . RESURRECTION_FEED_PAGE . "'"
+    return "<ul class='rz-comments rz-posts' data-rz-talk='chatfeed.php' data-rz-feed='chatfeed.php' data-rz-feed-tab='" . $at['tab'] . "' data-rz-feed-page='" . $at['page'] . "'"
+        . ($at['tab'] === 'player' ? " data-rz-feed-player='" . $at['player'] . "' data-rz-feed-from='" . $at['from'] . "'" : '') . " data-rz-feed-after='" . ($told === [] ? 0 : max(array_keys($told))) . "' data-rz-feed-limit='" . RESURRECTION_FEED_PAGE . "'"
         . resurrection_comment_ago_words() . resurrection_comment_feed_words((string)translate_inline('Refresh'), resurrection_feed_url($at), $told) . '>' . $items . '</ul>';
 }
 
@@ -592,7 +623,7 @@ function resurrection_feed_people(array $players, bool $blocked, array $view, ar
         $words = resurrection_comment_attribute((string)translate_inline($blocked ? 'Unblock' : 'Unfollow'));
         $rows[] = resurrection_player_row(['acctid' => $id, 'name' => (string)$player['name'], 'race' => $player['race'], 'line' => [],
             'do' => resurrection_post_button($view, ($blocked ? 'unblock:' : 'unfollow:') . $id, $words, " class='" . resurrection_button_class() . "' aria-label='" . $words . ' ' . resurrection_comment_attribute(resurrection_post_name($player)) . "'")]
-            + ($blocked ? [] : ['link' => 'bio.php?char=' . $id . RESURRECTION_FEED_BIO, 'quiet' => true]));
+            + ($blocked ? [] : ['link' => resurrection_page_address($id, RESURRECTION_PAGE_FROM['feed']), 'quiet' => true]));
     }
     $pager = '';
     foreach (['Next' => $players['page'] + 1, 'Previous' => $players['page'] - 1] as $words => $page) {
@@ -622,6 +653,9 @@ function resurrection_feed_story(): void {
  * New posts come in on the first page of Everyone and of Following; on every tab the posts shown keep their hearts, counts and replies. 'gone' are the named ones
  * that don't stand in this tab for this player, whatever the reason.
  *
+ * A player's page asks the same (maintenance task 98), with 'feed' as 'player', 'player', whose page it is, and 'from', where its way back leads: no post comes
+ * in there by itself.
+ *
  * @param array<mixed> $post the request's body
  * @param callable(int, string, array<string, string>): array{status: int, headers: array<string, string>, body: array<string, mixed>} $refuse
  * @param callable(array<string, mixed>): array{status: int, headers: array<string, string>, body: array<string, mixed>} $answer
@@ -629,20 +663,25 @@ function resurrection_feed_story(): void {
  */
 function resurrection_feed_answer(array $post, callable $refuse, callable $answer): array {
     global $session;
-    if (!is_string($post['feed'] ?? null) || !isset(RESURRECTION_FEED_TABS[$post['feed']])) return $refuse(400, 'Invalid request.', []);
-    $at = resurrection_feed_asked(['tab' => $post['feed'], 'page' => $post['page'] ?? null, 'players' => $post['players'] ?? null]);
+    $of = ($post['feed'] ?? null) === 'player';
+    if (!$of && (!is_string($post['feed'] ?? null) || !isset(RESURRECTION_FEED_TABS[$post['feed']]))) return $refuse(400, 'Invalid request.', []);
+    if ($of) require_once __DIR__ . '/player_page.php';
+    $at = $of ? resurrection_page_asked(['char' => $post['player'] ?? null, 'page' => $post['page'] ?? null, 'from' => $post['from'] ?? null])
+        : resurrection_feed_asked(['tab' => $post['feed'], 'page' => $post['page'] ?? null, 'players' => $post['players'] ?? null]);
+    if ($of && $at['player'] === 0) return $refuse(400, 'Invalid request.', []);
     $tab = $at['tab'];
+    $name = $of ? RESURRECTION_PLAYER_PAGE : RESURRECTION_FEED;
     $asked = resurrection_commentary_feed_asked($post);
     if ($asked === null) return $refuse(400, 'Invalid request.', []);
     ['all' => $all, 'after' => $after, 'posts' => $posts, 'open' => $open, 'told' => $told] = $asked;
-    if (!resurrection_talk_granted($all === null ? 'feed' : 'talk', RESURRECTION_FEED)) return $refuse(403, 'Not available.', []);
+    if (!resurrection_talk_granted($all === null ? 'feed' : 'talk', $name)) return $refuse(403, 'Not available.', []);
     if ($all === null) {
-        $wait = resurrection_commentary_feed_wait(RESURRECTION_FEED);
+        $wait = resurrection_commentary_feed_wait($name);
         if ($wait > 0) return $refuse(429, 'Too soon.', ['Retry-After' => (string)$wait]);
     }
     $dead = empty($session['user']['alive']);
     tlschema('commentary');
-    $view = resurrection_feed_view($at, $dead);
+    $view = $of ? resurrection_page_view($at, $dead, resurrection_page_pinned($at['player'])) : resurrection_feed_view($at, $dead);
     $rows = [];
     $more = false;
     if ($all === null && $at['page'] === 1 && in_array($tab, ['everyone', 'following'], true)) {
@@ -651,7 +690,7 @@ function resurrection_feed_answer(array $post, callable $refuse, callable $answe
         $more = count($new) > RESURRECTION_COMMENTARY_FEED_ROWS;
         if (!$more) $rows = $new;
     }
-    $there = resurrection_feed_there($tab, $posts);
+    $there = $of ? resurrection_page_there($at['player'], $posts) : resurrection_feed_there($tab, $posts);
     if ($all !== null && $there === []) return $refuse(404, 'Not available.', []);
     $hanging = resurrection_posts_hanging(array_values(array_unique([...array_map('intval', array_column($rows, 'commentid')), ...array_keys($there)])), $open);
     $came = [];
