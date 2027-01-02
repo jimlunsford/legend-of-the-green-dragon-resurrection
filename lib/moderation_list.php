@@ -384,10 +384,12 @@ function resurrection_moderation_dots(int $player, string $name, string $ban): s
 
 /**
  * Where "Cancel" in a row leads without a script: the page again, at that row. It has the counter that the menu's links have, for an address that is the page's own but for a # loads
- * nothing, and the box would stay open.
+ * nothing, and the box would stay open. It is allowed here, as it is made: the menu allows its own entries' addresses alone, each with the second it was made in.
  */
 function resurrection_moderation_at(string $address, string $id): string {
-    return $address . (str_contains($address, '?') ? '&' : '?') . resurrection_link_counter() . '#' . $id;
+    $link = $address . (str_contains($address, '?') ? '&' : '?') . resurrection_link_counter();
+    addnav('', $link);
+    return $link . '#' . $id;
 }
 
 /** "Take It Down", which opens on its box, with no script. $ask is resurrection_moderation_ask()'s. */

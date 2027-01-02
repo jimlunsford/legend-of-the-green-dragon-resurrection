@@ -278,6 +278,32 @@ class StaffsSideHttpTests(unittest.TestCase):
         found.feed(body)
         return found.forms
 
+    def test_cancel_without_a_script_goes_back_to_its_row(self):
+        """From both pages of Reported and from Players' Pages: its address answers at once with that page, the row there and every box closed, although the clock went on by a second between the rows and
+        the menu; and the page allows that address with the counter and no other. Until maintenance task 99's third follow-up only a menu's entry made in the same second allowed it."""
+        keeper, author = self.staff('SideCancels', COMMENTS | ACCOUNTS), self.someone('SideCancelled')
+        self.profile(author, motto='A motto.')
+        for n in range(26):
+            self.reports(self.says('inn', author, f'Line {n}.', 100 - n), (keeper.acctid, 'Why.'))
+        for address, count in (('moderate.php', 25), ('moderate.php?page=2', 1), (PAGES, 1)):
+            with self.subTest(address=address):
+                self.does('ticks')
+                body = self.show(keeper, address)
+                self.does()
+                made = [html.unescape(link) for link in re.findall(r'<a class="button" href="([^"]*)" data-rz-shut>Cancel</a>', body)]
+                self.assertEqual(count, len(made))
+                self.assertEqual({address}, {bare(link.split('#')[0]) for link in made})
+                links = {link.split('#')[0] for link in made}
+                counters = {re.search(r'c=[0-9-]+', link)[0] for link in links}
+                allowed = self.read(self.query('SELECT allowednavs FROM accounts WHERE acctid=?', [keeper.acctid])[0]['allowednavs'])
+                to, row = made[-1].split('#')
+                status, headers, back = keeper.request(to)
+                self.assertEqual((200, None), (status, headers.get('Location')))
+                self.assertEqual(links, {link for link in allowed if re.search(r'c=[0-9-]+|\Z', link)[0] in counters})
+                self.assertEqual('Moderation', words(re.search(r'<h1[^>]*>(.*?)</h1>', back, re.S)[1]))
+                self.assertEqual([False] * count, [shown['open'] for shown in items(back)])
+                self.assertRegex(back, rf'<li[^>]* id=["\']{row}["\']|<li id=["\']{row}["\']')
+
     def test_twenty_five_to_a_page(self):
         """25, 26 and 51 things: every one once, and a page past the last is the last."""
         keeper, author = self.staff('SidePager', COMMENTS), self.someone('SideOften')
@@ -363,7 +389,10 @@ class StaffsSideHttpTests(unittest.TestCase):
         keeper, wystan, teller = self.staff('SideTakes', COMMENTS | ACCOUNTS), self.someone('SideRude', name='`2Knight `&Wystan`0'), self.someone('SideTold')
         line = self.says('inn', wystan, 'Buy my `4swords`0, <b>you</b> fools.')
         self.reports(line, (teller, 'Selling.'))
+        # The clock goes on by a second between the rows and the menu, which Cancel's address has nothing to do with.
+        self.does('ticks')
         [row] = items(self.show(keeper, 'moderate.php'))
+        self.does()
         self.assertEqual((False, {'parts': {}, 'why': REASON, 'ban': False, 'wrong': []}), (row['open'], boxes(row['ask'])))
         self.assertRegex(row['ask'], rf"<label for='rz-line-{line}-why'>Why\? The player reads this\.</label><input class='input' type='text' id='rz-line-{line}-why' name='why' maxlength='255'")
         self.assertIn('Ban them for 3 days too', words(row['ask']))

@@ -35,11 +35,13 @@ ROOT = Path(__file__).resolve().parents[2]
 RECORD = ROOT / 'tests' / 'fixtures' / 'talk-maintenance-96.json'
 ROWS = ROOT / 'tests' / 'fixtures' / 'rows-1eab5f5.json'
 MODULE = 'resurrectionmoderationfixture'
-HOOKS = ('moderate', 'blockcommentarea', 'collapse{', 'viewcommentary', '}collapse', 'insertcomment')
+HOOKS = ('moderate', 'blockcommentarea', 'collapse{', 'viewcommentary', '}collapse', 'insertcomment', 'everyfooter')
 CODE = r"""<?php
 function NAME_getmoduleinfo(){return ['name'=>'Moderation Fixture','version'=>'1','author'=>'Tests','category'=>'Tests'];}
 function NAME_dohook($hook,$args){
 	$does = explode(' ', (string)getsetting('fixture_mode_does', ''));
+	// Between the page's own part and the menu: the next second begins (the menu's links have the time in them).
+	if ($hook==='everyfooter') { if (in_array('ticks', $does, true)) for ($now = time(); time() === $now;) usleep(1000); return $args; }
 	if ($hook==='moderate' && in_array('places', $does, true)) { $args['rzfixture'] = '`4The <b>Fixture</b>`0 & Co'; $args['no place!'] = 'Cannot be one'; }
 	if (in_array('writes', $does, true)) file_put_contents((string)getsetting('fixture_mode_file', ''), json_encode([$hook, $hook==='moderate' ? array_keys($args) : $args], JSON_INVALID_UTF8_SUBSTITUTE) . "\n", FILE_APPEND);
 	if ($hook==='blockcommentarea' && in_array('closes', $does, true) && $args['section'] === (string)getsetting('fixture_mode_closed', '')) $args['block'] = 'yes';

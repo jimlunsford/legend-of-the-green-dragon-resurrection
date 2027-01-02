@@ -224,6 +224,23 @@ const holds = (step, found) => check(step, found, true);
     check('without scripts: "Take It Down" opens its box', await words(page, `${garrick} .rz-modacts :is(summary, button, a)`), ['Take It Down', 'Cancel']);
     await go(page, `${garrick} .rz-modask a`);
     check('without scripts: Cancel leads to the page as it was', [here(page).replace(/\?c=[0-9-]+$/, ''), await page.$eval(`${garrick} .rz-modopen`, (d) => d.open), await page.isVisible(`${garrick} button:text-is("Keep It")`)], ['moderate.php', false, true]);
+    // Back at the row, by the address it has, without a way round: on Reported the last row, on Players' Pages too.
+    for (const [tab, name] of [['reported', 'Yeoman Corwin'], ['pages', 'Yeoman Rowan']]) {
+      const at = `${row(name)}:has(.rz-modopen)`;
+      await page.goto(base + TABS[tab]);
+      const id = await page.$eval(at, (li) => li.id);
+      await page.click(`${at} .rz-modopen > summary`);
+      const answers = [];
+      const note = (r) => { if (r.request().isNavigationRequest()) answers.push(r.status()); };
+      page.on('response', note);
+      // Without the header that lets every request of the crawl through: the game itself has to allow the address.
+      await page.context().setExtraHTTPHeaders({});
+      await go(page, `${at} .rz-modask a`);
+      await page.context().setExtraHTTPHeaders({ 'X-Crawl-Acct': '1' });
+      page.off('response', note);
+      check(`without scripts: Cancel leaves the staff member at the row, ${tab}`, [answers, here(page).replace(/[?&]c=[0-9-]+$/, ''), page.url().split('#')[1] === id, await page.$eval(at, (li) => { const r = li.getBoundingClientRect(); return scrollY > 0 && r.top >= 0 && r.bottom <= innerHeight; }), await page.$eval(`${at} .rz-modopen`, (d) => d.open)], [[200], TABS[tab], true, true, false]);
+    }
+    await page.goto(base + TABS.reported);
     await page.click(`${garrick} .rz-moddots > summary`);
     check('without scripts: the dots', await words(page, `${garrick} .rz-post-menu a`), ['Their Page', 'Their Account', 'Ban']);
     await page.goto(base + TABS.reported);
