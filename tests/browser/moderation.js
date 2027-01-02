@@ -7,8 +7,8 @@ const path = require('path');
 const [base, out] = process.argv.slice(2);
 const SHOTS = process.env.RZ_SHOTS || '';
 const WIDTHS = [320, 390, 768, 1366];
-// The parts to run: the widths, "keys" and "bare"; all of them unless RZ_PARTS names some. Each can have a game of its own, so they can run at the same time.
-const parts = process.env.RZ_PARTS ? process.env.RZ_PARTS.split(',') : [...WIDTHS.map(String), 'keys', 'bare'];
+// The parts to run: the widths, "bar", "keys" and "bare"; all of them unless RZ_PARTS names some. Each can have a game of its own, so they can run at the same time.
+const parts = process.env.RZ_PARTS ? process.env.RZ_PARTS.split(',') : [...WIDTHS.map(String), 'bar', 'keys', 'bare'];
 const TABS = { reported: 'moderate.php', said: 'moderate.php?op=said', pages: 'moderate.php?op=pages', record: 'moderate.php?op=audit' };
 const steps = [];
 const check = (step, found, wanted) => { steps.push({ step, ok: JSON.stringify(found) === JSON.stringify(wanted), found }); if (process.env.RZ_LOUD) { const { ok } = steps[steps.length - 1]; console.error(ok ? 'ok  ' : 'FAIL', Math.round(process.uptime()), step, ok ? '' : JSON.stringify(found)); } };
@@ -58,6 +58,12 @@ const holds = (step, found) => check(step, found, true);
       holds(n(`${tab}: nothing is wider than the page`), await fits(page));
       if (phone) check(n(`${tab}: every control is a target of 44px`), await small(page), []);
     }
+    // Two lines ticked, as in the drawing.
+    await page.goto(base + TABS.said);
+    for (const words of ['WWW dot cheap', 'Ask me.']) await page.check(`.rz-mrow:has-text("${words}") input`);
+    await shot(page, `said-ticked-${width}`);
+    holds(n('said, two lines ticked: nothing is wider than the page'), await fits(page));
+    if (phone) check(n('said, two lines ticked: every control is a target of 44px'), await small(page), []);
     check(n('the tabs: two and two on a phone, in a line on a desktop'), await page.$$eval('.rz-modtabs a', (all) => new Set(all.map((a) => Math.round(a.getBoundingClientRect().top))).size), phone ? 2 : 1);
     // What opens in a row, a line's and a page's, both at once.
     await page.goto(base + TABS.reported);
@@ -142,6 +148,71 @@ const holds = (step, found) => check(step, found, true);
     await go(page, `${row('Knight Wystan')} >> nth=0 >> button`);
     check('"Put It Back"', await words(page, '.rz-donenote'), ['Back in its place. A letter tells Knight Wystan.']);
     await page.context().close();
+  }
+
+  // Everything Said's bar, with more lines than a screen holds: the box that asks why stands in it, in sight, as soon as a line is ticked.
+  if (parts.includes('bar')) {
+    const LINES = TABS.said + '&area=waiting', TICK = '.rz-mrow input[type=checkbox]';
+    for (const [width, scripts] of [[320, true], [320, false], [390, true], [390, false], [1366, true], [1366, false]]) {
+      const page = await open(width, { javaScriptEnabled: scripts }), n = (step) => `the bar at ${width}${scripts ? '' : ', without scripts'}: ${step}`;
+      // Where the box and the buttons stand on the screen, and whether anything lies over them.
+      const bar = () => page.evaluate(() => {
+        const seen = (e) => { if (!e || !e.checkVisibility()) return null; const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { top: r.top, bottom: r.bottom, width: r.width, whole: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && (at === e || e.contains(at)) }; };
+        const box = seen(document.querySelector('#rz-why')), label = seen(document.querySelector('label[for=rz-why]')), buttons = [...document.querySelectorAll('.rz-ssave button')].map(seen);
+        return { box: box && box.whole, label: label && label.whole, buttons: buttons.map((b) => b.whole), row: new Set(buttons.map((b) => Math.round(b.top))).size === 1, over: box && box.bottom <= Math.min(...buttons.map((b) => b.top)), narrow: box && box.width <= 640 };
+      });
+      const all = { box: true, label: true, buttons: [true, true], row: true, over: true, narrow: true }, none = { box: null, label: null, buttons: [true, true], row: true, over: null, narrow: null };
+      // At 320 the two buttons may stand one over the other.
+      const stands = async () => { const found = await bar(); return width === 320 ? { ...found, row: true } : found; };
+      // Whether what has the focus is behind the bar, or off the screen.
+      const behind = () => page.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(); return e.closest('.rz-ssave') ? r.bottom > innerHeight + 1 : e.closest('form')?.querySelector('.rz-ssave') ? r.bottom > document.querySelector('.rz-ssave').getBoundingClientRect().top + 1 || r.top < -1 : false; });
+      await page.goto(base + LINES);
+      check(n('25 lines of 36 are on the page'), await page.$$eval(TICK, (all) => all.length), 25);
+      check(n('with nothing ticked the box is not there'), await stands(), none);
+      const low = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().height));
+      await page.check(`${TICK} >> nth=0`);
+      check(n('the first line ticked: the box over the buttons, on the screen'), await stands(), all);
+      await shot(page, `bar-${width}${scripts ? '' : '-bare'}`);
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `bar-${width}${scripts ? '' : '-bare'}-screen.png`) });
+      holds(n('nothing is wider than the page'), await fits(page));
+      if (width <= 600) check(n('every control is a target of 44px'), await small(page), []);
+      // Through every line, back and forth, by the keyboard: the box of the line, its name and its Ban.
+      const hidden = [], through = await page.$$eval('.rz-mrows a, .rz-mrows input', (all) => all.length) + 3;
+      await page.focus(`${TICK} >> nth=0`);
+      for (const key of ['Tab', 'Shift+Tab']) for (let i = 0; i < through; i += 1) { await page.keyboard.press(key); if (await behind()) hidden.push(`${key} ${i}`); }
+      check(n('what gets the focus is never behind it'), hidden, []);
+      if (scripts) {
+        // A line at the very edge of the low bar, ticked with the mouse: the bar grows, and the line stays over it.
+        await page.uncheck(`${TICK} >> nth=0`);
+        const line = '.rz-mrow >> nth=12';
+        await page.$eval(line, (li) => scrollBy({ top: li.getBoundingClientRect().bottom - document.querySelector('.rz-ssave').getBoundingClientRect().top, behavior: 'instant' }));
+        const at = await page.$eval('.rz-mrow:nth-of-type(13) .rz-comment-text', (e) => { const r = e.getBoundingClientRect(); return [r.x + 4, r.y + 6]; });
+        await page.mouse.click(...at);
+        check(n('a line ticked at its edge stays in sight'), await page.$eval('.rz-mrow:has(:checked)', (li) => li.getBoundingClientRect().bottom <= document.querySelector('.rz-ssave').getBoundingClientRect().top + 1), true);
+        for (let i = 0; i < 12; i += 1) await page.check(`${TICK} >> nth=${i}`);
+        await page.uncheck(`${TICK} >> nth=12`);
+        check(n('twelve ticked'), [await words(page, '.rz-ssave button'), await stands()], [['Take Down 12', 'Take Down and Ban'], all]);
+        holds(n('twelve ticked: nothing is wider than the page'), await fits(page));
+        for (let i = 1; i < 12; i += 1) await page.uncheck(`${TICK} >> nth=${i}`);
+      }
+      await page.uncheck(`${TICK} >> nth=0`);
+      check(n('unticked again it is gone, and the bar is as it was'), [await stands(), await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().height))], [none, low]);
+      await page.check(`${TICK} >> nth=0`);
+      await page.fill('#rz-why', '');
+      await go(page, `.rz-ssave button >> nth=0`);
+      check(n('an empty reason: the box is there with what is wrong, and the line ticked'), [await stands(), await words(page, '.rz-ssave .rz-modwrong'), await page.$$eval(`${TICK}:checked`, (all) => all.length)], [all, ['Say why. The player reads this.'], 1]);
+      holds(n('what is wrong is on the screen'), await page.$eval('#rz-why-wrong', (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `bar-refused-${width}${scripts ? '' : '-bare'}-screen.png`) });
+      hidden.length = 0;
+      await page.focus(`${TICK} >> nth=0`);
+      for (let i = 0; i < through; i += 1) { await page.keyboard.press('Tab'); if (await behind()) hidden.push(`Tab ${i}`); }
+      check(n('refused: what gets the focus is never behind it'), hidden, []);
+      await page.uncheck(`${TICK} >> nth=0`);
+      check(n('refused, and nothing ticked: it stays there'), await stands(), all);
+      await page.click('.rz-srefused a');
+      check(n('the way to it from the top'), [await page.evaluate(() => document.activeElement.id), await stands()], ['rz-why', all]);
+      await page.context().close();
+    }
   }
 
   if (parts.includes('bare')) {

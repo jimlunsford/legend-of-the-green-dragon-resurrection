@@ -2690,9 +2690,14 @@ something else when it was reported 'When it was reported the motto said: "..."'
 - **The talk** is one list in the order it was said, the newest last, 25 lines a page, "Older" and "Newer" under it. A row is the chat's own, all of it the label of its box, 68px tall or more, on `--raised` while it is ticked: the box, 22px, then
   the portrait, the name in `--accent` for one's own, the time and the place, `--muted`, 15px, and under them the words, 17px. On one place's
   page the place isn't said. The name leads to the player's page. "Ban", for the Accounts
-  flag, at the end of the first line, leads to the ban form with the line as its reason.
-- **The box that asks why**, the same words and the same line as above (before: a ban's reason alone, "A ban lasts 3 days. The player reads this reason:", and only for the Accounts flag).
-- **The bar** is the save of ticked rows: "Take Down", with a script "Take Down 2", and "Take Down and Ban" for the Accounts flag (before: "Delete" and "Delete and Ban"); on a phone each is as wide as its words need.
+  flag, at the end of the first line, leads to the ban form with the line as its reason, as plain text: a clan's tag is `<EMBER>` before the name.
+- **The box that asks why**, the same words and the same line as above (before: a ban's reason alone, "A ban lasts 3 days. The player reads this reason:", and only for the Accounts flag), stands in the
+  bar (`.rz-mreason`, `resurrection_staff_save()`'s `$over`), on a row of its own over the buttons and at most 640px wide. It is there while a line is ticked, and after a press that was refused for its
+  reason, with what is wrong under it; with nothing ticked the bar is the buttons alone. The stylesheet does it (`:has()`), so it holds with no script, and a browser without `:has()` shows it always.
+  (Until the task's follow-up it stood under the last row, and with a long list nobody saw what the letter would say.)
+- **The bar** is the save of ticked rows: "Take Down", with a script "Take Down 2", and "Take Down and Ban" for the Accounts flag (before: "Delete" and "Delete and Ban"); on a phone each is as wide as its words need, and with lines ticked their words are 16px, so that "Take Down 12"
+  and "Take Down and Ban" stand in one row down to 375px wide; narrower, one over the other. What gets the focus scrolls clear of the bar with the box in it (`scroll-padding-bottom`), and a line ticked at the
+  bar's edge with the mouse is brought over it by the script, since the bar grows.
 - **After a press** the same place and the same page of it. Nothing ticked: it says so. Without a reason: 400, the ticks as they were, what is wrong under the box and a link to it at the top.
 - **"Say Something as Staff"**: the talk's own form, with a choice of place on "Every Place". Then, there, one line
   on where the clan halls' and the petitions' talk is.

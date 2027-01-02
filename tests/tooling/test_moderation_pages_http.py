@@ -733,6 +733,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
                 self.assertEqual([(n, n in ticked) for n in shown], [(line['id'], line['ticked']) for line in lines(body)], 'the lines the form was made of')
                 self.assertRegex(content(body), r"<p class='rz-form-refused rz-srefused' role='alert'>Nothing was taken down and nobody was banned\. Look at: <a href=\"#rz-why\"><span>Why</span>\.</a></p>")
                 box = re.search(r"<div class='rz-field rz-mreason'>.*?</div>", body, re.S)[0]
+                self.assertIn("<div class='rz-ssave rz-ssave-two'>" + box + "<button type='submit'", body, 'in the bar')
                 self.assertIn("aria-invalid='true' aria-describedby='rz-why-wrong'", box)
                 self.assertIn(f"<p id='rz-why-wrong' class='rz-modwrong'>{why}</p>", box)
                 self.assertEqual(REASON if typed is None else typed, self.form(body, address)['why'])
@@ -744,6 +745,44 @@ class ModerationPagesHttpTests(unittest.TestCase):
         self.assertEqual(['2 lines are taken down. A letter tells Page ModeReasoned why. Page ModeReasoned is banned for 3 days.'], done(body))
         self.assertEqual(['Taken down. A letter tells Page ModeReasoned why.'], done(self.delete(keeper, 'inn', 0, made[30], why='é' * 255)))
 
+    def test_the_reason_stands_in_the_bar(self):
+        """The box that asks why is the bar's own, over its buttons, so that it is in sight with them however long the list is: for who may ban, and for who may not. No other form's bar has it, and
+        the stylesheet hides it only while nothing is ticked and nothing is wrong, by a rule that a browser without :has() drops."""
+        author = self.someone('ModeBarred')
+        for n in range(30):
+            self.says('inn', author, f'Line {n}.', 100 - n)
+        box = ("<div class='rz-field rz-mreason'><label for='rz-why'>Why? The player reads this.</label>"
+               f"<input type='text' name='why' id='rz-why' maxlength='255' autocomplete='off' value=\"{html.escape(REASON)}\"></div>")
+        take = "<button type='submit' class='button rz-button-primary' data-rz-ticked=\"Take Down %s\" data-rz-once>Take Down</button>"
+        for login, flags, two, beside in (('ModeBarBans', COMMENTS | ACCOUNTS, ' rz-ssave-two', "<button type='submit' class='button' name=\"delnban\" value=\"1\" data-rz-once>Take Down and Ban</button>"), ('ModeBarPlain', COMMENTS, '', '')):
+            with self.subTest(beside=beside != ''):
+                body = self.show(self.staff(login, flags), listed('inn'))
+                self.assertEqual(25, len(lines(body)))
+                self.assertIn(f"</ul><div class='rz-ssave{two}'>{box}{take}{beside}</div></form>", re.sub(r'&#0?39;', '&#x27;', re.sub(r'(?<=</ul>)\s+(?=<div)', '', body)))
+                self.assertEqual(1, body.count('rz-mreason'))
+        staff = (ROOT / 'assets' / 'ui' / 'staff.css').read_text()
+        self.assertIn('\nform:not(:has(input[type="checkbox"]:checked)) > .rz-ssave > .rz-mreason:not(:has([aria-invalid])) { display: none; }\n', staff)
+        self.assertEqual(1, len(re.findall(r'rz-mreason[^{}]*\{[^{}]*display: none', staff)))
+
+    def test_the_reason_a_ban_is_filled_in_with_is_plain_text(self):
+        """"Ban" beside a line of somebody in a clan, on Everything Said and among the dots of Reported: their tag is <EMBER> in the address and in the form, which escapes it once (&lt;EMBER&gt; as
+        letters until maintenance task 99's follow-up: 1.1.2's sentence has the two signs as markup); what the player typed is as they typed it, a typed "&lt;" among it."""
+        clan = self.clan('Ember of the North', 'EMBER')
+        author, keeper = self.someone('ModeEmber', name='`2Yeoman `&Ember`0', clanid=clan, clanrank=20), self.staff()
+        cases = [('Write &lt;b&gt; & <b>, `4not`0 &amp;lt;.', '<EMBER> Yeoman Ember says, "Write &lt;b&gt; & <b>, not &amp;lt;."'), (':draws a &lt;.', '<EMBER> Yeoman Ember draws a &lt;.'), (':`3growls, "`#&lt;EMBER&gt;`3"', '<EMBER> Yeoman Ember growls, "&lt;EMBER&gt;"')]
+        for n, (said, reason) in enumerate(cases):
+            with self.subTest(said=said):
+                line = self.says('inn', author, said, 30 - n)
+                self.query("INSERT INTO commentary_reports (commentid,reporter,reason,reportdate,closed) VALUES (?,?,'',NOW(),0)", [line, keeper.acctid])
+                ban = f'user.php?op=setupban&userid={author}&reason=' + urllib.parse.quote(reason, safe='')
+                body = self.show(keeper, SAID)
+                self.assertEqual([ban], [row['ban'] for row in lines(body) if row['id'] == line])
+                [row] = re.findall(r"(?s)<li id=[\"']rz-line-" + str(line) + r"[\"'].*?<ul class='rz-post-menu'>.*?</ul>", self.show(keeper, 'moderate.php'))
+                self.assertEqual([ban], [bare(link) for link in re.findall(r'href="([^"]+)"', row) if 'op=setupban' in link])
+                form = self.page(keeper.request(ban), 200, 'Ban Yeoman Ember')
+                [box] = re.findall(r'<input[^>]*id=["\']ban-reason["\'][^>]*>', form)
+                self.assertIn(html.escape(reason), box)
+                self.assertEqual(reason, html.unescape(re.search(r'value=(["\'])(.*?)\1', box)[2]))
     def test_taking_a_line_down_asks_for_the_place_it_was_said_in(self):
         """Whose a clan hall's line and a petition's are, for "Take Down" and "Take Down and Ban" on Everything Said, which keeps to the places it offers, and for
         the "Take It Down" in a post's dots on any page ("Del" until maintenance task 96, "Delete" until task 99), which asks for the place before it asks why. A press with one line
@@ -1437,6 +1476,9 @@ class ModerationPagesHttpTests(unittest.TestCase):
                                   (r'mod([-\[])\d+', r'mod\1N'), (r"(?:datetime|title)='[0-9][^']*'", 'WHEN'), (r'\?v=[0-9a-f]{12}', ''), (r'(?<=value="|value=\')\d+(?=["\'])', 'N'), (r'(criersboard-reply-[a-z]+-)\d+', r'\1N')):
                 markup = re.sub(pattern, name, markup)
             board = address.startswith('runmodule.php')
+            # The board's own lists have no Ban.
+            markup, tags = re.subn(r'(?<=&amp;reason=)%3CMODE%3E%20', '%26lt%3BMODE%26gt%3B%20', markup)
+            self.assertEqual((markup.count('%26lt%3BMODE'), True), (tags, board or tags > 0))
             markup = self.before98(markup, BOARD.split('&')[0] if board else at, amp='&amp;' if board else '&')
             self.assertIn('bio.php', markup)
             found[re.sub(r'id=\d+', 'id=N', at)] = markup
@@ -1444,7 +1486,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
 
     def test_the_moderators_lists_and_the_boards_are_byte_for_byte_as_they_were(self):
         """A post is drawn by lib/post_view.php since maintenance task 96; these lists keep the chat's old row. tests/fixtures/rows-1eab5f5.json has a hash of each, made by this test on
-        the code before that task."""
+        the code before that task. The reason in Ban's address has the clan's tag as <MODE> since maintenance task 99's follow-up, and it alone is read back as it was, &lt;MODE&gt;."""
         found = {page: {'length': len(rows), 'sha256': hashlib.sha256(rows.encode()).hexdigest()} for page, rows in self.rows().items()}
         kept = json.loads(ROWS.read_text())['pages']
         # The record has rows of its own since maintenance task 99, held below; the fixture's sixth is what it had.

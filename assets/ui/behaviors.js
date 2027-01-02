@@ -180,6 +180,13 @@
     button.textContent = button.getAttribute(count > 0 ? 'data-rz-ticked' : 'data-rz-label').replace('%s', String(count));
   }
 
+  // A tick can make the bar at the foot of the form taller, by the box that asks why: what was ticked stays in sight over it.
+  function keepOverBar(box) {
+    var bar = box.checked && box.form && box.form.querySelector('.rz-mreason') && box.form.querySelector('.rz-ssave');
+    var row = box.closest('li');
+    if (bar && row && row.getBoundingClientRect().bottom > bar.getBoundingClientRect().top) { row.scrollIntoView({ block: 'nearest' }); }
+  }
+
   // A page restored from the back/forward cache gets its busy forms back, and its form that goes once.
   window.addEventListener('pageshow', function (e) {
     // The browser may have ticked again what was ticked before.
@@ -198,7 +205,7 @@
     var target = e.target;
     if (!target || target.nodeType !== 1) { return; }
     if (target.hasAttribute('data-rz-autosubmit') && target.form) { target.form.submit(); }
-    if (target.type === 'checkbox') { countTicked(target.form); }
+    if (target.type === 'checkbox') { countTicked(target.form); keepOverBar(target); }
   });
 
   // previewfield() in lib/forms.php: 1.1.2's previewtext<name>() for each field, the same output.

@@ -563,7 +563,7 @@ function resurrection_moderation_everything(array $places, string $area, int $pa
 }
 
 /**
- * The talk, a form: its rows, the box that asks why, the bar with "Take Down" and "Take Down and Ban", and the pages.
+ * The talk, a form: its rows, the bar with the box that asks why, "Take Down" and "Take Down and Ban", and the pages.
  * @param array{ticked: list<int>, from: int|null, why: string, wrong: string}|null $refused
  */
 function resurrection_moderation_talk(string $area, int $page, ?array $refused): void {
@@ -612,9 +612,10 @@ function resurrection_moderation_talk(string $area, int $page, ?array $refused):
         rawoutput('</ul>');
         foreach ($sections as $unused) modulehook('}collapse');
         [$told, $wrong] = resurrection_moderation_wrong('rz-why', $refused['wrong'] ?? '');
-        rawoutput("<div class='rz-field rz-mreason'><label for='rz-why'>" . resurrection_admin_text((string)translate_inline('Why? The player reads this.')) . '</label>'
-            . "<input type='text' name='why' id='rz-why' maxlength='" . RESURRECTION_TAKE_DOWN_LETTERS . "' autocomplete='off' value=\"" . resurrection_admin_text($refused['why'] ?? (string)translate_inline(RESURRECTION_TAKE_DOWN_WHY)) . '"' . $told . '>' . $wrong . '</div>'
-            . resurrection_staff_save((string)translate_inline('Take Down'), (string)translate_inline('Take Down %s'), $bans ? [(string)translate_inline('Take Down and Ban'), 'delnban'] : null) . '</form>');
+        // In the bar, so that nobody sends a letter whose words they never saw: the stylesheet shows it while a line is ticked, and where something is wrong with it.
+        $asks = "<div class='rz-field rz-mreason'><label for='rz-why'>" . resurrection_admin_text((string)translate_inline('Why? The player reads this.')) . '</label>'
+            . "<input type='text' name='why' id='rz-why' maxlength='" . RESURRECTION_TAKE_DOWN_LETTERS . "' autocomplete='off' value=\"" . resurrection_admin_text($refused['why'] ?? (string)translate_inline(RESURRECTION_TAKE_DOWN_WHY)) . '"' . $told . '>' . $wrong . '</div>';
+        rawoutput(resurrection_staff_save((string)translate_inline('Take Down'), (string)translate_inline('Take Down %s'), $bans ? [(string)translate_inline('Take Down and Ban'), 'delnban'] : null, null, '', $asks) . '</form>');
     }
     modulehook('insertcomment', ['section' => $section]);
     $pager = [];

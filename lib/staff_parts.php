@@ -100,12 +100,13 @@ function resurrection_staff_refused(string $why, array $boxes = []): string {
  * with a %s for how many ("2 changes not saved"; data-rz-changes on the form, assets/ui/showform.js).
  *
  * $said (maintenance task 82b) are a few words that stand beside the button, what to know before it is pressed.
+ * $over (maintenance task 99) is markup that stands in the bar over its buttons: what the press asks for first.
  * @param array{0: string, 1: string}|null $beside
  * @param array{0: string, 1: string, 2: string}|null $counts
  */
-function resurrection_staff_save(string $label, string $ticked = '', ?array $beside = null, ?array $counts = null, string $said = ''): string {
+function resurrection_staff_save(string $label, string $ticked = '', ?array $beside = null, ?array $counts = null, string $said = '', string $over = ''): string {
     $once = $ticked === '' ? '' : resurrection_button_once();
-    return "<div class='rz-ssave" . ($beside === null ? '' : ' rz-ssave-two') . "'><button type='submit' class='" . resurrection_button_class(true) . "'" . ($ticked === '' ? '' : ' data-rz-ticked="' . resurrection_admin_text($ticked) . '"') . $once . '>'
+    return "<div class='rz-ssave" . ($beside === null ? '' : ' rz-ssave-two') . "'>" . $over . "<button type='submit' class='" . resurrection_button_class(true) . "'" . ($ticked === '' ? '' : ' data-rz-ticked="' . resurrection_admin_text($ticked) . '"') . $once . '>'
         . resurrection_admin_text($label) . '</button>' . ($beside === null ? '' : "<button type='submit' class='button' name=\"" . resurrection_admin_text($beside[1]) . '" value="1"' . $once . '>' . resurrection_admin_text($beside[0]) . '</button>')
         . ($counts === null ? '' : '<p class="rz-ssave-said" data-rz-changes-said data-rz-none="' . resurrection_admin_text($counts[0]) . '" data-rz-one="' . resurrection_admin_text($counts[1]) . '" data-rz-many="' . resurrection_admin_text($counts[2]) . '" aria-live="polite" hidden></p>') . ($said === '' ? '' : '<p class="rz-ssave-said">' . resurrection_admin_text($said) . '</p>') . '</div>';
 }

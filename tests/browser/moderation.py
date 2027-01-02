@@ -5,13 +5,16 @@
   of 44px on the phones, and no message in the console.
 - "Take It Down" opened with Enter, its box with the focus, closed by Cancel with the focus back; the dots gone through with Tab and closed with Escape; a press that is refused, with
   what was typed and ticked kept; "Take Down 2"; "Keep It", "Put It Back" and "Let Them Write Again".
+- Everything Said's bar on a page of 25 lines, at 320 and 390x844 and 1366x900, with a script and without: with nothing ticked no box that asks why; with the first line ticked the
+  box and both buttons on the screen, the buttons in one row (at 320 they may stand one over the other); nothing that gets the focus behind it; and the box with what is wrong after
+  an empty reason. Its 36 lines are there when that part is run.
 - The same without scripts.
 
 CI has no browser, so this is a local check, not a test (CLAUDE.md, "No test may skip in CI"); the result goes in the task's evidence doc. What the pages say is in
 tests/tooling/test_staffs_side_http.py. It needs what tests/browser/tap_targets.py needs and uses its harness (tests/browser/moderation.js looks). With RZ_SHOTS, a folder,
 it leaves a picture of each page there.
 
-    python3 tests/browser/moderation.py [--tree DIR] [--out FILE] [--parts 320,390,768,1366,keys,bare]
+    python3 tests/browser/moderation.py [--tree DIR] [--out FILE] [--parts 320,390,768,1366,bar,keys,bare]
 
 Each part can run alone, on a database of its own, so they can run at the same time.
 
@@ -71,6 +74,11 @@ db_query('INSERT INTO moderatedcomments (moderator,moddate,comment,commentid,aut
 db_query('INSERT INTO moderatedcomments (moderator,moddate,comment,commentid,author,byauthor) VALUES (1,?,?,9003,?,0)', true, [$ago(4000),$copy(9003,'gardens','Linnet','Farmgirl','An old one, from before anybody said why.',4100),$who['Linnet']]);
 """
 
+# For "bar": lines enough to fill a page of 25 and begin a second, at a place of their own.
+MANY = r"""
+for ($n = 1; $n <= 36; $n++) $says('waiting', $n % 2 ? 'Rowan' : 'Linnet', "Line $n of many, said while we wait.", 900 - $n);
+"""
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
@@ -80,7 +88,7 @@ def main():
     args = parser.parse_args()
     os.environ['RZ_PARTS'] = args.parts
     out = args.out or os.path.join(tempfile.gettempdir(), 'rz-moderation.json')
-    steps = tap_targets.crawl(Path(args.tree).resolve(), 390, out, crawler=CRAWLER, seed=SEED)
+    steps = tap_targets.crawl(Path(args.tree).resolve(), 390, out, crawler=CRAWLER, seed=SEED + (MANY if not args.parts or 'bar' in args.parts.split(',') else ''))
     failed = [step for step in steps if not step['ok']]
     for step in steps:
         print(f"  {'ok ' if step['ok'] else 'FAIL'} {step['step']}" + ('' if step['ok'] else f": {step['found']}"))

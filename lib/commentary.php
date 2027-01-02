@@ -163,7 +163,9 @@ function resurrection_comment_parts(array $row, string|false $linkbios, bool|arr
 	if ($row['clanrank']) {
 		$rank = (int)ceil($row['clanrank']/10);
 		$rankcolor = $clanrankcolors[$rank] ?? '';
-		$prefix = ($row['clanshort']>""?"{$rankcolor}&lt;`2{$row['clanshort']}{$rankcolor}&gt; `&":"");
+		// The ban reason is plain text, and so are the two signs of the tag (1.1.2 had them as &lt; and &gt;, for its page): the
+		// form and the ban's own page escape the whole of it, and the player read "&lt;EMBER&gt;" (maintenance task 99).
+		$prefix = ($row['clanshort']>""?"{$rankcolor}<`2{$row['clanshort']}{$rankcolor}> `&":"");
 		$rawname = $prefix.$rawname;
 		// The clan tag after the name: its letters with their own codes, and round them a border in the rank's colour, which
 		// 1.1.2's brackets had (maintenance task 55).
