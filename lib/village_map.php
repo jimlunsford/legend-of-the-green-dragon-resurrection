@@ -39,7 +39,7 @@ const RESURRECTION_MAP_PLACES = [
 ];
 
 /** The quiet links under the places, in their order; the last one of all is RESURRECTION_MAP_LOGOUT. */
-const RESURRECTION_MAP_QUIET = ['news.php', 'runmodule.php?module=criersboard', 'list.php', 'hof.php', 'petition.php?op=faq', 'prefs.php'];
+const RESURRECTION_MAP_QUIET = ['news.php', 'list.php', 'hof.php', 'petition.php?op=faq', 'prefs.php'];
 const RESURRECTION_MAP_LOGOUT = 'login.php?op=logout';
 
 /** What the map calls three of the game's links, whose own words were a menu's. */

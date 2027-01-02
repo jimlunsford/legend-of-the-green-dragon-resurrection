@@ -123,7 +123,7 @@ class Pages(SetupFixture, unittest.TestCase):
     def upgrade(self):
         self.install_with_command()
         slow = 'usleep(700000);'
-        steps = [self.fixture_step(9001, slow, 'Adds the table criersboard_blocks'), self.fixture_step(9002, slow, 'Adds the column accounts.authversion')]
+        steps = [self.fixture_step(9001, slow, 'Adds the table account_blocks'), self.fixture_step(9002, slow, 'Adds the column accounts.authversion')]
         value = token_value('browser upgrade')
         with self.tree(self.db_config_text, ini={'max_execution_time': 1}) as served:
             self.token_file(served.path, value)

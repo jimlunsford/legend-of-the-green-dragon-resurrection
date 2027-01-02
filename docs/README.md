@@ -762,6 +762,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT100-20270102.md](history/maintenance/MAINT100-20270102.md): maintenance task 100, @Name: the eight parts with their files and tests, which names call
   whom and which don't, how a name is kept and shown, what nobody may learn of it, every test that changed with why, the numbers, what was chosen and what was found and
   left alone (2027-01-02).
+- [MAINT101-20270102.md](history/maintenance/MAINT101-20270102.md): maintenance task 101, the old board goes, its data moved: what the step moves and what it leaves out, kind by
+  kind, each of the 55 tests of the board with the test that holds its rule today, every other test that changed, how fast it is, the two small faults, what of the board is still
+  named and where, what was chosen and what was found and left alone (2027-01-02).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

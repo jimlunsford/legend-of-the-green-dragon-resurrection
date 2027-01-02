@@ -26,7 +26,7 @@ next release. A security fix that no release has yet isn't described here until 
 
 In scope: the code on `main` and in the latest release (today `1.1.0`). That is the game's pages, its libraries and the
 bundled modules (1.1.2's 24, and on `main` since maintenance tasks 26 and 28 also Deimos' Haberdashery and Multiple
-Cities, from the module archive, and since maintenance tasks 31, 39 and 87 Thornquill's Gallery, The Crier's Board and The Lodge's Book, Jim Lunsford's own); the install and upgrade commands and `setup.php`; web maintenance (`webcron.php`); account mail; and the
+Cities, from the module archive, and since maintenance tasks 31 and 87 Thornquill's Gallery and The Lodge's Book, Jim Lunsford's own); the install and upgrade commands and `setup.php`; web maintenance (`webcron.php`); account mail; and the
 release package.
 
 Out of scope:

@@ -19,13 +19,14 @@ As of maintenance task 39 (2026-12-21):
 - **Fonts.** Inter and Manrope, under the SIL Open Font License 1.1 (`THIRD-PARTY-LICENSES.md`).
 - **Development packages.** PHPUnit, PHPStan and their dependencies keep their own licenses (MIT or BSD-3-Clause).
   Composer installs them; they are not in the repository or the release package.
-- **Jim Lunsford's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31), The Crier's
-  Board (`modules/criersboard.php`, maintenance task 39, built from Jim's own Bonumark Stream) and The Lodge's Book
+- **The feed and every place to talk**, built from Jim's own Bonumark Stream, are part of the core and under its license
+  (2027-01-01 and 2027-01-02, below).
+- **Jim Lunsford's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31) and The Lodge's Book
   (`modules/lodgebook.php`, maintenance task 87), Jim Lunsford's own work, are each Copyright (c) 2026 Jim Lunsford and offered under either license, as its user chooses:
   the GNU Affero General Public License, version 3 or any later version, with an additional permission under its
   section 7 to convey and run it combined with LoGD 1.1.2 or a work based on it; or CC BY-NC-SA 2.0, the core's.
   Each header gives the terms; `LICENSE-AGPL-3.0.txt` holds the AGPL's text (Jim's decision for maintenance task 31;
-  2026-12-20, 2026-12-21 and 2026-12-26, below).
+  2026-12-20 and 2026-12-26, below).
 - **No other file is labeled AGPL.** For AGPL code other than Jim's own modules, bundled in this repository and run
   inside the noncommercial core, the open question stands: hosts may be unable to satisfy both licenses. A clean-room
   rewrite under AGPL-3.0-or-later is a possible future, not started.
@@ -424,3 +425,15 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
   its copyright holder under the core's license, CC BY-NC-SA 2.0. No AGPL code is added to the core, and the open question of
   `CLAUDE.md`, "Licensing", stands as it is.
 - **The module.** `modules/criersboard.php` keeps its header, its tables and its choice of license. Nothing of it changed.
+
+## 2027-01-02: The Crier's Board's module is gone (maintenance task 101)
+
+`MAINT101-20270102.md`. An engineering record, not a legal ruling.
+
+- **What.** `modules/criersboard.php` is no longer in the game: the feed (`feed.php`) is The Crier's Board. No release had the module; the test build `1.2.0-rc.1` does.
+- **What the core made from it** stays under the core's license, CC BY-NC-SA 2.0, as Jim's decision of 2026-12-31 has it ("2027-01-01: the one feed", above). The comments that
+  name Bonumark Stream's files stay with the code.
+- **The module itself** is in the tag `v1.2.0-rc.1` under its own terms, those of its header, which nothing here changes: the GNU Affero General Public License, version 3 or any later
+  version, with the additional permission under its section 7, or CC BY-NC-SA 2.0, as its user chooses. Its component record stands above, under 2026-12-21.
+- **The upgrade step** that moves its data, `upgrades/0024-the-old-board-goes.php`, was written for the core and takes no code from the module.
+- **The credit.** The feed's foot says that it is built from Bonumark Stream, as the board's did. `NOTICE` and `README.md` say so of the feed and every talk.

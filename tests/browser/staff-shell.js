@@ -58,9 +58,9 @@ const PARTS = { home: 'superuser.php', chat: 'superuser.php?op=chat', log: 'game
   site: 'referers.php?site=example.com', sort: 'referers.php?op=rebuild', gone: 'referers.php?site=nowhere', rows: 'crawl-parts.php',
   accounts: 'user.php', sought: 'user.php?sort=emailaddress&q=Crawl', account: 'user.php?op=edit&userid=2', lines: 'user.php?op=edit&userid=2!', module: 'user.php?op=edit&subop=module&userid=2&module=outhouse',
   record: 'user.php?op=debuglog&userid=2', repair: 'user.php?op=repair&userid=3', nobody: 'user.php?op=edit&userid=999', nothing: 'user.php?q=nobody-has-this' };
-const BOARD = 'runmodule.php?module=criersboard&op=staff', SAID = 'moderate.php?op=said', PLAYERS = 'moderate.php?op=pages';
+const OFFERED = 'runmodule.php?module=resurrectionoffersfixture&op=staff', SAID = 'moderate.php?op=said', PLAYERS = 'moderate.php?op=pages';
 const MODERATES = { waits: 'moderate.php', moderation: SAID, older: SAID + '&area=&comscroll=1', place: SAID + '&area=inn', hall: SAID + '&area=clan-1', silent: SAID + '&area=veterans', refused: SAID + '&area=nowhere',
-  deletions: 'moderate.php?op=audit', mine: 'moderate.php?op=audit&moderator=1', players: PLAYERS, board: BOARD, opened: BOARD + '!', boards: BOARD + 'audit' };
+  deletions: 'moderate.php?op=audit', mine: 'moderate.php?op=audit&moderator=1', players: PLAYERS, offered: OFFERED, offereds: OFFERED + 'audit' };
 const BANS = 'user.php?op=removeban', ADD = 'user.php?op=setupban', PETITION = 'viewpetition.php?op=view&id=';
 const CASES = { petitions: 'viewpetition.php!', petition: PETITION + '1', details: PETITION + '1&viewpageinfo=1', visitor: PETITION + '2', unreachable: PETITION + '3', reported: PETITION + '4!', closed: PETITION + '5', unknown: PETITION + '999',
   bans: BANS, stopped: BANS + '!', soon: BANS + '&duration=1+week', ban: ADD, 'ban-player': ADD + '&userid=2!', 'ban-staff': ADD + '&userid=1!', points: 'donators.php', 'points-for': 'donators.php?op=add1&name=CrawlPlayer&ret=%2Fuser.php%3Fop%3Dedit%26userid%3D2' };
@@ -223,8 +223,8 @@ const parts = async (browser) => {
       check(`the save at ${width} x ${height}: over 150 steps`, [steps > 150, under], [true, []]);
     }
   };
-  // The moderator's presses: what a tap ticks, what the button says, a press without a reason, one with a ban, what is put back, a player's words, motto and links, and
-  // the board, each page looked at after it.
+  // The moderator's presses: what a tap ticks, what the button says, a press without a reason, one with a ban, what is put back, and a player's words, motto and links,
+  // each page looked at after it.
   const moderates = async (page, kind, sizes, scripts) => {
     const row = (name) => `.rz-mrow:has(.rz-comment-name:text("${name}"))`, bar = '.rz-ssave button';
     const said = () => page.$$eval('.rz-donenote', (all) => all.map((e) => e.textContent.trim()));
@@ -260,14 +260,6 @@ const parts = async (browser) => {
       await page.fill(row + ' input[name=why]', 'By the crawl.');
       check(`${kind}: the ${part} taken down`, [await pressed(page, row + ' .rz-modask button:text-is("Take It Down")'), (await said()).length, /^Taken down\./.test((await said())[0])], [200, 1, true]);
       await measured(page, kind, part + '-done', sizes);
-    }
-    for (const [name, path, button, done] of [['kept', BOARD, 'Keep It', /^Kept/], ['taken', BOARD, 'Take It Down', /^Taken down/], ['put', BOARD + 'audit', 'Put It Back', /^Put back/]]) {
-      await phone(path);
-      if (button === 'Keep It') await page.click('.rz-smore > summary');
-      if (button === 'Take It Down') { await page.click('.rz-sopens > summary'); await page.fill('.rz-sopens[open] input[name=reason]', 'By the crawl.'); }
-      await pressed(page, (button === 'Take It Down' ? '.rz-sopens[open] ' : '') + `button:text-is("${button}")`);
-      check(`${kind}: ${button}`, [(await said()).length, done.test((await said())[0])], [1, true]);
-      await measured(page, kind, name + '-done', sizes);
     }
     // Back as it was, for the next time.
     for (const part of ['words', 'motto']) { await phone(PLAYERS); check(`${kind}: Let Them Write Again`, [await pressed(page, `form:has(input[name=what][value="${part}:2"]) button:text-is("Let Them Write Again")`), (await said()).length], [200, 1]); }
@@ -967,7 +959,7 @@ const parts = async (browser) => {
     ['an account, its first field and its save', account]].map(([what, at]) => `${what}: ${at.join(', ')}`));
   const reported = await lows('moderate.php', '.rz-srow'), where = await lows(SAID, '.rz-sfind'), talk = await lows(SAID, '.rz-mrow');
   const under = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top));
-  result_first.push(`Moderation, its choice: ${where.join(', ')}`, `Moderation, the board: ${reported.join(', ')}`, `Moderation, three lines: ${talk.join(', ')}, over the bar at ${under}`);
+  result_first.push(`Moderation, its choice: ${where.join(', ')}`, `Moderation, a module's own page: ${reported.join(', ')}`, `Moderation, three lines: ${talk.join(', ')}, over the bar at ${under}`);
   check('Moderation\'s first screen at 390 x 844', [where.length, reported.length, talk.length, [...where, ...reported, ...talk].every((at) => at <= under), under < 844], [1, 1, 3, true, true]);
   check('the first screen at 390 x 844', [rows.length, lines.length, people.length, account.length, [...rows, ...find, ...lines, ...sought, ...people, ...account].every((at) => at <= 844)], [3, 3, 3, 2, true]);
   const petition = await lows('viewpetition.php', '.rz-srow'), asks = [...(await lows(PETITION + '1', '.rz-swords')), ...(await lows(PETITION + '1', 'form[action*="setstat"]'))], ban = await lows(BANS, '.rz-srow');

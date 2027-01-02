@@ -29,8 +29,8 @@ by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 
 Tavern, the old man and his three games, the barman and a way out that is a press are approved by Jim on 2026-12-22
 (maintenance task 65), marked the same way. Preferences, a refused password there and the question before a character is deleted
 are approved by Jim on 2026-12-22 (maintenance task 73), marked the same way. The parts of the staff's pages, Staff Home, the staff chat,
-the Game Log, Numbers and Referring Sites are approved by Jim on 2026-12-22 (maintenance task 74), marked the same way. Everything Said (Moderation until task 99),
-the Crier's Board's two pages and the moderator's part of a clan's page are approved by
+the Game Log, Numbers and Referring Sites are approved by Jim on 2026-12-22 (maintenance task 74), marked the same way. Everything Said (Moderation until task 99)
+and the moderator's part of a clan's page are approved by
 Jim on 2026-12-22 (maintenance task 76), marked the same way; the one Moderation with its four tabs, the box that asks why and the page from a post's dots on 2027-01-01
 (maintenance task 99). Modules, a module's settings, Web Maintenance, its address shown once and
 Account Mail are approved by Jim on 2026-12-22 (maintenance task 78b), marked the same way. Creatures, one creature, Masters, one master,
@@ -657,7 +657,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     in": maintenance task 66; before: "Spend your points" for both; to one who gets in with no point left to spend, "See what
     points buy": approved by Jim on 2026-12-25, maintenance task 87b; before: "Spend your points"), "Stroll and talk", "Just a rock.
     Probably."; on Travel the free trips left as the character panel counts them. In the `village` namespace.
-  - **The quiet links** (`ul.rz-also`, their border `--border`): Daily News, The Crier's Board, List Warriors, Hall o' Fame, New
+  - **The quiet links** (`ul.rz-also`, their border `--border`): Daily News, List Warriors, Hall o' Fame, New
     Player Help (before: "F.A.Q. (newbies start here)"), Preferences, then a module's others under the Info and Other headings,
     whatever a village calls them; last, across a phone's width, "Log Out and Sleep in the Fields" (before: "Quit to the
     fields"). Where a host has translated a link's old words and not the new ones, the old ones' translation shows.
@@ -1238,7 +1238,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   task 96, "The post" below, each drawn round this row). The comments are a list
   (`rz-comments`), one row per comment (`li.rz-comment`) with a 1px `--border` line under each (before: between them), built
   in one place, `resurrection_comment_row()` (since maintenance task 37; until then inside `viewcommentary()`), for Moderation's
-  lists and the Crier's Board; its parts, `resurrection_comment_parts()`, are a post's too (until maintenance task 96 the row was the
+  lists; its parts, `resurrection_comment_parts()`, are a post's too (until maintenance task 96 the row was the
   page's and the chat feed's itself). A row with one line of words is 66px tall at every width, its line in it
   (before: 85 to 88px on a phone):
   1. The author's portrait, `--portrait-width-chat` (36px; before: 32px) wide at the character panel's 200x240 aspect, its
@@ -1294,7 +1294,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     and at 50 replies the line "This post has no room for more replies." stands in its place (`.rz-post-full`).
   - **One form**: every button of a talk but Reply belongs to `form.rz-press`, printed once over the list, by its `form` attribute, so a post holds no form
     but its reply's. A press is a POST to the address the place's box posts to, and opens the page again at the line it was about.
-  - **What a press says** stands over the box (`.rz-boardline`, as the board has it), once: "You now follow Maren." with Unfollow beside it, "You blocked
+  - **What a press says** stands over the box (`.rz-boardline`), once: "You now follow Maren." with Unfollow beside it, "You blocked
     Maren. Neither of you sees the other's posts." with Unblock, "Reported. Staff will look at it.", "Your post is down." A like and a reply say nothing.
   - **Two pages of their own**, in the frame the talk stands in: "Report a Post", with the line's author and words in a `--raised` block
     (`.rz-reported`), one field that can stay empty and "Report It", and the question "Take Down Your Post?" (`resurrection_staff_question()`).
@@ -1303,8 +1303,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
     has it in gold and no link, as the speaker's name is none for them. Once the player is gone or while they are locked it is plain words, and so it is at a closed place, in the staff's
     lists, the letters, the record and the preview.
   - **On a phone** every button is a target of 44px, and nothing scrolls sideways at 320px. A post with one line of words is 104px tall at every width. A name in the words is a target of 44px
-    too, 4px over its line and 16px under it, over what stands there, so the line is as tall as any other.
-  Moderation's lists and the Crier's Board keep the row as it was, byte for byte.
+    too, 4px over its line and 16px under it, over what stands there, so the line is as tall as any other. Only a button under the words lies over it: where a name in the last line stands over the
+    heart or the bubble, the button has all of its 44px and the name what is left (maintenance task 101; before: the name took 15 of them).
+  Moderation's lists keep the row as it was, byte for byte.
 
   The talk form (the composer): over the list since maintenance task 96 (before: under it), its label (the page's message, for example "Speak" in the village) on its own line, in
   `--muted` 500 at `--size-ui` (before: 1.1.2's green, 16px over it and 8px under), then the 44px input and Post (primary; "Send" until maintenance task 96) in
@@ -1331,8 +1332,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   (`resurrection_comment_since()`; the sign-in keeps that time in the session, `lib/sign_in.php`), and over the
   player's own last post on that page, so nobody's own words count as new. Replies don't count. There is none where nothing is new or nothing older is on the page, for a
   visitor and for a session from before an upgrade; the moderator's list has one, over all its places (before maintenance task 76:
-  one in each place's list); the Crier's Board has
-  none. A new day during the visit does not move it, the next sign-in does. It is no comment: the `viewcommentary` hook does
+  one in each place's list). A new day during the visit does not move it, the next sign-in does. It is no comment: the `viewcommentary` hook does
   not get it.
 
   Live updates (Jim, 2026-12-19, maintenance task 37). The feed fills the same way ("The feed", below). Where scripts run, new comments appear without a reload, from
@@ -1377,8 +1377,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   (approved by Jim on 2026-12-22, maintenance task 55; before: a page that does not exist was the same label as a `<span>`
   with `aria-disabled="true"`, `--muted` with a `--border` outline, and Older led to an empty page when a talk had exactly
   one page of comments). The row is a `<nav>` named "Comment pages", 8px under the box (before: 12px). None is
-  primary (Post is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged. The Crier's Board's,
-  since maintenance task 69, shows Older and Newer only where they lead somewhere (before: the other one greyed).
+  primary (Post is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged.
 - **A place to talk** (approved by Jim on 2026-12-22, maintenance task 55; before: the place's story, then the talk under it).
   `resurrection_talk_place()` in `lib/commentary.php`, for a page whose talk is what a player comes for: a heading
   (`h2.rz-talkplace-head`), the talk, and a short line right under the box (`.rz-hint`, `--muted`). The page's
@@ -2168,58 +2167,6 @@ query, so the template writes the two breakpoints as literals equal to these tok
   its last member get a letter, "The Clan Is Gone" (maintenance task 69; before: nothing), and since maintenance task 89
   wherever a clan ends: with its last member's character, whatever their rank (since maintenance task 89b; until then its last
   leader's alone), and when the list finds one with nobody in it.
-- **The Crier's Board** (approved by Jim on 2026-12-22, maintenance task 69; `modules/criersboard.php`; before: the title
-  again under the title, Barnaby's story over a one-line box, "Recent" and "Your notices" one under the other, and Read the
-  board again, Following, Replies to your notices, Blocked players and the village in a menu).
-  - **The board**: "The Crier's Board", the village beside it (the Shades for the dead) and no menu. The box first, "Pin a
-    Notice", two lines, "280 letters at most" and "Post" in gold (before: one line, "Pin a notice (280 characters)"); below
-    the level, today's line in its place. Then four tabs (`nav.rz-boardtabs`), "Everyone", "Following", "Replies" and
-    "Yours", the open one in `--accent` and marked `aria-current` (before: links in the menu; Your notices under Recent on
-    the front page, now at its own address, `op=yours`). "Replies" carries how many replies by others are new, in the
-    circle Mail has (`.rz-badge`), none at none (before: a button, "New replies to your notices"). Then the notices, 16px
-    under the tabs (before maintenance task 91: 12px), newest first, 25 to a page, and Older and Newer only where they lead; on Everyone, Barnaby's story whole after them
-    (before: over the box), in `--text`, his name in its color. At the foot of each tab "Players You Blocked", a quiet link,
-    then the line about Bonumark Stream. With none, today's line for each tab. The picture is the board's scene, the
-    player's height, and none in a window wider than 600 and no taller than 700, so that the box, the tabs and the first
-    notice are on the first screen at 390 by 844 and 1280 by 650.
-  - **A notice** (`li.rz-notice`): the chat's row (portrait, name, clan, time, words), its replies set in behind a line
-    (`ul.rz-replies`), each with its author's name, the time and the words, and then its buttons, none of them gold: "Reply",
-    "Follow", "Report"; on one's own, "Reply", "Take Down" (before: a link to a box always shown, "Report" and "Delete"; no
-    Follow on the board). A reply's "Report" or "Take Down" is a quiet button at the end of its first line, 44px at 600 wide
-    and below. One reported shows "Reported" in the button's place; one staff removed, today's line with "Take Down".
-  - **Reply** is closed until used (a `<details>` part, no script needed): its box under the notice's buttons, with "Send".
-    Below the level there is none; a notice with 50 replies has none, and "This notice has no room for more replies."
-    (since maintenance task 89; until then it said how many).
-  - **Follow** is the press itself, and always says "Follow", its fields and address the same, whether or not the player
-    follows the author. The page comes back with a line over it that only the player sees: "You now follow Page Maren.", or
-    "You already follow Page Maren." with "Unfollow" beside it. On Following there is no Follow: the list under it has
-    "Unfollow". Replies lists only the player's own notices, so none there has Follow.
-  - **Pinned**: Everyone, Barnaby's line with a green edge (the done note). A reply comes back to Everyone, opened at the
-    reply, with Barnaby's line there; one made on Replies or Yours comes back to that tab while its notice stands on it.
-  - **Refused** for what was typed, or by the limit (429, `Retry-After`, "Breathe, friend"): the page a reply comes back to, at the
-    refusal's status, what was typed still in its box and why under it, opened there (the form's address ends in an id that only an
-    answered page has, `rz-board-answer`, the same for every notice). Where the box cannot stand any more (the notice gone
-    or full, or below the level), the small page with what was typed to copy, as before. A line break typed becomes a space
-    before anything is counted (before: refused); every other control character is refused as before.
-  - **Take Down** asks first: "Take Down Your Notice?" or "Take Down Your Reply?" (before maintenance task 89b: in small letters but the first), its words with the letters the board
-    shows, how many replies by others and by the player go with it, the ones that stand under it for the player (nothing at
-    none), "Take It Down" and "Cancel". Then Barnaby's line where the press was, on
-    Everyone, Replies or Yours; from Following and a player's page, on Everyone, and nothing says where the player was
-    (before: "Delete", with no question).
-  - **Report** (before: "Report this notice?", "Send the report" and "Cancel" under the board's title): "Report a Notice" or
-    "Report a Reply", "The Board" beside it and no picture; the words and who wrote them (`.rz-reported`), "What is wrong
-    with it?" with "You can leave this empty. 100 letters at most." under its box, "Staff read every report, and see who
-    sent it. The player is not told, and the line stays on the board until staff decide.", "Report It" in gold and "Never
-    mind". A refused reason comes back in its box with why. Sent: "Reported. Staff will look at it." on Everyone.
-  - **Following**: the notices, then "Players You Follow", a row each (`lib/player_row.php`'s): portrait, name,
-    "Unfollow"; with nobody followed, Barnaby's words. **Players You Blocked** ("The Board" beside it, no picture): the same
-    rows with "Unblock". Both private, and a name on a private row leads to the player's page by a word only the session
-    reads; one blocked has no link (before: "Players you follow" and "Blocked players", plain lists).
-  - **All of one player's notices**: "Notices Pinned by Page Maren", "Their Page" beside it (before: "Return to the bio"
-    and the village in a menu); Follow or Unfollow and Block as before, 16px over the first notice (before maintenance task 89b:
-    4px); the notices to read, with "Report".
-  - **Leaving** goes straight to the village, with "Behind you, Barnaby starts reading the board aloud to a pigeon." over the
-    map once (before: a page saying it, then the village).
 
 ### One template (Phase 5 task 15)
 
@@ -2252,15 +2199,15 @@ windows' frame).
 - **They change nothing of the page the player left**: not its kept copy, the links it allows or where it leads back to.
   A due new day does not begin there, the confirm-your-address line does not show, and they count for nothing in the page
   statistics, whose line they leave out.
-- **A page with a part that is the player's alone** (the Crier's Board's Follow and Block, its Following list and its
-  count of new replies) is opened again by its own address where its kept copy would lack the part, once, when it was the
+- **A page with a part that is the player's alone** (`resurrection_private_output()`) is opened again by its own address where its kept copy would lack the part, once, when it was the
   answer to a GET (before: "A secret was shown here once" stood in its place).
 - The Message of the Day and asking for help have sections of their own since maintenance task 71 (below; before: "as they were");
   the help since task 72 (below; before: "as it was").
 
 ### The feed (Maintenance task 97)
 
-Approved by Jim on 2027-01-01, from the drawing (`feed.php`, `lib/feed.php`; before: no page showed what is said everywhere). A paper with the board's scene.
+Approved by Jim on 2027-01-01, from the drawing (`feed.php`, `lib/feed.php`; before: no page showed what is said everywhere). A paper with the scene `board`. Until maintenance task 101 there was a first
+Crier's Board too, a module with pages of its own (maintenance tasks 39 to 41, 69 and 76): what it looked like is in this file in the tag `v1.2.0-rc.1`.
 
 - **Its button** (`.rz-control-feed`): the first of the header's, in the look of Mail's, with two speech bubbles for its icon (24px grid, 1.8 stroke), "Feed", and the
   number of new replies, and since maintenance task 100 of new lines that name the player, in Mail's circle, `--accent` while there are any, none at zero. On the feed it is the marked one (`aria-current`, the word and the outline in
@@ -2679,7 +2626,7 @@ check:" and "Repair"). Then one line that everything else is sound, or, with not
 As approved by Jim on 2027-01-01 (`moderate.php`, `lib/moderation_list.php`; `MAINT99-20270101.md`). One page, "Moderation", with four tabs. Before: four pages, "Moderation",
 "Moderation Record", "Bios" and "Mottos and Links" (approved on 2026-12-22, maintenance task 76; `MAINT76-20261228.md`), and nothing for what players reported.
 
-- **The tabs** are the board's (`.rz-boardtabs.rz-modtabs`), on a phone two by two: "Reported", with how many wait in `.rz-badge` while there are any, "Everything Said", "Players' Pages"
+- **The tabs** are the feed's (`.rz-boardtabs.rz-modtabs`), on a phone two by two: "Reported", with how many wait in `.rz-badge` while there are any, "Everything Said", "Players' Pages"
   and "Record". Each is there for who may open it; the title stays "Moderation".
 - **A row** of Reported, Players' Pages and the Record (`.rz-modrows`): a 1px `--border` line over it and under the last, the player's picture 40 by 48px, and beside it a line in `--muted`, 15px, whose name
   is bold, 17px, `--text`, with the clan's tag, how long ago and where; what was said, 18px (17px on a phone), or the page's parts, "Motto", "Words" and "Links", each on a line, a part with nothing in it left
@@ -2742,22 +2689,6 @@ and "Put Back" in a bar. Its own flag opens it, with the moderation flag or with
 As approved by Jim on 2027-01-01. "Take It Down", for a moderator on anybody else's post, opens a page in the frame the talk stands in, "Take Down a Post" or "Take Down a Reply", as "Report a Post" is one: the line
 with its author, when and where in a `--raised` block (`.rz-reported.rz-modline`), who reported it if anybody did, then the box of Moderation (`.rz-modask-page`) with "Cancel" the way back to where it was
 pressed. Afterwards that place again, with what was done over its box. Before: "Delete", which took it down at once and said nothing.
-
-### The Crier's Board's two pages (Maintenance task 76)
-
-As approved by Jim on 2026-12-22 (`modules/criersboard.php`, `op=staff` and `op=staffaudit`). Before: "The Crier's Board: reports" and "The Crier's
-Board: audit", three admin tables with a reason box and "Remove" in every row, "Keep", "Restore", and links to each other under "This page".
-
-- **"Crier's Board Reports"**, with "Moderation" the way out. "Reported", with how many wait at the heading's end, the most reports first, 25 a
-  page: a row with the portrait, the name, the words in quotes, "A notice, pinned 2 hours ago." or "A reply, pinned 1 day ago.", "3 reports:" and
-  a line for each with who made it and why, or "no reason given". "Take It Down" opens on "Reason", which is needed, and its button; under
-  "More" are "Keep It" and, for the Accounts flag, "Their Account". Then "Newest on the Board", the same rows with "Take It Down" alone, and
-  "What you take down goes in the moderation record, and you can put it back.", which stands there for the record's flag (since maintenance
-  task 89).
-- **"Crier's Board Record"**, with "Moderation Record" the way out: a row for each line that was taken down, or that its author deleted while it
-  was reported, with who did it, why, when and how many reports it had, and "Put It Back" where it can be. One that is back already says who
-  put it back; one that is gone says so.
-- After a press the page it was made on, with one line on what was done.
 
 ### Petitions (Maintenance task 77)
 
@@ -3428,7 +3359,7 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   task 22, a founder's Step down (the new rank, and whether another founder can make them founder again); since
   maintenance task 68, turning down an application and leaving a clan (before: leaving asked "Are you sure you want to
   withdraw from your clan?" with No and Yes and nothing about what would happen); since maintenance task 69 (approved by
-  Jim on 2026-12-22), Take Down on the Crier's Board (before: Delete asked nothing); since maintenance task 70 (approved by
+  Jim on 2026-12-22), Take Down on a notice of the first Crier's Board, and since maintenance task 96 on a post of one's own (before: Delete asked nothing); since maintenance task 70 (approved by
   Jim on 2026-12-22), deleting a letter (before: it asked nothing), and picking several, whose page is the question. A question
   names every thing it acts on: the question for several modules lists each (`.rz-ask-list` for Turn Off; its name in bold with its own losses under it for Uninstall). An action
   that can be set back asks nothing: a petition's Close (Set opens it again), Moderation's Take Down and Take Down and Ban, which ask why all the same
@@ -3526,7 +3457,7 @@ titled "Ask for Help"; the header's "Petition for Help" keeps its words.
 - **Refused** for what was written: the form again, as a refused letter is, with why in one line at the top, and by how many
   letters it is too long (before: the small page with the words to copy). Past the day's five, refused by a module, or a form
   that is too old: the small page with the words to copy.
-- **A reported letter** stands quoted over the box as a reported notice does (`.rz-reported`): its subject, who wrote it and
+- **A reported letter** stands quoted over the box as a reported post does (`.rz-reported`): its subject, who wrote it and
   when, its words. The way out is "Your Mail" until it is sent.
 - The help's own pages have a section of their own since maintenance task 72 (before: "plain readable text").
 
@@ -3556,7 +3487,7 @@ Approved by Jim on 2026-12-22 (`about.php`, `lib/about/`; before: "About Legend 
 a menu of "About LoGD", "Game Setup Info", "Module Info", "License Info" and "Return to the news" or "Login Page"). Pages of the
 game's own frame, with no picture and no menu but for a link a module adds.
 
-- **"About Resurrection"**: four choices in a row, as the board's tabs are (`.rz-boardtabs`, the open one in `--accent`), "The Game",
+- **"About Resurrection"**: four choices in a row, as the feed's tabs are (`.rz-boardtabs`, the open one in `--accent`), "The Game",
   "Its Settings", "Its Modules" and "License"; two in a row at 360px and below. Then what the game is now, without a heading of its own
   (before: "About Resurrection" again), "Who Made Resurrection" and "The Original Game, in Its Authors' Words". The way out is
   "Daily News", or "Home"; on the other three pages "About".
@@ -3792,7 +3723,7 @@ and added five: there are 25 scenes (`assets/scenes/<scene>.svg`):
 | `travel` | Multiple Cities' travel page and a refusal to set out (maintenance task 44; until maintenance task 66 also the page with one button to set out) | "The City Gates" |
 | `road` | Multiple Cities' road: the waylaying and its fight, a special ability, a win, a defeat, the escape, an event met on the road, "You are on the road to ...", "You turn back.", and a refusal of any of those requests | "The Road" |
 | `gallery` | Thornquill's Gallery's pages | "Thornquill's Gallery" |
-| `board` | The Crier's Board's pages (the module's `scene` hook), and `news.php` (approved by Jim on 2026-12-22, maintenance task 71; before: the fallback) | "The Crier's Board" |
+| `board` | The feed, `feed.php` (maintenance task 97), and `news.php` (approved by Jim on 2026-12-22, maintenance task 71; before: the fallback) | "The Crier's Board" |
 | `hats` | Deimos' Haberdashery's pages | "Deimos' Haberdashery" |
 | `fallback` | every other player page | the page's own title |
 
@@ -3805,8 +3736,7 @@ The rules:
 - **Module pages** (`runmodule.php`) take the scene of the place the module's page happens in, by a static map of the
   bundled modules (`Art::MODULES`): Cedrik's potions, Dag Durnick's bounties, the drinks, Violet and Seth (`lovers`)
   and Seth's song at the inn; Crazy Audrey's visit in the village square; the outhouses in the forest. Since
-  maintenance task 44 Thornquill's Gallery, Deimos' Haberdashery and Multiple Cities have scenes of their own, and
-  The Crier's Board shows its own through its `scene` hook. Cities has two: the map gives its travel page's, and its
+  maintenance task 44 Thornquill's Gallery, Deimos' Haberdashery and Multiple Cities have scenes of their own. Cities has two: the map gives its travel page's, and its
   `scene` hook gives the road's on a road page (not its FAQ, a paper, which shows none). A module's page reached from
   the road that runs as another module keeps that module's scene. The module is the one `runmodule.php` ran, recorded before its run function, so a hook that loads another
   module does not change it. Drinks (`act=editor`, the Drink Editor until maintenance task 81) is an editor page and shows none, also for a player with the module's own edit

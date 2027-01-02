@@ -3607,3 +3607,25 @@ Nobody gets game mail for a name. What a module writes, the game's own line and 
 
 Gone from the language of a host's translation: "Feed: 1 new reply" and "Feed: %s new replies" under "common", "Nobody has replied to your posts yet." under "feed". New: "Feed: %s new" under "common", "Nobody
 has replied to you or named you yet." under "feed", and "Named you", "Players", "1 player" and "%s players" under "commentary".
+
+### Maintenance task 101: the old board goes, its data moved
+
+The last of the one feed's seven tasks (`CLAUDE.md`, "The one feed"; `docs/history/maintenance/MAINT101-20270102.md`). The first Crier's Board was a module, in the test build `1.2.0-rc.1` and in no release
+(maintenance tasks 39 to 41, 69 and 76, above); the feed is The Crier's Board now (maintenance task 97). One upgrade step, `0024-the-old-board-goes`, and no new setting, hook or page. The version stays `1.2.0-rc.1`.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The Crier's Board | None | Two: the feed, and a module (`modules/criersboard.php`) with a page, follows, blocks, reports and a record of its own, off unless a host turned it on | One, the feed. The module is gone, with its link in the village's list, its two rows for staff and its foot on a player's page. 28 modules are bundled in place of 29 | Everything said in the open stands in one place | `testEveryBundledLifecycleAndMetadataRoundTrip`, `test_every_link_key_and_hook_is_what_it_was` |
+| What was said there | n/a | On the module's page alone | In the feed, in the village's talk and on its author's page, in the order it was pinned, with its date and its replies, above what was said before the upgrade. It shows its words as the board did: one that begins with ":", "/me" or "/game" is no emote | Nothing a player said is lost | `testTheOldBoardsStepMovesEveryKindOfRowAndTakesTheModuleAway`, `testTheOldBoardsStepStandsAboveWhatTheTalkAndTheRecordHave`, `test_what_was_on_the_board_stands_where_what_players_say_stands` |
+| Follows and blocks made there | n/a | The module's own, beside the game's | The game's. A follow or a block that was made in both is one, and a block takes the blocker's own follow away and leaves the other's | One rule holds everywhere | `testTheOldBoardsFollowsAndBlocksMeetTheCoresEachWay` |
+| Replies a player hadn't seen there | n/a | "Replies" on the module's page had their number | They count on the Feed button until Replies is opened | The same | The first two tests above |
+| What was reported there | n/a | A page of the module's | On Moderation's tab Reported, with who reported it and why | The same | The same |
+| What staff took down there | n/a | A record of the module's, "Put It Back" on each row | In the Record, with who took it down, when and why, and Put It Back brings it into the talk with its replies. What its author took down while it was reported stands there too, and can't be put back | The same | `testWhatStaffTookDownOnTheOldBoardIsPutBackByTheGame` |
+| How long the record keeps it | n/a | As long as the module was installed | 180 days, as everything in the Record (`expirecontent`) | The same | `docs/HOST-GUIDE.md`, section 15 |
+| An address of the old board, in an open tab or kept | n/a | The board | "No longer active", with a way back into the game, for the living and the dead | It is answered as every module's that isn't there | `test_an_old_address_of_the_board_says_that_it_is_gone` |
+| The step `0014-criersboard` | n/a | Installed the module | Does nothing | Its file is gone | `testTheOldBoardsOwnStepDoesNothingAnyMore` |
+| The database | n/a | 57 tables | 51: the module's six are gone | | `testTheOldBoardsStepStoppedAnywhereHasMovedEverythingOrNothing` |
+| A name in the last line of a post, on a phone | n/a | Its tap area covered 15 of the 44 pixels of the heart or the bubble under it | The button has all of its 44 pixels, the name what is left | A tap on the heart opened a player's page | In a browser, `tests/browser/names.py`, at 320 and 390 |
+| What a post's dots, the lines over a box and the staff's pages under an account call a "Page" whose stored name is "Pageant" | "ant", wherever the name was cut so | "ant" | "Pageant", as "@" calls them | The title is taken off the front of a name alone | `testThePagesCallAPlayerByThatNameToo` |
+
+Gone from the language of a host's translation: everything under "module-criersboard".

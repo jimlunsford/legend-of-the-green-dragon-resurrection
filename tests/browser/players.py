@@ -74,9 +74,8 @@ foreach ([
 db_query("UPDATE accounts SET bio='I hunt at dusk.' WHERE acctid=5");
 foreach ([[0,"`4%s`3 defeated `4%s`3 in fair combat in the fields of %s.",['Page Maren','Farmboy Grimbold','Degolburg']],[0,"`%%s`3 has slain the Green Dragon and is now known as `^%s`3.",['Maren','Page']],[1,"`%%s`5 has been slain in the forest by %s.`n%s`0",['Page Maren','Giant Zombie','`5"`6Tastes like chicken.`5" says the zombie.']],[9,"`%%s`3 has earned the title `#%s`3.",['Maren','Farmgirl']]] as [$days,$text,$arguments])
   db_query("INSERT INTO news (newstext,newsdate,accountid,arguments,tlschema) VALUES (?,?,?,?,?)", true, [$text,date('Y-m-d', time() - $days * 86400),5,serialize($arguments),'news']);
-db_query("UPDATE modules SET active=1 WHERE modulename='criersboard'");
-db_query('INSERT INTO criersboard (parent,author,notice,postdate) VALUES (0,5,?,?)', true, ['Who took my good boots? I will find you.',$ago(0.1)]);
-db_query('INSERT INTO criersboard_follows (follower,followed,followdate) VALUES (6,5,?)', true, [$now]);
+db_query("INSERT INTO commentary (section,author,comment,postdate) VALUES ('village',5,?,?)", true, ['Who took my good boots? I will find you.',$ago(0.1)]);
+db_query('INSERT INTO account_follows (follower,followed,followdate) VALUES (6,5,?)', true, [$now]);
 """
 
 

@@ -32,7 +32,7 @@ LISTED = [
     'src/Version.php', 'upgrades/', 'src/Upgrade/', 'lib/upgrade.php', 'scripts/upgrade.php', 'scripts/release-upgrade-check.py',
     'setup.php', 'installer.php', 'lib/installer/', 'lib/setup/', 'scripts/install.php', 'src/Installation/',
     'lib/dbwrapper.php', 'lib/dbwrapper_pdo.php', 'lib/database_config.php', 'lib/db_optimize.php', 'lib/tabledescriptor.php',
-    'lib/all_tables.php', 'modules/criersboard.php', 'modules/dag/install.php', 'modules/drinks/install.php',
+    'lib/all_tables.php', 'modules/dag/install.php', 'modules/drinks/install.php',
     'composer.json', 'composer.lock', '.github/', 'scripts/ci-legs.py', 'scripts/tooling-shards.py',
 ]
 REQUIRED = ['engineering (8.4, mariadb:11.4) / result', 'engineering (8.5, mysql:8.4) / result',

@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from php_runtime import supported_php, PHP_STRICT, php_output  # noqa: E402
 from loopback_server import start_php_server  # noqa: E402
 import mail_capture  # noqa: E402
+import offering_module as offering  # noqa: E402
 from test_account_mail_http import ERROR, text  # noqa: E402
 from test_anonymous_sessions_http import Browser, Forms  # noqa: E402
 import test_staff_shell_http as shell  # noqa: E402
@@ -570,24 +571,21 @@ class StaffHomeHttpTests(unittest.TestCase):
                     self.assertNotIn('Changed Lately', text(home))
                     self.assertNotIn('rz-update', home)
 
-    def test_reports_on_the_criers_board_wait_for_the_comment_moderation_flag(self):
-        """Maintenance task 41: while The Crier's Board is on, Waiting for You also shows how many of its lines players
-        reported, for the comment moderation flag, leading to the board's staff page, with nothing reported too; off, it is as
-        it was."""
-        name = "The Crier's Board"
-        page = 'runmodule.php?module=criersboard&op=staff'
-        me = self.accounts[MODERATOR]
+    def test_reports_on_a_modules_page_wait_for_the_comment_moderation_flag(self):
+        """Maintenance task 41: while a module offers moderation a page (the moderatepages hook), Waiting for You also shows how many
+        reports wait there, for the comment moderation flag, leading to the module's staff page, with nothing reported too; off, it is as
+        it was. The module is the fixture of offering_module.py (The Crier's Board until maintenance task 101)."""
+        name, page = offering.CALLED, offering.PAGE
+        offering.install(ROOT, self.query)
+        self.addCleanup(offering.uninstall, ROOT, self.query)
         browser, village, home = self.staff_home(MODERATOR)
         self.assertEqual(['Reported by Players', 'Said Today'], list(self.counts(home)))
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        offering.turn(self.query, 1)
         try:
             home = self.again(browser, home)
             self.assertEqual(['Reported by Players', name, 'Said Today'], list(self.counts(home)))
             self.assertEqual((0, 'Nothing reported.', page), self.counts(home)[name])
-            for words in ('First', 'Second'):
-                self.query('INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,0,?,NOW())', [me, words])
-            for item in self.query('SELECT noticeid FROM criersboard'):
-                self.query("INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (?,?,'',NOW(),0)", [item['noticeid'], me + 1000])
+            offering.waiting(self.query, 2)
             home = self.again(browser, home)
             self.assertEqual((2, 'Reported by players.', page), self.counts(home)[name])
             self.assertEqual((0, 'Nothing reported.', 'moderate.php'), self.counts(home)['Reported by Players'], 'its own number is the game\'s own alone')
@@ -598,9 +596,7 @@ class StaffHomeHttpTests(unittest.TestCase):
             browser, village, home = self.staff_home(CONFIG)
             self.assertEqual([], list(self.counts(home)))
         finally:
-            self.query('DELETE FROM criersboard_reports')
-            self.query('DELETE FROM criersboard')
-            self.query("UPDATE modules SET active=0 WHERE modulename='criersboard'")
+            offering.turn(self.query, 0)
         browser, village, home = self.staff_home(MODERATOR)
         self.assertEqual(['Reported by Players', 'Said Today'], list(self.counts(home)))
 

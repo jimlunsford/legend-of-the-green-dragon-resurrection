@@ -55,6 +55,26 @@ function NAME_run() {
 }
 const TEXTS_LONG = "It says \\"yes\\" \\\\ <b>no</b> & 'maybe'.\\nOn two lines.`n";
 """
+# A module with a limit of its own, in the game's words for a time: one note in ten minutes, counted from the player's last line in the talk.
+LIMITED = 'limitedfixture'
+LIMITED_CODE = """<?php
+function NAME_getmoduleinfo() { return ['name' => 'The Notes', 'version' => '1', 'author' => 'Tests', 'category' => 'Tests', 'download' => '']; }
+function NAME_run() {
+    global $session;
+    require_once 'lib/abuse_limits.php';
+    $why = '';
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        \\Resurrection\\Security\\Csrf::requirePost($_SESSION, 'POST', $_POST['csrf_token'] ?? null);
+        $last = (int)strtotime((string)db_query('SELECT MAX(postdate) AS n FROM ' . db_prefix('commentary') . ' WHERE author=?', true, [(int)$session['user']['acctid']])[0]['n']);
+        $why = (string)sprintf_translate(true, 'module-NAME', 'Your note was not kept: you can keep %s note or answer in %s. Try again in %s. Nothing was changed.', 1, resurrection_limit_duration(600), resurrection_limit_duration(600 - (time() - $last)));
+        http_response_code(429);
+    }
+    page_header('The Notes');
+    addnav('', 'runmodule.php?module=NAME');
+    rawoutput('<form action="runmodule.php?module=NAME" method="POST">' . resurrection_csrf_field() . '<input name="text" aria-label="A note"><button type="submit" class="button">Keep</button></form><p>' . htmlspecialchars($why, ENT_QUOTES) . '</p>');
+    page_footer();
+}
+"""
 LONG = 'It says "yes" \\ <b>no</b> & \'maybe\'.\nOn two lines.`n'
 TORCH, SALE, PINK = 'A torch burns.`n', '`5You %s the %s for `^%s`5 gold.`n', '`%`bA `bpink`0 line with 100%% of %s.`n'
 ONE, TWO = 'texts.php?op=one', 'texts.php?op=two'
@@ -416,31 +436,28 @@ class TranslatingHttpTests(staff.StaffPages, unittest.TestCase):
             self.assertEqual((not on, len(before) + 1), (is_on(), len(log())))
 
     def test_a_refusal_that_is_translated_already_waits_once_with_its_places(self):
-        """The chat's limit and the board's, each met twice while the game collects: the sentence with its %s waits, once, and no finished one, and with the T's on none opens a finished
+        """The chat's limit and a module's own (LIMITED), each met twice while the game collects: the sentence with its %s waits, once, and no finished one, and with the T's on none opens a finished
         one while the sentence's own T is in the page's line. One whose words are a plain text waits where it is shown, as ever (maintenance task 91)."""
-        chat, board = 'Your comment was not posted: you can post %s comment in %s. Try again in %s. Nothing was changed.', 'Your notice was not pinned: you can pin %s notice or reply in %s. Try again in %s. Nothing was changed.'
+        chat, own = 'Your comment was not posted: you can post %s comment in %s. Try again in %s. Nothing was changed.', 'Your note was not kept: you can keep %s note or answer in %s. Try again in %s. Nothing was changed.'
         kept = {name: self.query('SELECT value FROM settings WHERE setting=?', [name]) for name in ('comment_post_limit', 'comment_post_window')}
-        limit = self.query("SELECT * FROM module_settings WHERE modulename='criersboard' AND setting='postlimit'")
-        active = self.query("SELECT active FROM modules WHERE modulename='criersboard'")[0]['active']
+        module = ROOT / 'modules' / (LIMITED + '.php')
         fay = self.sign_in(FAY)
         me = self.accounts[FAY]
         try:
-            self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
-            self.query("DELETE FROM module_settings WHERE modulename='criersboard' AND setting='postlimit'")
-            self.query("INSERT INTO module_settings (modulename,setting,value) VALUES ('criersboard','postlimit','1')")
+            with module.open('x') as out:
+                out.write(LIMITED_CODE.replace('NAME', LIMITED))
+            self.query("INSERT INTO modules (modulename,formalname,category,active,version) VALUES (?,'The Notes','Tests',1,'1')", [LIMITED])
             self.setting('comment_post_limit', 1)
             self.setting('comment_post_window', 600)
             self.setting('collecttexts', 1)
             self.query('INSERT INTO commentary (postdate,section,author,comment) VALUES (NOW(),?,?,?)', ['village', me, 'Said already.'])
-            self.query('INSERT INTO criersboard_pins (author,pindate) VALUES (?,NOW())', [me])
             self.press(fay, self.at(fay, HOME), SWITCH)
-            for address, name, english, part, title_ in (('village.php', 'insertcommentary', chat, 'commentary', 'Commentary'), ('runmodule.php?module=criersboard', 'text', board, 'module-criersboard', "The Crier's Board")):
+            for address, name, english, part, title_ in (('village.php', 'insertcommentary', chat, 'commentary', 'Commentary'), (f'runmodule.php?module={LIMITED}', 'text', own, 'module-' + LIMITED, 'The Notes')):
                 with self.subTest(title_):
                     self.query('DELETE FROM untranslated')
                     begins = english.split(' %s')[0]
                     for seconds in (0, 90):
                         self.query('UPDATE commentary SET postdate=DATE_SUB(NOW(),INTERVAL ? SECOND) WHERE author=?', [seconds, me])
-                        self.query('UPDATE criersboard_pins SET pindate=DATE_SUB(NOW(),INTERVAL ? SECOND) WHERE author=?', [seconds, me])
                         action, fields = next((action, dict(fields)) for action, fields in self.forms_of(self.at(fay, address)) if name in dict(fields) and 'reply' not in action)
                         [(_, status, _, body)] = self.follow(fay, action, {**fields, name: 'More.'})
                         self.assertEqual((429, title_), (status, title(body)))
@@ -456,12 +473,9 @@ class TranslatingHttpTests(staff.StaffPages, unittest.TestCase):
         finally:
             for name, rows in kept.items():
                 self.setting(name, rows[0]['value'] if rows else None)
-            self.query("DELETE FROM module_settings WHERE modulename='criersboard' AND setting='postlimit'")
-            for row in limit:
-                self.query(f"INSERT INTO module_settings ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))
-            self.query("UPDATE modules SET active=? WHERE modulename='criersboard'", [active])
-            for table, column in (('commentary', 'author'), ('criersboard_pins', 'author')):
-                self.query(f'DELETE FROM {table} WHERE {column}=?', [me])
+            module.unlink(missing_ok=True)
+            self.query('DELETE FROM modules WHERE modulename=?', [LIMITED])
+            self.query('DELETE FROM commentary WHERE author=?', [me])
 
     def test_each_readers_letter_is_in_their_own_language(self):
         """Three letters by email in one request, from a French page that has used the mail's texts already: each is in its reader's language, and the page's texts after them are French

@@ -547,6 +547,11 @@ status in Jim's words and no Markdown. Each line checked against the code and th
 evidence doc, `docs/history/maintenance/MAINT43-20261231.md`: 1,283 bytes with SHA-256
 `8170bd8888bae88547e8422fc6673fedb3b09413b5a7ed51d73688cc0ba020ac` by the release cut workflow's recipe.)
 
+The next tag message, whichever version it is for, is written anew. Since `1.2.0-rc.1` the upgrade from 1.1.0 is steps 0011 to 0024, and The
+Crier's Board is no module that is off but the feed, a part of every game (maintenance tasks 95 to 101); 28 modules are bundled. A game that
+runs `1.2.0-rc.1` is upgraded too, and what its players did on the first board moves into the feed (step 0024,
+`docs/history/maintenance/MAINT101-20270102.md`).
+
 - [x] For `1.2.0-rc.1`: the tag, made by the release cut workflow on Jim's "start it", on the merge commit of maintenance
       task 43's pull request once CI accepts it, with the message above byte for byte. Made on 2026-12-31 by release cut
       run 53022265131, on Jim's word, without waiting for CI on the merge commit (his decision of the same day; section

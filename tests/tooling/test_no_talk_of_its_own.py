@@ -1,8 +1,8 @@
 """No page has a talk of its own (maintenance task 96; lib/commentary.php, lib/post_view.php).
 
 Every page that shows what players say, or takes it, is found in the code, and each goes through viewcommentary() and talkform(): a page that draws
-lines itself, reads their words itself, has a box of its own or stores a line itself fails here. Two lists are another thing and are named below:
-Moderation's, and The Crier's Board's, whose notices aren't lines of the talk. Since maintenance task 97 there is the feed too (lib/feed.php), which shows what was said at
+lines itself, reads their words itself, has a box of its own or stores a line itself fails here. Moderation's lists are another thing and are named below
+(The Crier's Board's module had its own too, until maintenance task 101 took it away). Since maintenance task 97 there is the feed too (lib/feed.php), which shows what was said at
 every public place: its posts are drawn by the same functions and its box is the same box, and it takes no line and stores none itself. Since maintenance task 98 a player's
 page (lib/player_page.php) shows what that player said there, drawn by the same functions, and has no box for a line at all.
 """
@@ -13,7 +13,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 TOKEN = re.compile(r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|/\*.*?\*/|//[^\n]*|\#(?!\[)[^\n]*""", re.S)
-# The one way to show a talk and to take a line, and what it is made of. Who else may use a part: the two lists above, and a count.
+# The one way to show a talk and to take a line, and what it is made of. Who else may use a part: the lists above, and a count.
 SHOWS = re.compile(r'\b(viewcommentary|commentdisplay|resurrection_talk_place)\(')
 DRAWS = re.compile(r'\b(resurrection_post_item|resurrection_post_whole|resurrection_post_under|resurrection_post_view|resurrection_posts_built|resurrection_talk_foot|resurrection_talk_form|resurrection_post_reply_box)\(')
 ROW = re.compile(r'\b(resurrection_comment_row|resurrection_comment_parts)\(')
@@ -22,7 +22,7 @@ BOX = re.compile(r"""previewfield\(\s*['"]insertcommentary|name=\\?['"]insertcom
 TABLE = re.compile(r"""db_prefix\(\s*['"]commentary['"]\s*\)|\bresurrection_posts_from\(|\b(?:FROM|JOIN|INTO|UPDATE)\s+`?commentary`?\b""")
 STORES = re.compile(r"""INSERT INTO\s*(?:['"]\s*\.\s*db_prefix\(\s*['"]commentary['"]\s*\)|`?commentary`?\b)|\binject(?:raw|)comment(?:ary|)\(""")
 TALK = {'lib/commentary.php', 'lib/post_view.php'}
-LISTS = {'lib/moderation_list.php', 'modules/criersboard.php'}
+LISTS = {'lib/moderation_list.php'}
 # The feed: it may draw posts, by these functions alone, and its list has their class.
 FEED = 'lib/feed.php'
 FEED_DRAWS = {'resurrection_post_item', 'resurrection_posts_built', 'resurrection_post_view', 'resurrection_talk_foot', 'resurrection_talk_form'}

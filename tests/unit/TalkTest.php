@@ -7,7 +7,8 @@ use PHPUnit\Framework\TestCase;
  * The talk's small rules (maintenance task 55; docs/UI-DESIGN-SPEC.md, "Commentary"): how old a comment is, in one number
  * (resurrection_ago(), lib/datetime.php); in which place of a list the line between new and old stands
  * (resurrection_comment_since(), lib/commentary.php); the words over the box (resurrection_talk_label()); and, since maintenance
- * task 89, that a long run in the talk is broken between letters and that a drunk's *hic* stands between them. The pages that
+ * task 89, that a long run in the talk is broken between letters and that a drunk's *hic* stands between them; and the chat's own
+ * rows, which Moderation's lists still have, byte for byte (maintenance task 39's, here since task 101). The pages that
  * show them are played in tests/tooling/test_talk_http.py.
  *
  * It reads and writes the translations of the installed test database FreshInstallTest leaves, so its name sorts after
@@ -269,5 +270,60 @@ final class TalkTest extends TestCase
         self::assertSame($before . "<label for='inputinsertcommentary'> Say it <span class='colLtMagenta'>&lt;loud&gt;</span> 100% </label>", $shows('Say it `%<loud>`0 100%', true));
         self::translate('commentary', '`n`@Whisper here`n', '`n`@Hier `&leise`0 sprechen`n');
         self::assertSame($before . "<label for='inputinsertcommentary'> Hier <span class='colLtWhite'>leise</span> sprechen </label>", $shows('Whisper here', true));
+    }
+
+    public function testAnAddressInALineIsNoLink(): void
+    {
+        // What a player types is text, an address too: nothing of it is a link, in no kind of line (The Crier's Board's tests held it until maintenance task 101).
+        $base = ['commentid' => '9', 'section' => 'village', 'author' => '424242', 'acctid' => '424242', 'name' => 'Joe https://name.example', 'clanrank' => '0', 'clanshort' => null, 'race' => 'Human', 'postdate' => '2026-11-30 10:00:00'];
+        $address = 'https://example.com/?a=1&b=2 www.example.com me@example.com <a href="https://example.com">here</a> [x](https://example.com)';
+        foreach ([$address, ':' . $address, ':`3says, "`#' . $address . '`3"'] as $line) {
+            $row = resurrection_comment_row(['comment' => $line] + $base, false, false);
+            self::assertStringNotContainsString('<a', $row['html'], $line);
+            self::assertStringContainsString($address, html_entity_decode(strip_tags(str_replace('<wbr>', '', $row['html']))), $line);
+            self::assertStringNotContainsString('href="https', $row['html'], $line);
+        }
+    }
+
+    public function testTheChatsRowsAreByteForByteUnchanged(): void
+    {
+        // Of each kind of line, with a link to the author's page, without one, and as the message "X" has it, in both kinds of time. Since these hashes were made (maintenance task 39) the portraits' addresses
+        // have a version, a name's link doesn't say where it came from (task 98), and the ban reason's clan tag is plain text (task 99): each is read back as it was, and nothing else.
+        $rows = self::chatRows();
+        $plain = 'assets\/portraits\/race\/human.svg';
+        $versioned = $plain . '?v=' . substr((string)hash_file('sha256', 'assets/portraits/race/human.svg'), 0, 12);
+        self::assertGreaterThan(0, substr_count($rows, $versioned));
+        self::assertSame(substr_count($rows, $plain), substr_count($rows, $versioned), 'every portrait address carries its version');
+        self::assertSame([], preg_grep('/\A(?:424242|0)\z/', preg_match_all('/bio\.php\?char=([^\'"]*)/', $rows, $links) > 0 ? $links[1] : ['none'], PREG_GREP_INVERT), 'whose page it is, and nothing else');
+        $rows = (string)preg_replace('/bio\.php\?char=(424242(?=[\'"])|0(?="))/', 'bio.php?char=$1&ret=village.php%3Fc%3D4', $rows);
+        $rows = str_replace('bio.php?char=0&ret', 'bio.php?char=&ret', $rows);
+        $rows = str_replace('"ban":"`&`$<`2<s>&`$> `&', '"ban":"`&`$&lt;`2<s>&`$&gt; `&', $rows, $tags);
+        self::assertSame(6, $tags, 'the clan member\'s line, three ways in two kinds of time');
+        self::assertSame('8a8b85f3e35cfe67e976164c85722938fb5efc087d737cb48c53691d57ed9062', hash('sha256', str_replace($versioned, $plain, $rows)));
+        $kept = array_map(static fn (array $row): array => [$row['class'], $row['link'], $row['ban']], json_decode($rows, true, 512, JSON_THROW_ON_ERROR));
+        self::assertSame('842b3f5737c20fb65a369453742f9bd9ccb1ca3b779e09fe4faa8eda78fd8bd3', hash('sha256', json_encode($kept, JSON_THROW_ON_ERROR)), 'the class, the link and the ban reason');
+    }
+
+    /** The rows testTheChatsRowsAreByteForByteUnchanged() hashes, as one JSON text. */
+    private static function chatRows(): string
+    {
+        $base = ['commentid' => '9', 'section' => 'village', 'author' => '424242', 'acctid' => '424242', 'name' => '`2Joe <b>&amp;</b>', 'clanrank' => '0', 'clanshort' => null,
+            'race' => 'Human', 'postdate' => '2026-11-30 10:00:00'];
+        $rows = [];
+        foreach (['Hello "there" & <b>you</b> `b`#x', ':waves', '::bows <i>', '/me nods', '`3:shouts', ":`3whispers, \"`#psst <b>`3\"", '/game The dragon stirs.'] as $comment) {
+            $rows[] = ['comment' => $comment] + $base;
+        }
+        $rows[] = ['comment' => '/game The dragon stirs.', 'name' => '', 'author' => '0', 'acctid' => null] + $base;
+        $rows[] = ['comment' => 'Clan talk', 'clanrank' => '31', 'clanshort' => '<s>&'] + $base;
+        $rows[] = ['comment' => 'New one', 'postdate' => '2026-12-02 10:00:00'] + $base;
+        $rows[] = ['comment' => 'Unknown race', 'race' => 'Goblin'] + $base;
+        $out = [];
+        foreach ([0, 1] as $timestamp) {
+            $GLOBALS['session']['user']['prefs'] = ['timestamp' => $timestamp, 'timeoffset' => 0, 'timeformat' => '[m/d h:ia]'];
+            foreach ($rows as $row) {
+                foreach ([[true, false], [false, false], [true, true]] as [$linkbios, $moderation]) $out[] = resurrection_comment_row($row, $linkbios, $moderation);
+            }
+        }
+        return (string)json_encode($out, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
     }
 }

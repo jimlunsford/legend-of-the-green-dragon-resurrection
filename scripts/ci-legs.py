@@ -53,8 +53,8 @@ ALL_THREE_FILES = [
     # The database layer.
     'lib/dbwrapper.php', 'lib/dbwrapper_pdo.php', 'lib/database_config.php', 'lib/db_optimize.php',
     'lib/tabledescriptor.php',
-    # Tables built outside those: every table's definition, and the three modules that make their own.
-    'lib/all_tables.php', 'modules/criersboard.php', 'modules/dag/install.php', 'modules/drinks/install.php',
+    # Tables built outside those: every table's definition, and the two modules that make their own.
+    'lib/all_tables.php', 'modules/dag/install.php', 'modules/drinks/install.php',
     # Composer's files, and CI itself.
     'composer.json', 'composer.lock', '.github/', 'scripts/ci-legs.py', 'scripts/tooling-shards.py',
 ]

@@ -270,6 +270,18 @@ final class PostNamesTest extends TestCase
         self::assertSame('ant', get_player_basename(['name' => 'Pageant`0', 'title' => 'Page', 'ctitle' => '']));
     }
 
+    public function testThePagesCallAPlayerByThatNameToo(): void
+    {
+        // What the dots of a post, the line over a box and the staff's pages under an account call a player (maintenance task 101; until then by get_player_basename(), "ant").
+        require_once 'lib/account_page.php';
+        foreach ([['Page Pageant`0', 'Page', '', 'Pageant'], ['Pageant`0', 'Page', '', 'Pageant'], ['`%Page`0 `^R`@o`#w`$an`0', '`%Page`0', '', 'Rowan'], ['`^Sir `%Hugo`0 Rowan`0', 'Yeoman', '`^Sir `%Hugo`0', 'Rowan'], ['Page`0', 'Page', '', 'Page']] as [$name, $title, $ctitle, $called]) {
+            $account = ['name' => $name, 'title' => $title, 'ctitle' => $ctitle, 'login' => 'signRowan'];
+            self::assertSame([$called, $called], [resurrection_post_name($account), resurrection_account_short_name($account)], $name);
+        }
+        // Without a letter in the name the staff read the login.
+        self::assertSame(['', 'signRowan'], [resurrection_post_name(['name' => '`0']), resurrection_account_short_name(['name' => '`0', 'title' => '', 'ctitle' => '', 'login' => 'signRowan'])]);
+    }
+
     // Whom they call.
 
     public function testWhoIsCalled(): void

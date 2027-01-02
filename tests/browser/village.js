@@ -235,7 +235,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     await page.setViewportSize({ width, height: 844 });
     await page.goto(base + 'village.php');
     await picture(page, `no-scripts-${width}`);
-    check(`${width}, no scripts: the map, the words and the talk`, [await page.locator('.rz-places > li').count(), await page.locator('.rz-map .rz-also > li').count(), await page.locator('.rz-sight-line').count(), await page.locator('.rz-comment').count()], [16, 7, 4, 6]);
+    check(`${width}, no scripts: the map, the words and the talk`, [await page.locator('.rz-places > li').count(), await page.locator('.rz-map .rz-also > li').count(), await page.locator('.rz-sight-line').count(), await page.locator('.rz-comment').count()], [16, 6, 4, 6]);
   }
   await page.click('.rz-place[href^="bank.php"]');
   check('no scripts: a tile opens its place', await page.locator('h1').textContent(), 'Ye Olde Bank');

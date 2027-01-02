@@ -637,7 +637,6 @@ class SamePostHttpTests(unittest.TestCase):
 
     def test_nothing_tells_whom_a_player_follows_blocks_or_reports(self):
         """The kept page, the allowed links, the addresses asked for and the logs, compared between two players whom it was done to."""
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
         log = self.server_log()
         found = {}
         for who in ('first', 'second'):
