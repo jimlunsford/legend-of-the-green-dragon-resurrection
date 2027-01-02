@@ -373,7 +373,8 @@ function resurrection_post_unreadable(string $text): ?array {
 /**
  * The signed-in player answers a post they see, at a place where they may speak. The text gets what a line of talk gets
  * (resurrection_comment_treated(), lib/commentary.php), with the place's verb as the box this session was shown there has it (maintenance task 96;
- * without one, none), and is always the player's own. It counts in the limit, of which a moderator is free.
+ * without one, none), and is always the player's own. It counts in the limit, of which a moderator is free. Whom it calls is written down with it
+ * (maintenance task 100, lib/post_names.php).
  *
  * ['result' => 'replied', 'id'], or, with nothing changed: 'unreadable' and 'empty' (400), 'gone' (404), 'place', where they may not speak
  * (409), 'not-a-post', an answer to a reply (409), 'full', past the post's 50th reply (409), and 'limited' (429) with the seconds to 'wait'.
@@ -404,8 +405,14 @@ function resurrection_post_reply(int $post, string $text): array {
     $box = $_SESSION['commentary_sections'][(string)$may['section']] ?? null;
     $text = resurrection_comment_treated($text, $box['talkline'] ?? null, $box['schema'] ?? false);
     if (trim((string)color_sanitize($text)) === '') return resurrection_post_refusal(400, 'empty');
-    return resurrection_post_act($post, static fn (array $line, array $user, bool $public): array => $check($line, $user, $public)
-        ?? ['result' => 'replied', 'status' => 200, 'id' => injectrawcomment((string)$line['section'], (int)$user['acctid'], $text, (int)$line['commentid'])]);
+    $called = resurrection_names_called((string)$may['section'], $text);
+    return resurrection_post_act($post, static function (array $line, array $user, bool $public) use ($check, $text, $called): array {
+        $refused = $check($line, $user, $public);
+        if ($refused !== null) return $refused;
+        $id = injectrawcomment((string)$line['section'], (int)$user['acctid'], $text, (int)$line['commentid']);
+        resurrection_names_keep($id, $called);
+        return ['result' => 'replied', 'status' => 200, 'id' => $id];
+    });
 }
 
 /**
@@ -744,18 +751,18 @@ function resurrection_comment_answered(int $post): int {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// What a player has read (maintenance task 97): the replies to their posts.
+// What a player has read (maintenance task 97): the replies to their posts, and since maintenance task 100 the lines that name them.
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** The number of new replies is counted again when something changed, and once in this many seconds for what else can hide one. */
+/** The number of new ones is counted again when something changed, and once in this many seconds for what else can hide one. */
 const RESURRECTION_REPLIES_KEPT = 60;
 
-/** The highest reply to one of their posts the signed-in player has seen; 0 for none. */
+/** The highest reply to one of their posts, or line that names them, the signed-in player has seen; 0 for none. */
 function resurrection_replies_seen(): int {
     return (int)(db_query('SELECT repliesseen FROM ' . db_prefix('account_feed') . ' WHERE acctid=?', true, [resurrection_posts_reader()[0]])[0]['repliesseen'] ?? 0);
 }
 
-/** The signed-in player has seen the replies up to this one. It never goes back: a page that was asked for earlier changes nothing. */
+/** The signed-in player has seen the replies, and what names them, up to this one. It never goes back: a page that was asked for earlier changes nothing. */
 function resurrection_replies_read(int $reply): void {
     $uid = resurrection_posts_reader()[0];
     if ($uid < 1 || $reply < 1) return;
@@ -765,26 +772,29 @@ function resurrection_replies_read(int $reply): void {
 }
 
 /**
- * How many new replies the signed-in player has: by somebody else, to a post of their own, seen by the one rule, at a public place, later than the last
- * they saw (resurrection_replies_read()). Every page of the game asks for it, for the button Feed.
+ * How many new lines the signed-in player has: by somebody else, a reply to a post of their own or one that names them (maintenance task 100), seen by the one rule, at a public
+ * place, later than the last they saw (resurrection_replies_read()). One that does both counts once. Every page of the game asks for it, for the button Feed.
  *
- * The first question reads the key on (answered, commentid) alone, and mostly it is the only one. Where there is a reply since, the number is kept in the session and
- * counted again when a reply, a block or the last one seen changed, and once a minute for what else can hide one (an account locked, a module turned off). The modules are
- * asked for their places only where a reply stands at one that isn't the game's own.
+ * The first question reads the keys on (answered, commentid) and on (acctid, commentid) alone, and mostly it is the only one. Where there is one since, the number is kept in the
+ * session and counted again when a line, a block or the last one seen changed, and once a minute for what else can hide one (an account locked, a module turned off). The modules are
+ * asked for their places only where a line stands at one that isn't the game's own. A name counts there while its line does: one that staff took down is in the table still.
  */
 function resurrection_replies_new(): int {
     $uid = resurrection_posts_reader()[0];
     if ($uid < 1) return 0;
-    $since = db_query('SELECT COUNT(*) AS n, MAX(c.commentid) AS newest, MAX(s.seen) AS seen FROM (SELECT COALESCE(MAX(repliesseen),0) AS seen FROM ' . db_prefix('account_feed') . ' WHERE acctid=?) AS s JOIN '
-        . db_prefix('commentary') . ' AS c ON c.commentid>s.seen WHERE c.answered=?', true, [$uid, $uid])[0];
-    if ((int)$since['n'] === 0) return 0;
+    $since = db_query('SELECT s.seen, (SELECT COUNT(*) FROM ' . db_prefix('commentary') . ' WHERE answered=? AND commentid>s.seen) AS n, (SELECT MAX(commentid) FROM ' . db_prefix('commentary') . ' WHERE answered=? AND commentid>s.seen) AS newest,'
+        . ' (SELECT COUNT(*) FROM ' . db_prefix('commentary_names') . ' AS n JOIN ' . db_prefix('commentary') . ' AS c ON c.commentid=n.commentid WHERE n.acctid=? AND n.commentid>s.seen) AS names,'
+        . ' (SELECT MAX(n.commentid) FROM ' . db_prefix('commentary_names') . ' AS n JOIN ' . db_prefix('commentary') . ' AS c ON c.commentid=n.commentid WHERE n.acctid=? AND n.commentid>s.seen) AS named'
+        . ' FROM (SELECT COALESCE(MAX(repliesseen),0) AS seen FROM ' . db_prefix('account_feed') . ' WHERE acctid=?) AS s', true, [$uid, $uid, $uid, $uid, $uid])[0];
+    if ((int)$since['n'] === 0 && (int)$since['names'] === 0) return 0;
     $blocks = db_query('SELECT COUNT(*) AS n, COALESCE(SUM(blocker+blocked),0) AS who FROM ' . db_prefix('account_blocks') . ' WHERE blocker=? OR blocked=?', true, [$uid, $uid])[0];
-    $version = [$uid, (int)$since['seen'], (int)$since['newest'], (int)$since['n'], (int)$blocks['n'], (string)$blocks['who']];
+    $version = [$uid, (int)$since['seen'], (int)$since['newest'], (int)$since['n'], (int)$since['named'], (int)$since['names'], (int)$blocks['n'], (string)$blocks['who']];
     $kept = $_SESSION['replies_new'] ?? null;
     if (is_array($kept) && $kept['version'] === $version && $kept['at'] <= time() && time() - $kept['at'] < RESURRECTION_REPLIES_KEPT) return $kept['new'];
     $new = 0;
-    foreach (db_query('SELECT c.section, COUNT(*) AS n FROM ' . resurrection_posts_from() . ' WHERE ' . resurrection_posts_shown() . ' AND c.answered=? AND c.author<>? AND c.commentid>? GROUP BY c.section', true,
-        [...resurrection_posts_reader(), $uid, $uid, (int)$since['seen']]) as $place) {
+    // The two by their keys, and a line that is in both once; then the rule on what there is.
+    foreach (db_query('SELECT c.section, COUNT(*) AS n FROM ((SELECT commentid FROM ' . db_prefix('commentary') . ' WHERE answered=? AND commentid>?) UNION (SELECT commentid FROM ' . db_prefix('commentary_names') . ' WHERE acctid=? AND commentid>?)) AS x JOIN '
+        . resurrection_posts_from() . ' WHERE ' . resurrection_posts_shown() . ' AND c.commentid=x.commentid AND c.author<>? GROUP BY c.section', true, [$uid, (int)$since['seen'], $uid, (int)$since['seen'], ...resurrection_posts_reader(), $uid]) as $place) {
         if (resurrection_public_place((string)$place['section'])) $new += (int)$place['n'];
     }
     $_SESSION['replies_new'] = ['version' => $version, 'at' => time(), 'new' => $new];
@@ -805,7 +815,7 @@ function resurrection_posts_by_number(string $statement, string $column, array $
 }
 
 /**
- * These lines go, each with its likes and its reports, and with what pinned it.
+ * These lines go, each with its likes, its reports and whom it calls, and with what pinned it.
  *
  * @param list<int> $ids
  */
@@ -813,12 +823,13 @@ function resurrection_posts_remove(array $ids): void {
     resurrection_posts_unpin($ids);
     resurrection_posts_by_number('DELETE FROM ' . db_prefix('commentary_likes'), 'commentid', $ids);
     resurrection_posts_by_number('DELETE FROM ' . db_prefix('commentary_reports'), 'commentid', $ids);
+    resurrection_posts_by_number('DELETE FROM ' . db_prefix('commentary_names'), 'commentid', $ids);
     resurrection_posts_by_number('DELETE FROM ' . db_prefix('commentary'), 'commentid', $ids);
 }
 
 /**
  * What a deleted character said and did, in the deletion's transaction (char_cleanup(), lib/charcleanup.php): their lines, every reply to a
- * post of theirs, the likes and the reports on all of these, their own likes and reports, their follows and blocks both ways, the times
+ * post of theirs, the likes and the reports on all of these and whom they call, their own likes and reports, every calling of them (maintenance task 100), their follows and blocks both ways, the times
  * of what they took down, the last reply they had seen, what they put on their page and the reports of it and by them (maintenance task 98), and the record of what staff took off it (maintenance task 99). The record of deleted lines is the staff's and stays. The board's is criersboard_delete_author().
  */
 function resurrection_posts_of_deleted(int $acctid): void {
@@ -832,6 +843,7 @@ function resurrection_posts_of_deleted(int $acctid): void {
     resurrection_posts_remove(array_values(array_unique($ids)));
     db_query('DELETE FROM ' . db_prefix('commentary_likes') . ' WHERE acctid=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('commentary_reports') . ' WHERE reporter=?', true, [$acctid]);
+    db_query('DELETE FROM ' . db_prefix('commentary_names') . ' WHERE acctid=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('commentary_taken') . ' WHERE author=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_feed') . ' WHERE acctid=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_pages') . ' WHERE acctid=?', true, [$acctid]);
@@ -846,9 +858,9 @@ function resurrection_posts_of_deleted(int $acctid): void {
 
 /**
  * Daily maintenance (lib/newday/newday_runonce.php), once what is old has gone: what hangs on nothing goes.
- * - A reply whose post, and a like or a report whose line, is neither in the talk nor in the record (by its commentid): what staff deleted can
+ * - A reply whose post, and a like, a report or a calling whose line, is neither in the talk nor in the record (by its commentid): what staff deleted can
  *   still come back, and what hangs on it with it.
- * - A like, a report, a follow or a block of an account that is gone, what one had seen of the replies to it, and what stood on its page, was reported of it and was taken off it.
+ * - A like, a calling, a report, a follow or a block of an account that is gone, what one had seen of the replies to it, and what stood on its page, was reported of it and was taken off it.
  * - A pin to a post that isn't there: one deleted at a place whose talk isn't kept any more.
  * - The times of lines taken down that no window of the limit reaches (resurrection_bounded_settings()).
  * Each is found by a plain read and deleted by its number, so that the talk isn't locked while it is looked through. The board's is criersboard_sweep().
@@ -857,11 +869,11 @@ function resurrection_posts_sweep(?int $now = null): void {
     $numbers = static fn (string $sql): array => array_map(static fn (array $row): int => (int)$row['n'], db_query($sql));
     resurrection_posts_remove($numbers('SELECT x.commentid AS n FROM ' . db_prefix('commentary') . ' AS x LEFT JOIN ' . db_prefix('commentary') . ' AS c ON c.commentid=x.parent LEFT JOIN ' . db_prefix('moderatedcomments')
         . ' AS d ON d.commentid=x.parent WHERE x.parent<>0 AND c.commentid IS NULL AND d.modid IS NULL ORDER BY n'));
-    foreach (['commentary_likes', 'commentary_reports'] as $table) {
+    foreach (['commentary_likes', 'commentary_reports', 'commentary_names'] as $table) {
         resurrection_posts_by_number('DELETE FROM ' . db_prefix($table), 'commentid', $numbers('SELECT DISTINCT x.commentid AS n FROM ' . db_prefix($table) . ' AS x LEFT JOIN ' . db_prefix('commentary')
             . ' AS c ON c.commentid=x.commentid LEFT JOIN ' . db_prefix('moderatedcomments') . ' AS d ON d.commentid=x.commentid WHERE c.commentid IS NULL AND d.modid IS NULL ORDER BY n'));
     }
-    foreach ([['commentary_likes', 'acctid'], ['commentary_reports', 'reporter'], ['account_follows', 'follower'], ['account_follows', 'followed'], ['account_blocks', 'blocker'], ['account_blocks', 'blocked'], ['account_feed', 'acctid'],
+    foreach ([['commentary_likes', 'acctid'], ['commentary_names', 'acctid'], ['commentary_reports', 'reporter'], ['account_follows', 'follower'], ['account_follows', 'followed'], ['account_blocks', 'blocker'], ['account_blocks', 'blocked'], ['account_feed', 'acctid'],
         ['account_pages', 'acctid'], ['account_page_reports', 'acctid'], ['account_page_reports', 'reporter'], ['moderatedpages', 'acctid']] as [$table, $column]) {
         resurrection_posts_by_number('DELETE FROM ' . db_prefix($table), $column, $numbers('SELECT DISTINCT x.' . $column . ' AS n FROM ' . db_prefix($table) . ' AS x LEFT JOIN ' . db_prefix('accounts')
             . ' AS a ON a.acctid=x.' . $column . ' WHERE a.acctid IS NULL ORDER BY n'));

@@ -1425,6 +1425,23 @@ a.hotmotd { color: var(--accent); }
 .rz-talkform [id^="charsleft"] br { display: none; }
 .rz-talkform [id^="previewtext"] { order: 2; color: var(--text); }
 .rz-preview-words { color: var(--text); }
+/*
+  The list of players while a name is written (maintenance task 100, approved by Jim on 2027-01-02; lib/post_names.php, behaviors.js): right under the box, over what
+  stands there and over a phone's bar, and never wider than the box's form. Each row is a tap target high, at every width.
+*/
+.rz-talkform, .rz-post-reply > form { position: relative; }
+.rz-content .rz-atlist {
+  position: absolute; z-index: 30; box-sizing: border-box; min-width: min(240px, 100%); max-width: 100%; margin: 0; padding: 6px; list-style: none;
+  background: var(--raised); border: 1px solid var(--input-border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
+}
+.rz-content .rz-atlist > li {
+  display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: var(--touch-target); margin: 0; padding: 4px 10px; border-radius: 7px;
+  color: var(--text); font-family: var(--font-story); font-size: 17px; line-height: 1.3; cursor: pointer;
+}
+.rz-content .rz-atlist > li[aria-selected="true"] { background: rgba(218, 168, 76, .14); color: var(--accent); }
+.rz-atlist > li > img, .rz-atlist-none { flex: none; box-sizing: border-box; width: 28px; height: 34px; border-radius: 4px; object-fit: cover; }
+.rz-atlist-none { border: 1px solid var(--input-border); }
+.rz-atlist > li > span:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /*
   A post (maintenance task 96, approved by Jim on 2027-01-01; lib/post_view.php): a comment's row with three dots at the right of its
@@ -1438,6 +1455,12 @@ a.hotmotd { color: var(--accent); }
 .rz-posts > .rz-post:first-child { border-top: 1px solid var(--border); }
 .rz-post-top { display: flex; align-items: flex-start; gap: 8px; }
 .rz-post-who { flex: 1 1 0; min-width: 0; }
+/* A name in the words that calls somebody, and "Named you" after the time in Replies (maintenance task 100). */
+.rz-at { color: var(--accent); font-weight: var(--weight-ui-bold); text-decoration: none; }
+a.rz-at:hover, a.rz-at:focus-visible { color: var(--accent-hover); text-decoration: underline; }
+.rz-named { color: var(--accent); }
+.rz-named-when { color: var(--muted); font-size: var(--size-small); white-space: nowrap; }
+.rz-named-when > .rz-comment-time { margin: 0; }
 .rz-comment-own > .rz-comment-body > .rz-post-top .rz-comment-name { color: var(--accent); }
 .rz-comment-own > .rz-comment-body > .rz-post-top a.rz-comment-name:hover { color: var(--accent-hover); }
 .rz-post-more { flex: none; position: relative; margin: -9px -10px -9px 0; }
@@ -2789,6 +2812,8 @@ a.hotmotd { color: var(--accent); }
   /* The portrait's link (Maintenance task 97) is a tap target too, and takes no more room than the portrait. */
   .rz-content a.rz-post-face { box-sizing: border-box; min-width: 0; min-height: 0; margin: -2px -6px; padding: 2px 6px; }
   .rz-content .rz-post-replies a.rz-post-face { margin: -7px -9px; padding: 7px 9px; }
+  /* So is a name in the words (maintenance task 100): more of it under the line than over it, where the speaker's name is, and the line as it was. */
+  .rz-content a.rz-at { position: relative; margin: 0 -8px; padding: 6px 8px 18px; }
   .rz-poweredby a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
   /* A form's buttons (a shop's item buttons among them) are at least a tap target wide. */
   .rz-content button, .rz-content input[type=submit], .rz-content input[type=button] { min-width: var(--touch-target); min-height: var(--touch-target); }
@@ -2981,7 +3006,7 @@ a.hotmotd { color: var(--accent); }
   }
   .rz-tab-icon { width: var(--icon-size-tab); height: var(--icon-size-tab); flex: none; }
   .rz-tab:hover, .rz-tab-current, .rz-tab[aria-current="page"] { color: var(--accent); }
-  /* How many new replies, at the feed's icon (Maintenance task 97). */
+  /* How many new lines are for the player, at the feed's icon (Maintenance task 97). */
   .rz-tab { position: relative; }
   .rz-tabmark {
     position: absolute; top: 2px; left: calc(50% + 9px); box-sizing: border-box; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;

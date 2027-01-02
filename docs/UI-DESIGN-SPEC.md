@@ -811,9 +811,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
   navigation is never broken:
   - **Go**: the page's navs (`#rz-nav`), only when the page shows the nav column (not in a forest fight, nor on a page
     whose only link is its way out). In the village it leads to the map (`#rz-map`; maintenance task 56).
-  - **Feed** (approved by Jim on 2027-01-01, maintenance task 97): a link to the feed (`feed.php`), only signed in, on every page with the bar. A player's
-    new replies stand at its icon in Mail's circle (`.rz-tabmark`: 17px, `--accent` fill, `--ground` text), none at zero, and a screen reader hears "Feed: 2 new
-    replies". On the feed it is the marked tab, however far down the page is. Until then **Talk** stood here: the page's first commentary (`#rz-talk`, an empty anchor
+  - **Feed** (approved by Jim on 2027-01-01, maintenance task 97): a link to the feed (`feed.php`), only signed in, on every page with the bar. How many
+    new replies and lines that name them a player has stands at its icon in Mail's circle (`.rz-tabmark`: 17px, `--accent` fill, `--ground` text), none at zero, and a screen reader hears "Feed: 2
+    new" ("Feed: 2 new replies", and replies alone, until maintenance task 100). On the feed it is the marked tab, however far down the page is. Until then **Talk** stood here: the page's first commentary (`#rz-talk`, an empty anchor
     `viewcommentary()` prints before it, which is there still), only when the page rendered commentary.
   - **Character**: the character panel (`#rz-character`), only signed in.
   - **More**: the More section (`#rz-more`), always.
@@ -1298,7 +1298,12 @@ query, so the template writes the two breakpoints as literals equal to these tok
     Maren. Neither of you sees the other's posts." with Unblock, "Reported. Staff will look at it.", "Your post is down." A like and a reply say nothing.
   - **Two pages of their own**, in the frame the talk stands in: "Report a Post", with the line's author and words in a `--raised` block
     (`.rz-reported`), one field that can stay empty and "Report It", and the question "Take Down Your Post?" (`resurrection_staff_question()`).
-  - **On a phone** every button is a target of 44px, and nothing scrolls sideways at 320px. A post with one line of words is 104px tall at every width.
+  - **A name that calls somebody** (approved by Jim on 2027-01-02, maintenance task 100; `lib/post_names.php`; until then plain words): "@Rowan" in the words of a post or a reply at a
+    public place is `a.rz-at`, `--accent` and bold, underlined under the pointer and on focus, and leads to that player's page as the speaker's name does, with the same way back. A visitor
+    has it in gold and no link, as the speaker's name is none for them. Once the player is gone or while they are locked it is plain words, and so it is at a closed place, in the staff's
+    lists, the letters, the record and the preview.
+  - **On a phone** every button is a target of 44px, and nothing scrolls sideways at 320px. A post with one line of words is 104px tall at every width. A name in the words is a target of 44px
+    too, 4px over its line and 16px under it, over what stands there, so the line is as tall as any other.
   Moderation's lists and the Crier's Board keep the row as it was, byte for byte.
 
   The talk form (the composer): over the list since maintenance task 96 (before: under it), its label (the page's message, for example "Speak" in the village) on its own line, in
@@ -1306,9 +1311,17 @@ query, so the template writes the two breakpoints as literals equal to these tok
   a row that wraps, then the preview's characters left (`previewfield()`, `assets/ui/behaviors.js`, its words
   unchanged) under them in `--muted` at `--size-small`. The preview has the words in `--text`, as the row will
   (`rz-preview-words`; before: white for an emote's, aqua for the others); its name, its verb and a game master's line are
-  1.1.2's. It holds 280 letters (200 until maintenance task 96), color codes counted. A player a module mutes has the label, muted too, over the module's
+  1.1.2's. It holds 280 letters (200 until maintenance task 96), color codes counted. At a public place it has the list below while a name is written, and so has the box for a reply. A player a module mutes has the label, muted too, over the module's
   words; nobody is out of posts any more. 1.1.2's draft-saving script is gone
   (`CHANGES-FROM-1.1.2.md`). New messages appear without a reload since maintenance task 37 (below).
+
+  **The list while a name is written** (approved by Jim on 2027-01-02, maintenance task 100; `assets/ui/behaviors.js`, `lib/post_names.php`; there was none): with a script, 200 ms after the last
+  key, while the caret stands behind "@" and at least one letter or digit, in the feed's box, a place's and a reply's where the place is public. `ul.rz-atlist`, 6px under the box and at its left
+  edge, over what stands there and over a phone's bar; `--raised` in `--input-border`, 10px corners, the dots' shadow; 240px wide at least where the form has room, and never wider than the form. At most six rows,
+  each 44px high at every width: the player's portrait at 28px by 34px and their name as the game shows it, title and colors too, 17px, on one line, cut with "..." where it is longer. The
+  chosen row, at first the first one, is `--accent` on the dots' chosen ground. Up and Down go through it and round, Enter and Tab take one, a press or a tap takes one, Escape closes it, and so does
+  leaving the box. Where its end would stand under the bar or the edge of the screen the page scrolls, as far as the box stays in sight. For a screen reader the box is a combobox with a
+  listbox: it says what it controls and which row is chosen, and a line that isn't seen says "2 players". Without a script, without `fetch`, with any error and with nobody to show there is no list.
 
   Before your last visit (maintenance task 96; "New since you were here" from maintenance task 55, approved by Jim on 2026-12-22, over the first comment that
   was new, and still that on the moderator's list; before: the "New" tag on every comment since
@@ -2250,7 +2263,7 @@ windows' frame).
 Approved by Jim on 2027-01-01, from the drawing (`feed.php`, `lib/feed.php`; before: no page showed what is said everywhere). A paper with the board's scene.
 
 - **Its button** (`.rz-control-feed`): the first of the header's, in the look of Mail's, with two speech bubbles for its icon (24px grid, 1.8 stroke), "Feed", and the
-  number of new replies in Mail's circle, `--accent` while there are any, none at zero. On the feed it is the marked one (`aria-current`, the word and the outline in
+  number of new replies, and since maintenance task 100 of new lines that name the player, in Mail's circle, `--accent` while there are any, none at zero. On the feed it is the marked one (`aria-current`, the word and the outline in
   `--accent`). On a phone it is a tab ("Tab bar"), and the header has Mail alone; a staff page, which has no bar, keeps both in its header. A visitor has none, and neither have a popup, an operator page and the safe frame's
   signed-out page. A template without a place for it (`{feed}`, a host's own) has it beside Mail's.
 - **The page**: "The Crier's Board", with "The Game" beside it. In this order: the box, the tabs, the posts, the foot, and on Everyone Barnaby's story whole
@@ -2261,6 +2274,9 @@ Approved by Jim on 2027-01-01, from the drawing (`feed.php`, `lib/feed.php`; bef
   320px they stay in one row, with less room at each side.
 - **A post** is the talk's ("The post", above) with one more line under the name (`p.rz-post-from`, `--muted`, 13px): the place and the time, "The Forest · 25m". A reply has
   its time alone. The portrait and the name are links to the player's page (`a.rz-post-face`, `a.rz-comment-name`), in every talk since maintenance task 98 (before: here alone); for a visitor they are text. "See All 3 Replies" is a button. No line stands between new and old.
+- **Replies** has the posts with an answer to the player, and since maintenance task 100 the posts that name them or have a reply that does, the one with the newest of these lines first. There, and nowhere
+  else, "Named you" (`.rz-named`, `--accent`, 13px) follows the time of each line that does: "Degolburg Square · 4m · Named you", and beside a reply's name "15m · Named you", which stay together where the
+  line breaks. A post with a reply that names the player shows all of its replies. With none: "Nobody has replied to you or named you yet."
 - **Following** has under its posts "Players You Follow" (`h2.rz-feed-head`): a row each as every list of players has it, by name, with Unfollow. **Players You Blocked** is a page of its own
   with the same rows and Unblock, and "The Crier's Board" beside its title.
 - **With nothing to show** (`.rz-feed-none`), a short line in `--muted` says what will stand there.

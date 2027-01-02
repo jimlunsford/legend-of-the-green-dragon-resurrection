@@ -289,7 +289,8 @@ class HelpAndAboutHttpTests(unittest.TestCase):
         # The feed, in one question (maintenance task 97).
         self.assertEqual(["It's The Crier's Board: everything players say in the open, all in one place, the newest first.",
                           "Once you're signed in it's at the top of every page, or at the bottom on a phone. You can post there, like and answer what others say, and follow the players you want to "
-                          "hear from. A number on it says how many new replies your own posts have."], answers["What's the Feed?"])
+                          "hear from. To call somebody in the open, write @ and their name without the title, like @Rowan. It lands in their Replies. "
+                          "A number on it says how many new posts and replies answer you or name you."], answers["What's the Feed?"])
         self.assertEqual("But if you do want to converse with someone, send them an email through Ye Olde Post Office. It's Mail, at the top of every page.", answers["What if all I have to say is 'yo - sup?'?"][-1])
         self.assertEqual("We jest - there's no mirror. You'll have to ask a friend how you look today - the responses may be vague, but they'll give you a clue how you're doing. "
                          'Or look in the Hall of Fame, which ranks everybody by it.', answers['How do I check my charm?'][-1])

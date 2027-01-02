@@ -189,8 +189,9 @@ function resurrection_feed_may_post(string $section): bool {
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * The posts of Following, or the replies of Replies, from the newest on, in steps, until $enough has what it needs: each line that is shown, as [the post,
- * the line]. The first question of a step reads keys alone, so that neither what is never shown nor 500 players who say nothing make it slow.
+ * The posts of Following, or the lines of Replies, from the newest on, in steps, until $enough has what it needs: each line that is shown, as [the post,
+ * the line]. Replies' are the ones that answer the player and, since maintenance task 100, the ones that name them, a post or a reply, each line once. The first question of a
+ * step reads keys alone, so that neither what is never shown nor 500 players who say nothing make it slow.
  *
  * @param callable(int, int): bool $enough it gets the post and the line, and says whether that is all
  */
@@ -202,7 +203,8 @@ function resurrection_feed_walk(string $tab, callable $enough): void {
     do {
         $lines = array_map('intval', array_column($tab === 'following'
             ? db_query('SELECT x.commentid AS n FROM ' . db_prefix('account_follows') . ' AS f JOIN ' . $table . ' AS x ON x.author=f.followed AND x.parent=0 WHERE f.follower=? AND x.commentid<? ORDER BY x.commentid DESC LIMIT ?', true, [$uid, $before, RESURRECTION_FEED_STEP])
-            : db_query('SELECT commentid AS n FROM ' . $table . ' WHERE answered=? AND commentid<? ORDER BY commentid DESC LIMIT ?', true, [$uid, $before, RESURRECTION_FEED_STEP]), 'n'));
+            : db_query('(SELECT commentid AS n FROM ' . $table . ' WHERE answered=? AND commentid<? ORDER BY commentid DESC LIMIT ?) UNION (SELECT commentid AS n FROM ' . db_prefix('commentary_names') . ' WHERE acctid=? AND commentid<? ORDER BY commentid DESC LIMIT ?) ORDER BY n DESC LIMIT ?',
+                true, [$uid, $before, RESURRECTION_FEED_STEP, $uid, $before, RESURRECTION_FEED_STEP, RESURRECTION_FEED_STEP]), 'n'));
         if ($lines === []) return;
         $before = $lines[count($lines) - 1];
         foreach (db_query('SELECT c.commentid, c.parent FROM ' . resurrection_posts_from() . ' WHERE ' . resurrection_posts_shown() . ' AND c.commentid IN (' . resurrection_posts_marks($lines) . ') AND ' . $open . ($tab === 'following' ? '' : ' AND c.author<>?')
@@ -223,9 +225,9 @@ function resurrection_feed_condition(string $tab): array {
 }
 
 /**
- * A page of a tab: its posts, the newest first, and of Replies the one with the newest answer. A page that isn't there is the last one.
+ * A page of a tab: its posts, the newest first, and of Replies the one with the newest line for the player, each once. A page that isn't there is the last one.
  *
- * @return array{page: int, older: bool, rows: list<array<string, mixed>>, newest: int} newest is the highest reply on Replies' first page
+ * @return array{page: int, older: bool, rows: list<array<string, mixed>>, newest: int} newest is the highest line for the player on Replies' first page
  */
 function resurrection_feed_list(string $tab, int $page): array {
     if ($tab === 'following' || $tab === 'replies') {
@@ -437,19 +439,19 @@ function resurrection_feed_show(): never {
     paper_header("The Crier's Board");
     resurrection_paper_picture();
     $dead = empty($session['user']['alive']);
-    // What the last reply seen was, before this page marks the newest: a post with a new one shows all of its replies.
+    // What the last one seen was, before this page marks the newest: a post with a new reply shows all of its replies.
     $seen = $at['tab'] === 'replies' ? resurrection_replies_seen() : 0;
     $list = resurrection_feed_list($at['tab'], $at['page']);
     $at['page'] = $list['page'];
     [$line, $all] = resurrection_feed_opens($at);
     $ids = array_map('intval', array_column($list['rows'], 'commentid'));
     $open = $all > 0 ? [$all] : [];
-    if ($at['tab'] === 'replies' && $list['newest'] > $seen) {
-        array_push($open, ...resurrection_feed_answered($ids, $seen));
-        resurrection_replies_read($list['newest']);
+    if ($at['tab'] === 'replies') {
+        array_push($open, ...resurrection_feed_answered($ids, $list['newest'] > $seen ? $seen : null));
+        if ($list['newest'] > $seen) resurrection_replies_read($list['newest']);
     }
     $view = resurrection_feed_view($at, $dead);
-    $posts = resurrection_posts_heard(resurrection_posts_built($list['rows'], resurrection_posts_hanging($ids, $open), $view));
+    $posts = resurrection_posts_heard(resurrection_posts_built($list['rows'], resurrection_posts_hanging($ids, $open, true), $view));
     $players = $at['tab'] === 'following' ? resurrection_feed_players(false, $at['players']) : null;
     if ($players !== null) $at['players'] = $players['page'];
     $GLOBALS['resurrection_feed_page'] = $at;
@@ -517,7 +519,7 @@ function resurrection_feed_blocked(array $at): never {
  * @return array<string, mixed>
  */
 function resurrection_feed_view(array $at, bool $dead): array {
-    return resurrection_post_view(RESURRECTION_FEED, RESURRECTION_PAGE_FROM['feed'], false, '', RESURRECTION_FEED_ADDRESS, ['places' => resurrection_feed_places(), 'fields' => resurrection_feed_fields($at), 'dead' => $dead]);
+    return resurrection_post_view(RESURRECTION_FEED, RESURRECTION_PAGE_FROM['feed'], false, '', RESURRECTION_FEED_ADDRESS, ['places' => resurrection_feed_places(), 'fields' => resurrection_feed_fields($at), 'dead' => $dead, 'names' => $at['tab'] === 'replies']);
 }
 
 /** Whether the reader may answer what was said at a place: the living, where no module mutes them. Each place is asked once. */
@@ -528,15 +530,17 @@ function resurrection_feed_speaks(string $section, bool $dead): bool {
 }
 
 /**
- * Of these posts, the signed-in player's own, those with a reply they have not seen.
+ * Of these posts in Replies, those that show all of their replies: the signed-in player's own with one they have not seen, later than $seen, or with null none of these;
+ * and every post with a reply that names them (maintenance task 100), so that it is in sight.
  *
  * @param list<int> $posts
  * @return list<int>
  */
-function resurrection_feed_answered(array $posts, int $seen): array {
+function resurrection_feed_answered(array $posts, ?int $seen): array {
     if ($posts === []) return [];
-    return array_map('intval', array_column(db_query('SELECT DISTINCT c.parent FROM ' . resurrection_posts_from() . ' WHERE ' . resurrection_posts_shown() . ' AND c.parent IN (' . resurrection_posts_marks($posts) . ') AND c.author<>? AND c.commentid>?', true,
-        [...resurrection_posts_reader(), ...$posts, resurrection_posts_reader()[0], $seen]), 'parent'));
+    $uid = resurrection_posts_reader()[0];
+    return array_map('intval', array_column(db_query('SELECT DISTINCT c.parent FROM ' . resurrection_posts_from() . ' WHERE ' . resurrection_posts_shown() . ' AND c.parent IN (' . resurrection_posts_marks($posts) . ') AND c.author<>? AND ((c.answered=? AND c.commentid>?)'
+        . ' OR EXISTS (SELECT 1 FROM ' . db_prefix('commentary_names') . ' AS n WHERE n.commentid=c.commentid AND n.acctid=?))', true, [...resurrection_posts_reader(), ...$posts, $uid, $uid, $seen ?? PHP_INT_MAX, $uid]), 'parent'));
 }
 
 /**
@@ -603,7 +607,7 @@ function resurrection_feed_posts(array $at, string $items, array $told): string 
 
 /** What a tab without a post says: Barnaby's words on Everyone and Following, as he says them on the board. */
 function resurrection_feed_none(string $tab, bool $followed): string {
-    if ($tab === 'replies') return "<p class='rz-empty'>" . resurrection_comment_attribute((string)translate_inline('Nobody has replied to your posts yet.')) . '</p>';
+    if ($tab === 'replies') return "<p class='rz-empty'>" . resurrection_comment_attribute((string)translate_inline('Nobody has replied to you or named you yet.')) . '</p>';
     if ($tab === 'yours') return "<p class='rz-empty'>" . resurrection_comment_attribute((string)translate_inline("You haven't said anything in the open yet.")) . '</p>';
     return '<p>' . resurrection_appoencode_closed((string)translate_inline($followed ? "`&\"Quiet day,\"`7 Barnaby says, and sounds a little disappointed.`0"
         : "`&\"Nobody you're listening for yet,\"`7 Barnaby says. `&\"Find a name you like on the board and follow it. I'll do the shouting.\"`0")) . '</p>';
@@ -692,7 +696,9 @@ function resurrection_feed_answer(array $post, callable $refuse, callable $answe
     }
     $there = $of ? resurrection_page_there($at['player'], $posts) : resurrection_feed_there($tab, $posts);
     if ($all !== null && $there === []) return $refuse(404, 'Not available.', []);
-    $hanging = resurrection_posts_hanging(array_values(array_unique([...array_map('intval', array_column($rows, 'commentid')), ...array_keys($there)])), $open);
+    // As on the page: a reply that names the player is in sight.
+    if ($tab === 'replies') array_push($open, ...resurrection_feed_answered(array_keys($there), null));
+    $hanging = resurrection_posts_hanging(array_values(array_unique([...array_map('intval', array_column($rows, 'commentid')), ...array_keys($there)])), $open, true);
     $came = [];
     foreach (resurrection_posts_heard(resurrection_posts_built($rows, $hanging, $view)) as $drawn) $came[] = resurrection_commentary_feed_row($drawn, $view, resurrection_feed_speaks($drawn['section'], $dead));
     $standing = resurrection_commentary_feed_standing($there, $all === null ? $told : [], $hanging, $view, static fn (string $section): bool => resurrection_feed_speaks($section, $dead));
@@ -730,9 +736,12 @@ function resurrection_feed_there(string $tab, array $posts): array {
     if ($posts === []) return [];
     $uid = resurrection_posts_reader()[0];
     [$open, $places] = resurrection_feed_open();
+    // In Replies their own, and since maintenance task 100 somebody else's that names them or has a reply that does.
+    $named = $tab === 'replies' ? resurrection_feed_answered($posts, null) : [];
     [$whose, $who] = match ($tab) {
         'following' => [' AND EXISTS (SELECT 1 FROM ' . db_prefix('account_follows') . ' AS f WHERE f.follower=? AND f.followed=c.author)', [$uid]],
-        'replies', 'yours' => [' AND c.author=?', [$uid]],
+        'replies' => [' AND (c.author=? OR c.commentid IN (' . resurrection_posts_marks([0, ...$named]) . ') OR EXISTS (SELECT 1 FROM ' . db_prefix('commentary_names') . ' AS n WHERE n.commentid=c.commentid AND n.acctid=?))', [$uid, 0, ...$named, $uid]],
+        'yours' => [' AND c.author=?', [$uid]],
         default => ['', []],
     };
     $there = [];

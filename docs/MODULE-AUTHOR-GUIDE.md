@@ -625,6 +625,8 @@ call (`docs/UI-DESIGN-SPEC.md`, "Commentary"). Draw no list of lines and no box 
   printed. The words and the name hold no color code of the game's any more, only what the player typed: the stylesheet
   gives them their color. No comment is marked as new. "Before your last visit" is an item of the list and no comment, so the
   hook never gets it; a comment that comes in while the page is open does pass through it, as before.
+- **A name in the words** may be a link since maintenance task 100: "@Rowan" in a line a player typed at a public place is `<a class='rz-at'>`, to that player's page. The `holiday` hook gets such a line, its
+  `type` `comment`, with one character, `"\x1F"`, in the place of each such name, so that your words never change a name that calls somebody. Leave them as many as they are, else your text isn't taken for that line.
 - **The time in a row** is one number ("9m", "1h", "3d"), and on a page that stays open the game's script writes it anew. Read
   the comment's date from the `<time>` element's `datetime`, never from its text.
 - **The `gardens` and `rock` hooks** run after the talk now: what they print stands under the page's story, the last thing on
@@ -635,7 +637,7 @@ call (`docs/UI-DESIGN-SPEC.md`, "Commentary"). Draw no list of lines and no box 
   and remembers that `comment` can hold 400 letters. What a player sees also leaves out a locked author and, but in Staff Chat and a
   petition's notes, anyone in a block with the reader: `resurrection_posts_from()` and `resurrection_posts_shown()`
   (`lib/posts.php`) are that rule, for your own query too.
-- **A module that deletes lines of `commentary` itself** has nothing more to do: their likes, their reports and the answers to
+- **A module that deletes lines of `commentary` itself** has nothing more to do: their likes, their reports, whom they call by name and the answers to
   them go at the next daily maintenance, once the line is neither in `commentary` nor in the staff's record of what they took down.
 - **A comment is taken only from a page that still stands** (`addcommentary()`). Where the player may not speak at the place any
   more it is refused with 409, what was typed kept. A module that mutes a player (the hook `insertcomment`) takes the box for a reply away too. A line and a reply are
@@ -945,7 +947,8 @@ hook that fires (above):
   "Where", and the page shows no section that isn't in the choice (maintenance task 76).
 - The `publicplaces` hook (maintenance task 95): which places to talk are public. What is said at a public place is in the
   game's one feed (`feed.php`, maintenance task 97) for every player, with your name for the place over its time ("The Old Mill · 9m"); any player may like and report it, and the living may speak there. Since maintenance task 96 it is also kept
-  until its author or staff take it down, as long as your module names the place, where the lines of a closed one go after `expirecontent` days. A
+  until its author or staff take it down, as long as your module names the place, where the lines of a closed one go after `expirecontent` days. And since maintenance
+  task 100 "@Rowan" in what a player types there calls Rowan: it is a link to his page, the line stands in his Replies and counts on his Feed button, and your place's box lists the players while a name is written. A
   place nobody names is closed: what is said there is for who is shown its page. So name yours only when anybody may read it. The
   hook takes the list, a place's section with its name as plain text, and you give it back with your own added:
 
@@ -1095,7 +1098,7 @@ form on such a page.
 **The game's limits on comments and mail** (maintenance task 4). A comment a player posts through the comment form
 (`addcommentary()`) is refused, with nothing stored, once the player has posted the number the `comment_post_limit`
 setting allows within the seconds the `comment_post_window` setting gives; a comment your module stores for the
-player with `injectcommentary()` is not checked, but it is counted among them. So is a comment its author took down since. A message a player sends from the mail
+player with `injectcommentary()` is not checked, but it is counted among them. So is a comment its author took down since. A name in one that you write calls nobody (maintenance task 100). A message a player sends from the mail
 form is refused over the `mail_send_limit` setting within the `mail_send_window` setting's seconds; mail your module
 sends with `systemmail()` is never refused by that limit, but unless it is the game's own mail (sender 0) it is counted
 for the player whose request sent it. Either way, what your module posts or sends for a player uses up that player's

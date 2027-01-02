@@ -1542,14 +1542,14 @@ function maillink(){
 /** The feed's icon, two speech bubbles, on a field of 24 by 24. */
 const RESURRECTION_FEED_ICON = "<path d='M3.5 4.5h12v8.5H9l-3.5 3V13h-2z'/><path d='M18.5 8.5h2V17h-2v3L15 17h-4.5'/>";
 
-/** What the feed's button and tab say of the replies a player has not seen, for a screen reader: "Feed: 2 new replies", or "Feed" with none. */
+/** What the feed's button and tab say of the replies a player has not seen and the lines that name them, for a screen reader: "Feed: 2 new", or "Feed" with none. */
 function resurrection_feed_label(int $new): string {
 	if ($new < 1) return (string)translate_inline("Feed", 'common');
-	return (string)($new === 1 ? translate_inline("Feed: 1 new reply", 'common') : sprintf(translate_inline("Feed: %s new replies", 'common'), $new));
+	return sprintf((string)translate_inline("Feed: %s new", 'common'), $new);
 }
 
 /**
- * How many new replies the player has (resurrection_replies_new(), lib/posts.php), asked once a page (Maintenance task 98): the header, the footer, a phone's tab and the
+ * How many new replies and lines that name them the player has (resurrection_replies_new(), lib/posts.php), asked once a page (Maintenance task 98): the header, the footer, a phone's tab and the
  * feed's own tab all say it. A page that marks them read asks again (resurrection_replies_read()).
  */
 function resurrection_feed_new(): int {
@@ -1567,7 +1567,7 @@ function resurrection_feed_here(): bool {
 }
 
 /**
- * Returns the header's button to the feed (Maintenance task 97, feed.php), before Mail's: how many new replies the player has in Mail's circle, gold while
+ * Returns the header's button to the feed (Maintenance task 97, feed.php), before Mail's: how many new lines are for the player in Mail's circle, gold while
  * there are any (resurrection_replies_new(), lib/posts.php). On the feed itself it is the marked one.
  *
  * The number is the player's alone, since a block changes it: the kept page and the last page staff see have the button without it.

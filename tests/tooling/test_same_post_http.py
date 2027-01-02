@@ -238,7 +238,10 @@ class SamePostHttpTests(unittest.TestCase):
                 self.assertEqual([(True, '1'), (False, 'Like'), (False, '1'), (False, 'Like'), (False, 'Like')], [heart(body, number) for number in (post, *answers, mine, game)])
                 # A bubble and its box under each post, and none under a reply.
                 self.assertEqual([1, 0, 0, 1, 1], [row(body, number).count("<details class='rz-post-reply'>") for number in (post, *answers, mine, game)])
-                self.assertEqual(3, len(re.findall(r"<input type='text' id='rz-reply-\d+' name='reply' maxlength='280'><button type='submit' class='button rz-button-primary' data-rz-once>Reply</button></form>", body)))
+                # The box for a reply, and the place's own, have the list of players while a name is written where a name calls somebody: in the open (maintenance task 100).
+                names = " data-rz-names='chatfeed.php'" if place in self.OPEN else ''
+                self.assertEqual(4 if names else 0, body.count('data-rz-names'))
+                self.assertEqual(3, len(re.findall(r"<input type='text' id='rz-reply-\d+' name='reply' maxlength='280'" + names + r"><button type='submit' class='button rz-button-primary' data-rz-once>Reply</button></form>", body)))
                 # The box over the posts, the foot under them.
                 self.assertRegex(body, r"(?s)<input name='insertcommentary' id='inputinsertcommentary'[^>]* data-rz-preview-limit='280'[^>]*\smaxlength='280'\s*>.*<input type='submit' class='button rz-button-primary' value='Post'>.*<ul class='rz-comments rz-posts'.*<div class='rz-talkfoot'>")
                 self.assertEqual(1, body.count("<p class='rz-poweredby'>Powered by <a href='https://bonumark.org/' rel='noopener'>Bonumark Stream</a></p></div>"))
@@ -250,7 +253,7 @@ class SamePostHttpTests(unittest.TestCase):
                 self.assertEqual([f'bio.php?char={who}{end}' for who in (me.acctid, me.acctid, you, you, you, you, me.acctid, me.acctid)], [html.unescape(link) for link in re.findall(r"<a (?:class='rz-post-face' )?href='(bio\.php[^']*)'", re.search(r"(?s)<ul class='rz-comments rz-posts'.*<div class='rz-talkfoot'>", body)[0])])
                 # The same markup at each, but for the place's name, its address and its numbers, what a moderator has more, and the pin, which only what is said in the open has.
                 shape = re.search(r"(?s)<li class='rz-comment[^']*' id='rz-line-\d+'>.*</li>(?=</ul>\s*<div class='rz-talkfoot'>)", body)[0]
-                for pattern, name in ((r"<li><button type='submit' form='[^']*' name='removecomment' value='\d+'>Take It Down</button></li>", ''), (r"<li><button type='submit' form='[^']*' name='press' value='pin:\d+'>Pin to Your Page</button></li>", ''), (r"(?<=<a class='rz-post-face' href=')bio\.php[^']*", 'PAGE'), (r"<details class='rz-post-more'><summary aria-label='More'><svg(?:(?!</svg>).)*</svg></summary><ul class='rz-post-menu'></ul></details>", ''),
+                for pattern, name in ((re.escape(names) or r'(?!)', ''), (r"<li><button type='submit' form='[^']*' name='removecomment' value='\d+'>Take It Down</button></li>", ''), (r"<li><button type='submit' form='[^']*' name='press' value='pin:\d+'>Pin to Your Page</button></li>", ''), (r"(?<=<a class='rz-post-face' href=')bio\.php[^']*", 'PAGE'), (r"<details class='rz-post-more'><summary aria-label='More'><svg(?:(?!</svg>).)*</svg></summary><ul class='rz-post-menu'></ul></details>", ''),
                                       (r'rz-press-[\w-]+', 'rz-press-S'), (r"name='section' value='[^']*'", 'S'), (r"action='[^']*'", 'A'), (r'value="[0-9a-f]{64}"', 'T'), (r"(?<=rz-line-)\d+|(?<=rz-reply-)\d+|(?<=value='[a-z])([a-z]+):\d+", 'N'),
                                       (r"<(?:a href='bio\.php[^']*'|span) class='(?:rz-plain-link )?rz-comment-name'>(.*?)</(?:a|span)>", 'WHO'), (r"<span class='rz-comment-clan.*?</span></span> ?", ''), (r"<img class='rz-comment-portrait'[^>]*>", 'FACE'), (r"datetime='[^']*'>[^<]*", 'WHEN')):
                     shape = re.sub(pattern, name, shape)

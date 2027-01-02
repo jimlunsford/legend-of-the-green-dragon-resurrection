@@ -26,6 +26,13 @@ def feed_code():
     return text[start:text.index('function ready()', start)]
 
 
+def names_code():
+    """The part of the list of players while a name is written (maintenance task 100)."""
+    text = SCRIPT.read_text()
+    start = text.index('// The list of players while a name is written (maintenance task 100)')
+    return text[start:text.index('// The chat feed (maintenance task 37)', start)]
+
+
 def function(code, name):
     """The body of a named function in the feed's code."""
     start = code.index('function ' + name + '(')
@@ -49,7 +56,7 @@ class LiveChatScriptTests(unittest.TestCase):
 
     def test_it_asks_only_the_lists_own_feed_address(self):
         text, code = SCRIPT.read_text(), feed_code()
-        self.assertEqual((2, 2), (text.count('fetch('), code.count('fetch(')), 'two requests in the whole file: a question\'s, the feed\'s and "See All"\'s alike, and a heart\'s')
+        self.assertEqual((3, 2), (text.count('fetch('), code.count('fetch(')), 'two requests of the feed\'s: a question\'s, the feed\'s and "See All"\'s alike, and a heart\'s; and the list of players\' (below)')
         self.assertEqual(1, code.count('window.fetch(url.href, '))
         self.assertEqual(1, code.count('window.fetch(address.href, '))
         self.assertEqual(['(list, address, asks)', '(list, address, { all: link.getAttribute(\'data-rz-post\') })'], re.findall(r'(?<!function )question(\((?:[^()]|\([^()]*\))*\))', code))
@@ -234,6 +241,41 @@ class LiveChatScriptTests(unittest.TestCase):
         self.assertNotRegex(text, r'\beval\s*\(|new\s+Function\b|\bFunction\s*\(|set(?:Timeout|Interval)\s*\(\s*[\'"`]')
         code = feed_code()
         self.assertNotRegex(code, r"setAttribute\(\s*'(?:on|style)|\.on[a-z]+\s*=|\.style\b|javascript:")
+
+    def test_the_list_of_players_asks_by_a_post_once_the_keys_rest(self):
+        """Maintenance task 100: where a box says so, its own address, by a POST with the form token, 200 ms after the last key; a late answer does nothing, and any other than a 200's JSON is none."""
+        code = names_code()
+        header = re.sub(r'\s+', ' ', SCRIPT.read_text().split('*/', 1)[0])
+        for words in ('data-rz-names="chatfeed.php"', 'so that no address names a player', 'an answer that comes late is thrown away', 'The markup of its rows is the answer\'s.', 'a name is typed whole'):
+            self.assertIn(words, header)
+        self.assertEqual(1, code.count('window.fetch('))
+        ask = function(code, 'namesAsk')
+        self.assertIn("var address = feedAddress(field, 'data-rz-names');", ask)
+        self.assertIn("window.fetch(address.href, { method: 'POST', credentials: 'include', redirect: 'manual', cache: 'no-store',", ask)
+        self.assertIn('new URLSearchParams({ csrf_token: token.value, names: word.typed })', ask)
+        self.assertIn('if (!word || !address || !token) { namesClose(); return; }', ask)
+        self.assertLess(ask.index('var mine = ++names.asked;'), ask.index('if (mine !== names.asked) { return; }'))
+        self.assertIn('.then(feedAnswer).then(answered, function () { answered(null); });', ask)
+        self.assertIn('if (!found.length || document.activeElement !== field || !nameAt(field)) { namesClose(); return; }', ask)
+        self.assertIn('var NAMES_WAIT = 200;', code)
+        typed = function(code, 'namesTyped')
+        self.assertLess(typed.index('names.asked++;'), typed.index('names.timer = setTimeout('))
+        self.assertIn('}, NAMES_WAIT);', typed)
+        self.assertIn('names.asked++;', function(code, 'namesClose'))
+        # Its one innerHTML is a row of a 200's JSON.
+        self.assertEqual(['row.innerHTML = one.html;'], re.findall(r'\S+\.innerHTML = [^;]*;', code))
+        # A combobox with a listbox: what it controls, which one is chosen, and how many there are.
+        for words in ("'role', 'combobox'", "'aria-expanded', 'false'", "'aria-controls', list.id", "'aria-activedescendant', row.id", "'role', 'listbox'", "'role', 'option'", "'aria-selected', String(one === row)", "said.setAttribute('role', 'status')"):
+            self.assertIn(words, code)
+        # The letters are the server's (RESURRECTION_NAME and RESURRECTION_TALK_COLORS, lib/post_names.php), and a browser that can't read them has no list, and the rest of this file.
+        server = (ROOT / 'lib' / 'post_names.php').read_text()
+        self.assertIn(r"const RESURRECTION_NAME = '[\p{L}\p{Nd}][\p{L}\p{M}\p{Nd}]*';", server)
+        self.assertIn(r"'@([\\p{L}\\p{Nd}]' + LETTER + '*)$', 'u'", code)
+        self.assertIn(r"var LETTER = '[\\p{L}\\p{M}\\p{Nd}]';", code)
+        colors = re.search(r"const RESURRECTION_TALK_COLORS = '([^']*)';", server)[1]
+        self.assertIn(f'COLOR_LAST = /`[{colors}]$/', code)
+        self.assertNotRegex(re.sub(r'(?m)^\s*//.*$', '', code), r'/[^/\n]*\\p\{[^/\n]*/u')
+        self.assertIn('catch (err) { /* no list in this browser */ }', code)
 
 
 if __name__ == '__main__':

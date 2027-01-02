@@ -1,6 +1,6 @@
 """The feed and its button (maintenance task 97; feed.php, lib/feed.php, lib/posts.php, lib/pageparts.php), over HTTP as a player without scripts plays it.
 
-- The button Feed stands on every page that has Mail's, with how many new replies the player has; the kept page and what staff see of it have it without the number.
+- The button Feed stands on every page that has Mail's, with how many new lines are for the player; the kept page and what staff see of it have it without the number.
 - The feed, and a player's page opened from it, change nothing of the page the player left, whose next press works.
 - A post goes where the player stands, and stands there and in the feed and nowhere else. Nothing said at a closed place shows in the feed.
 - Each press on each tab, each refusal with its words kept, a reload after each; the dead, and a line and a reply asked the same questions.
@@ -65,7 +65,7 @@ def tab(body):
 
 
 def both(count, here=False):
-    words = 'Feed' if count == 0 else 'Feed: 1 new reply' if count == 1 else f'Feed: {count} new replies'
+    words = 'Feed' if count == 0 else f'Feed: {count} new'
     return (count, words, count > 0, here), (count, words, here)
 
 
@@ -206,7 +206,7 @@ class FeedHttpTests(unittest.TestCase):
         village = self.show(me, 'village.php')
         self.assertEqual(both(1), (button(village), tab(village)))
         kept = self.left(me)['kept']
-        self.assertNotRegex(kept, r'(?<!chat)feed\.php|new repl|rz-tabmark')
+        self.assertNotRegex(kept, r'(?<!chat)feed\.php|Feed: |\d new\b|rz-tabmark')
         marks = {name: base64.b64decode(held).decode() for name, held in re.findall(r'<!--rz-kept-mark:([a-z]+):([A-Za-z0-9+/=]*)-->', kept)}
         self.assertEqual({'feed', 'feedtab', 'mail', 'motd'}, set(marks))
         self.assertEqual(both(0), (button(marks['feed']), tab(f'<nav class="rz-tabbar">{marks["feedtab"]}</nav>')))
@@ -852,7 +852,7 @@ class FeedHttpTests(unittest.TestCase):
     def test_the_tabs_and_their_pages(self):
         me, you, other = self.player('ListRowan'), self.someone('ListMaren'), self.someone('ListOther')
         quiet = {'Everyone': '"Quiet day," Barnaby says, and sounds a little disappointed.', 'Following': '"Nobody you\'re listening for yet," Barnaby says. "Find a name you like on the board and follow it. I\'ll do the shouting."',
-                 'Replies': 'Nobody has replied to your posts yet.', 'Yours': "You haven't said anything in the open yet."}
+                 'Replies': 'Nobody has replied to you or named you yet.', 'Yours': "You haven't said anything in the open yet."}
         for name, address in TABS.items():
             body = self.open(me, address)
             self.assertIn(quiet[name], plain(body), name)

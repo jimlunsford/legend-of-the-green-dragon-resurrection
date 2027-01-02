@@ -9,6 +9,7 @@ require_once("lib/sanitize.php");
 require_once("lib/http.php");
 require_once __DIR__ . '/posts.php';
 require_once __DIR__ . '/post_view.php';
+require_once __DIR__ . '/post_names.php';
 
 /**
  * Lines a page in the moderator's list (maintenance task 15; 1.1.2 showed 100; lib/moderation_list.php). Every place is in
@@ -116,12 +117,56 @@ function resurrection_comment_clan(int $clanrank, string $clanshort): string {
 		. resurrection_comment_markup(comment_sanitize($clanshort)) . "</span></span>";
 }
 
+/** The mark a line begins with, its color codes left out: "::", ":" or "/me" of an emote; else its first letters, "/game" among them. The line is one comment_sanitize() had. */
+function resurrection_comment_mark(string $comment): string {
+	$ft = "";
+	for ($x=0;strlen($ft)<5 && $x<strlen($comment);$x++){
+		if (substr($comment,$x,1)=="`" && strlen($ft)==0) {
+			$x++;
+		}else{
+			$ft.=substr($comment,$x,1);
+		}
+	}
+	if (substr($ft,0,2)=="::") return "::";
+	if (substr($ft,0,1)==":") return ":";
+	return substr($ft,0,3)=="/me" ? "/me" : $ft;
+}
+
+/**
+ * A line's kind (maintenance task 36; docs/UI-DESIGN-SPEC.md, "Commentary"), its words and its verb, with where the mark stands, false for none, and where the
+ * words begin. 'game' is a game master's /game line ($nameless: author 0, no name); 'verb' a comment in an area with its own talk line, stored by
+ * resurrection_comment_treated() as :`3<verb>, "`#<text>`3"; 'emote' any other emote (:, ::, /me); else it is 'plain', and with $plain it always is (the Crier's Board).
+ *
+ * @return array{kind: string, text: string, verb: string, at: int|false, from: int}
+ */
+function resurrection_comment_kind(string $comment, string $mark, bool $nameless, bool $plain = false): array {
+	$line = array('kind' => 'plain', 'text' => $comment, 'verb' => '', 'at' => false, 'from' => 0);
+	$x = ($mark=="::" || $mark=="/me" || $mark==":" || $mark=="/game") ? strpos($comment,$mark) : false;
+	if ($plain || $x === false) return $line;
+	// The colour codes before the marker (1.1.2 printed them ahead of the name, then reset them) colour the action.
+	$rest = array('text' => substr($comment,0,$x).substr($comment,$x+strlen($mark)), 'at' => $x, 'from' => $x+strlen($mark));
+	if ($mark=="/game") return $nameless ? array('kind' => 'game') + $rest + $line : $line;
+	if (preg_match('/\A:`3((?:(?!, "`#).)+), "`#(.*)`3"\z/s', $comment, $said, PREG_OFFSET_CAPTURE) === 1) {
+		return array('kind' => 'verb', 'text' => (string)$said[2][0], 'verb' => (string)$said[1][0], 'at' => $x, 'from' => (int)$said[2][1]);
+	}
+	return array('kind' => 'emote') + $rest + $line;
+}
+
+/** A player's line's words alone, as it is kept: without an emote's mark and a place's verb (maintenance task 100: where the names in it are looked for). */
+function resurrection_comment_words(string $line): string {
+	$line = (string)comment_sanitize($line);
+	return substr($line, resurrection_comment_kind($line, resurrection_comment_mark($line), false)['from']);
+}
+
 /**
  * What stands in a line's row, each part its own markup (resurrection_comment_row(), and resurrection_post_built() in lib/post_view.php): the
  * portrait, the head line's parts (the name, the clan's tag, the verb, then $meta: the time and the place), the words in their element and the
  * words alone, as markup and as they were said, with the row's classes, the author's bio link and the ban reason. $plain reads the words as they stand: no emote, no verb and no
  * game master's line (the Crier's Board). $linkbios links the name to the player's page, a paper, whose link no page has to allow (maintenance task 98): it is the
  * end of its address, which says where its way back leads (resurrection_page_address()), and false is no link. One from the feed sends no referrer.
+ *
+ * With $row['calls'] the names in the words that call somebody are links (maintenance task 100, lib/post_names.php): 'to', each such player's number by the name in
+ * small letters, and 'links', as $linkbios. Only a post and a reply have it: everywhere else the words are as they were said. A holiday gets the line without these names.
  *
  * @param array<string, mixed> $row
  * @param bool|array{picture: string, place?: string, said?: string} $moderation
@@ -132,26 +177,24 @@ function resurrection_comment_parts(array $row, string|false $linkbios, bool|arr
 	$clanrankcolors=array("`!","`#","`^","`&","`\$");
 	$ban = null;
 	$row['comment'] = comment_sanitize($row['comment']);
-	$x=0;
-	$ft="";
-	for ($x=0;strlen($ft)<5 && $x<strlen($row['comment']);$x++){
-		if (substr($row['comment'],$x,1)=="`" && strlen($ft)==0) {
-			$x++;
-		}else{
-			$ft.=substr($row['comment'],$x,1);
-		}
-	}
+	$ft = resurrection_comment_mark($row['comment']);
 
 	$link = resurrection_page_address((int)$row['acctid'], (string)$linkbios);
 
-	if (substr($ft,0,2)=="::")
-		$ft = substr($ft,0,2);
-	elseif (substr($ft,0,1)==":")
-		$ft = substr($ft,0,1);
-	elseif (substr($ft,0,3)=="/me")
-		$ft = substr($ft,0,3);
-
-	$row['comment'] = holidayize($row['comment'],'comment');
+	// The names that call somebody are kept from the holiday, each by a mark in its place.
+	$calls = $row['calls'] ?? null;
+	$called = array();
+	if ($calls !== null && $calls['to'] !== array()) {
+		$row['comment'] = str_replace(RESURRECTION_NAME_HELD, '', $row['comment']);
+		[$held, $called] = resurrection_names_held($row['comment'], resurrection_comment_kind($row['comment'], $ft, ($row['name'] ?? '') === '', $plain)['from'], $calls['to']);
+	}
+	if ($called === array()) {
+		$row['comment'] = holidayize($row['comment'],'comment');
+	} else {
+		$merry = holidayize($held,'comment');
+		// One that loses a mark doesn't get the line.
+		$row['comment'] = is_string($merry) && substr_count($merry, RESURRECTION_NAME_HELD) === count($called) ? $merry : $held;
+	}
 	$row['name'] = holidayize($row['name'] ?? '', 'comment');
 	// The author's name for the ban reason (made plain below). On the page each part of the row is its own markup
 	// (resurrection_comment_markup()): the name with its own colour codes, its HTML escaped, as every other page shows a
@@ -171,33 +214,10 @@ function resurrection_comment_parts(array $row, string|false $linkbios, bool|arr
 		// 1.1.2's brackets had (maintenance task 55).
 		$clan = resurrection_comment_clan((int)$row['clanrank'], (string)$row['clanshort']);
 	}
-	// The comment's kind (maintenance task 36; docs/UI-DESIGN-SPEC.md, "Commentary"). A game master's /game line
-	// (author 0, no name); a comment in an area with its own talk line, stored by injectcommentary() as
-	// :`3<verb>, "`#<text>`3", shown as a plain comment with its verb; any other emote (:, ::, /me), its action where the
-	// words stand, in italics (maintenance task 55; beside the name until then); else a plain comment. The ban reason
-	// ($ban) keeps 1.1.2's sentence.
-	$kind = 'plain';
-	$verb = '';
-	$text = $row['comment'];
-	$x = ($ft=="::" || $ft=="/me" || $ft==":" || $ft=="/game") ? strpos($row['comment'],$ft) : false;
-	if (!$plain && $ft=="/game" && $row['name'] === '') {
-		if ($x!==false) {
-			$kind = 'game';
-			$text = substr($row['comment'],0,$x).substr($row['comment'],$x+strlen($ft));
-		}
-	} elseif (!$plain && preg_match('/\A:`3((?:(?!, "`#).)+), "`#(.*)`3"\z/s', $row['comment'], $said) === 1) {
-		$kind = 'verb';
-		$verb = $said[1];
-		$text = $said[2];
-		$ban = substr($row['comment'],0,$x)."`0`&{$rawname}`0`& ".substr($row['comment'],$x+strlen($ft))."`0`n";
-	} elseif (!$plain && ($ft=="::" || $ft=="/me" || $ft==":")) {
-		if ($x!==false) {
-			$kind = 'emote';
-			// The colour codes before the marker (1.1.2 printed them ahead of the name, then reset them) colour the action.
-			$text = substr($row['comment'],0,$x).substr($row['comment'],$x+strlen($ft));
-			$ban = substr($row['comment'],0,$x)."`0`&{$rawname}`0`& ".substr($row['comment'],$x+strlen($ft))."`0`n";
-		}
-	}
+	// The comment's kind (resurrection_comment_kind()): one with a verb is shown as a plain comment with it, and an emote's action stands where the
+	// words do, in italics (maintenance task 55; beside the name until then). The ban reason ($ban) keeps 1.1.2's sentence.
+	['kind' => $kind, 'text' => $text, 'verb' => $verb, 'at' => $x] = resurrection_comment_kind($row['comment'], $ft, $row['name'] === '', $plain);
+	if (($kind === 'verb' || $kind === 'emote') && $x !== false) $ban = substr($row['comment'],0,$x)."`0`&{$rawname}`0`& ".substr($row['comment'],$x+strlen($ft))."`0`n";
 	if ($kind === 'plain') $ban = "`&{$rawname}`3 says, \"`#".$row['comment']."`3\"`0`n";
 
 	if (!array_key_exists('timestamp', $session['user']['prefs']))
@@ -244,6 +264,10 @@ function resurrection_comment_parts(array $row, string|false $linkbios, bool|arr
 	}
 	$head = array_merge($head, $meta);
 	$words = resurrection_comment_markup($text);
+	if ($called !== array()) {
+		$words = resurrection_names_back($words, $called, static fn (string $name): string => resurrection_name_link($name, $calls['to'][resurrection_name_small($name)], $calls['links']));
+		[$text, $ban] = array_map(static fn (?string $said): ?string => $said === null ? null : resurrection_names_back($said, $called, static fn (string $name): string => '@' . $name), array($text, $ban));
+	}
 	$portrait = '';
 	if ($kind !== 'game' && is_array($moderation)) $portrait = $moderation['picture'];
 	elseif ($kind !== 'game') {
@@ -964,7 +988,7 @@ function addcommentary() {
 				$emptypost = 1;
 			else {
 				resurrection_commentary_limit($comment, $token);
-				injectcommentary($section, $talkline, $comment, $schema);
+				injectcommentary($section, $talkline, $comment, $schema, true);
 			}
 		}
 	}
@@ -1095,7 +1119,11 @@ function resurrection_comment_treated($comment, $talkline = null, $schema = fals
 	return $commentary;
 }
 
-function injectcommentary($section, $talkline, $comment, $schema=false) {
+/**
+ * A line for the signed-in player, treated and kept where it isn't the same as the place's last one. $typed is whether they typed it themselves, in the place's box or the feed's: then
+ * it calls whom it names (maintenance task 100, lib/post_names.php). One that a module writes for them calls nobody.
+ */
+function injectcommentary($section, $talkline, $comment, $schema=false, bool $typed=false) {
 	global $session,$doublepost, $translation_namespace;
 	if ($schema===false) $schema=$translation_namespace;
 	// Make the comment pristine so that we match on it correctly.
@@ -1116,8 +1144,11 @@ function injectcommentary($section, $talkline, $comment, $schema=false) {
 			db_free_result($result);
 			if (!$row || $row['comment']!=$commentary ||
 					$row['author']!=$session['user']['acctid']){
-				injectrawcomment($section, $session['user']['acctid'],
-						$commentary);
+				// Whom it calls is written down with it, or neither is kept (maintenance task 100).
+				$author = $session['user']['acctid'];
+				$called = $typed ? resurrection_names_called((string)$section, $commentary) : array();
+				if ($called === array()) injectrawcomment($section, $author, $commentary);
+				else resurrection_posts_transaction(static fn () => resurrection_names_keep(injectrawcomment($section, $author, $commentary), $called));
 				$session['user']['laston']=date("Y-m-d H:i:s");
 			} else {
 				$doublepost = 1;
@@ -1255,7 +1286,7 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 	$all = \Resurrection\Http\Input::integer($_GET, 'replies', 0, 0);
 	$open = $all > 0 ? array($all) : array();
 	$view = resurrection_post_view($section, $linkbios, $message == "X", ($com > 0 ? "comscroll=" . $com . "&" : ""));
-	$posts = resurrection_posts_built($commentbuffer, resurrection_posts_hanging(array_map('intval', array_column($commentbuffer, 'commentid')), $open), $view);
+	$posts = resurrection_posts_built($commentbuffer, resurrection_posts_hanging(array_map('intval', array_column($commentbuffer, 'commentid')), $open, resurrection_post_public($section)), $view);
 
 	// The moderate hook runs on every page with a talk, as in 1.1.2, and its line stands in the page.
 	resurrection_comment_places_heard();
@@ -1445,7 +1476,8 @@ const RESURRECTION_COMMENTARY_FEED_POSTS = 100;
  * talk. It waits for nothing. 404 for a post that isn't there for this player.
  *
  * A POST is a heart pressed on the page ($post: the form token and the button's own value): what the press does, as JSON, {"liked", "likes"}. With $post['feed'] it is a
- * question of the feed's page (maintenance task 97) or a player's (task 98), answered as a place's is (resurrection_feed_answer(), lib/feed.php).
+ * question of the feed's page (maintenance task 97) or a player's (task 98), answered as a place's is (resurrection_feed_answer(), lib/feed.php); and with $post['names']
+ * it asks whose name begins so, while one is written in a box (maintenance task 100, resurrection_names_answer(), lib/post_names.php).
  *
  * @param array<mixed> $query the request's query ($_GET)
  * @param array<mixed> $post the request's body ($_POST)
@@ -1463,6 +1495,7 @@ function resurrection_commentary_feed(string $method, array $query, array $post 
 			require_once __DIR__ . '/feed.php';
 			return resurrection_feed_answer($post, $refuse, $answer);
 		}
+		if (isset($post['names'])) return resurrection_names_answer($post, $refuse, $answer);
 		$asked = resurrection_talk_asked($post['press'] ?? null);
 		if ($asked === null || !in_array($asked[0], array('like', 'unlike'), true)) return $refuse(400, 'Invalid request.');
 		$done = resurrection_post_like($asked[1], $asked[0] === 'like');
@@ -1494,7 +1527,7 @@ function resurrection_commentary_feed(string $method, array $query, array $post 
 	foreach ($posts === array() ? array() : db_query('SELECT c.commentid, c.section, c.comment FROM ' . resurrection_posts_from() . ' WHERE ' . resurrection_posts_shown() . ' AND ' . RESURRECTION_POSTS_ALONE
 		. ' AND c.section=? AND c.commentid IN (' . resurrection_posts_marks($posts) . ')', true, array(...resurrection_posts_reader(), $section, ...$posts)) as $row) $there[(int)$row['commentid']] = array('section' => (string)$row['section'], 'comment' => (string)$row['comment']);
 	if ($all !== null && $there === array()) return $refuse(404, 'Not available.');
-	$hanging = resurrection_posts_hanging(array_values(array_unique(array(...$new, ...array_keys($there)))), $open);
+	$hanging = resurrection_posts_hanging(array_values(array_unique(array(...$new, ...array_keys($there)))), $open, resurrection_post_public($section));
 
 	tlschema("commentary");
 	// A player's page opened from the talk under the Message of the Day leads back there.
@@ -1556,7 +1589,7 @@ function resurrection_commentary_feed_row(array $drawn, array $view, bool $speak
  *
  * @param array<int, array{section: string, comment: string}> $there
  * @param array<int, string> $told
- * @param array{held: array<int, int>, seen: array<int, int>, replies: array<int, list<array<string, mixed>>>, likes: array<int, array{0: int, 1: bool}>} $hanging
+ * @param array{held: array<int, int>, seen: array<int, int>, replies: array<int, list<array<string, mixed>>>, likes: array<int, array{0: int, 1: bool}>, calls: array<int, array<array-key, int>>} $hanging
  * @param array<string, mixed> $view resurrection_post_view()'s
  * @param callable(string): bool $speaks whether the reader may answer what was said at a place
  * @return list<array{id: int, html: string, told: string}>
@@ -1632,7 +1665,8 @@ function talkform($section,$talkline,$limit=10,$schema=false){
         $_SESSION['commentary_sections'][$section] = ['talkline' => $talkline, 'schema' => $schema];
         resurrection_talk_grant('box', $section);
     }
-	previewfield("insertcommentary", $session['user']['name'], $talkline, true, array("size"=>"40", "maxlength"=>RESURRECTION_COMMENT_LENGTH));
+	// Where a name calls somebody the box has the list of players while one is written (maintenance task 100).
+	previewfield("insertcommentary", $session['user']['name'], $talkline, true, (resurrection_public_place((string)$section) ? array("data-rz-names"=>"chatfeed.php") : array()) + array("size"=>"40", "maxlength"=>RESURRECTION_COMMENT_LENGTH));
 	// A clan's custom say line is player text; the hidden field is informational (the session holds the talk line).
 	if (!$feed) {
 		rawoutput("<input type='hidden' name='talkline' value='".htmlspecialchars((string)$talkline, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."'>");

@@ -725,7 +725,7 @@ function resurrection_page_posts(array $at, int $voice, int $pinned, int $count)
     $items = '';
     $told = [];
     $shown = false;
-    foreach (resurrection_posts_heard(resurrection_posts_built($list['rows'], resurrection_posts_hanging($ids, $all > 0 ? [$all] : []), $view)) as $post) {
+    foreach (resurrection_posts_heard(resurrection_posts_built($list['rows'], resurrection_posts_hanging($ids, $all > 0 ? [$all] : [], true), $view)) as $post) {
         $speaks = resurrection_feed_speaks($post['section'], $dead);
         $told[$post['id']] = resurrection_post_told($post['now'], $speaks);
         $items .= resurrection_feed_opened(resurrection_post_item($post, $view, $speaks), $line, $shown);

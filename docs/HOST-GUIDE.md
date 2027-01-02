@@ -597,7 +597,7 @@ on), by an administrator in Accounts, or by character expiration. All three take
 transaction:
 
 - **Deleted:** the account and what exists only about the player: its saved page, comments with every answer to them, its
-  likes, reports, follows and blocks, which replies they had seen, what the player put on their page, the reports of it and the record of what staff took off it, mail sent and received,
+  likes, reports, follows and blocks, every mark that a comment called them by name, which replies they had seen, what the player put on their page, the reports of it and the record of what staff took off it, mail sent and received,
   news lines, module preferences, account mail links, debug log lines, poll votes, its petitions with the staff's
   discussion of them, and its account mail log rows older than a day. The rows from the last day lose the account but
   still count toward the sign-up and account mail limits, and daily maintenance deletes them at 30 days.
@@ -1137,9 +1137,10 @@ days), shows no privacy notice and has no export of a player's data.
 | Who likes which comment, and since when | `commentary_likes` | as long as the comment, or the staff's record of it | the player taking the like back; daily maintenance, once the comment is gone; deleting the character |
 | Which comment a player reported, the reason typed, the date, and the staff member who closed the report | `commentary_reports` | as long as the comment, or the staff's record of it | daily maintenance, once the comment is gone; its author taking the comment down; deleting the character |
 | When a player posted a comment they took down since, for the limit on comments | `commentary_taken` | an hour, until the next daily maintenance | daily maintenance; deleting the character |
+| Whom a comment said in the open calls by "@" and their name: the comment, the player and the name as it was typed | `commentary_names` | as long as the comment, or the staff's record of it | the author taking the comment down; daily maintenance, once the comment is gone; deleting either character |
 | Who follows whom, and since when | `account_follows` | until the player stops, blocks the other, or either character is deleted | the player; deleting either character |
 | Who blocks whom, and since when | `account_blocks` | until the player stops, or either character is deleted | the player; deleting either character |
-| The last reply to their posts a player has seen in the feed (a comment's number, no date) | `account_feed` | until the character is deleted | deleting the character; daily maintenance, once the account is gone |
+| The last reply to their posts, or comment that names them, a player has seen in the feed (a comment's number, no date) | `account_feed` | until the character is deleted | deleting the character; daily maintenance, once the account is gone |
 | What a player puts on their page for others to read: a motto, up to five links, a banner and a pinned comment, and when the motto or a link last changed (the few words there are the bio, above) | `account_pages` | as the account | the player, on Edit Your Page; staff, in Moderation; deleting the character |
 | Whose page a player reported, the reason typed, the date, the staff member who closed the report, and the page's motto, words and links as they were | `account_page_reports` | until either character is deleted; the copy of the page until staff close the report | deleting either character; daily maintenance, once an account is gone; for the copy, Take It Down and Keep It in Moderation |
 | Comments staff took down, kept so staff can see them and put them back, and comments their author took down while they were reported, kept so staff can see them, with the author's name and sign-in name, the reason the staff member gave and whether the author was banned with it | `moderatedcomments` | 180 days (`expirecontent`) | daily maintenance; putting the comment back; deleting the character replaces the author with "Deleted character" |
