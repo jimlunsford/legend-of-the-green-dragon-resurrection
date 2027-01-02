@@ -81,6 +81,8 @@ ENTRIES = [
     ('moderation', 'Players', 'Moderation', 'moderate.php', 'SU_EDIT_COMMENTS'),
     ('donators', 'Players', 'Contributor Points', 'donators.php', 'SU_EDIT_DONATIONS'),
     ('bios', 'Players', 'Bios', 'bios.php', 'SU_EDIT_COMMENTS'),
+    # Thornquill's Gallery's, among the Module editors, from maintenance task 32 until task 98 made it the game's own.
+    ('mottos', 'Players', 'Mottos and Links', 'bios.php?op=mottos', 'SU_EDIT_COMMENTS'),
     ('motd', 'Players', 'Message of the Day', 'motd.php', 'SU_POST_MOTD'),
     ('creatures', 'World', 'Creatures', 'creatures.php', 'SU_EDIT_CREATURES'),
     ('masters', 'World', 'Masters', 'masters.php', 'SU_EDIT_CREATURES'),
@@ -108,8 +110,8 @@ ENTRIES = [
 TITLES = {'superuser.php?op=chat': 'Staff Chat', 'untranslated.php?op=text&ns=staffshell&text=' + hashlib.sha256(b'A text that waits here.').hexdigest()[:32]: 'One Text'}
 # Pages that belong to another of the staff's, with their way out beside the title (maintenance task 74): (address, label).
 WAYS = {'superuser.php?op=chat': ('superuser.php', 'Staff Home'), 'stats.php?op=graph': ('stats.php', 'Numbers'),
-        # Maintenance task 76: the gallery's page belongs to Bios.
-        'runmodule.php?module=gallery&op=profiles': ('bios.php', 'Bios')}
+        # Maintenance task 76: Mottos and Links belongs to Bios.
+        'bios.php?op=mottos': ('bios.php', 'Bios')}
 WAYOUT = re.compile(r'<a class="rz-wayout" href="([^"]*)"[^>]*>.*?<span class="rz-wayout-label">([^<]*)</span></a>', re.S)
 # The two module admin pages, as their modules' superuser hooks add them (SU_EDIT_USERS), and their pages' titles.
 BOUNTIES = 'runmodule.php?module=dag&manage=true'
@@ -120,14 +122,12 @@ TEXT = 'untranslated.php?op=text&ns=staffshell&text=' + hashlib.sha256(WAITS[1].
 MODULE_EDITORS = [('Bounties', BOUNTIES),
                   # "Drink Editor" until maintenance task 81.
                   ('Drinks', 'runmodule.php?module=drinks&act=editor'),
-                  # Maintenance task 32: Thornquill's Gallery (on by default) lists its staff page, "Profiles" until task 76.
-                  ('Mottos and Links', 'runmodule.php?module=gallery&op=profiles'),
                   # Maintenance task 87: The Lodge's Book (on by default) lists its staff Lodge Names page.
                   ('Lodge Names', 'runmodule.php?module=lodgebook&op=names')]
-# What the addresses of the four had at their end, as the record has them, until maintenance tasks 89b (the drinks' entry) and 91; nothing reads it.
+# What the addresses of the three had at their end, as the record has them, until maintenance tasks 89b (the drinks' entry) and 91; nothing reads it.
 UNREAD = '&admin=true'
 # The flag each Module editors entry needs: the superuser hook's own check (Dag's and the drink editor's, SU_EDIT_USERS).
-MODULE_EDITOR_FLAGS = {'runmodule.php?module=gallery&op=profiles': 'SU_EDIT_COMMENTS', 'runmodule.php?module=lodgebook&op=names': 'SU_EDIT_COMMENTS'}
+MODULE_EDITOR_FLAGS = {'runmodule.php?module=lodgebook&op=names': 'SU_EDIT_COMMENTS'}
 # The links superusernav() added at b2780d0, which fold into Staff home and Back to the Game, keeping their addresses.
 FOLDED = {('superuser.php', 'Return to the Grotto'): 'home', ('village.php', 'Return to the Mundane'): 'back'}
 # Links to the modules admitted after b2780d0, which the record could not hold (maintenance task 26: Deimos' Haberdashery,
@@ -178,7 +178,8 @@ ACCOUNT_LINKS = {
     'user.php?op=debuglog&userid={player}&returnpetition={petition}': ('link', 'Debug Log'),
     'user.php?op=debuglog&userid={player}&start=0&returnpetition={petition}': ('itself',),
     'user.php?op=repair&userid={player}&returnpetition={petition}': ('link', 'Repair'),
-    'bio.php?char={player}&ret=' + urllib.parse.quote('/' + ACCOUNT, safe=''): ('link', 'Their Page'),
+    # The player's page is a paper since maintenance task 98: its address is whose it is and nothing else.
+    'bio.php?char={player}&ret=' + urllib.parse.quote('/' + ACCOUNT, safe=''): ('link', 'Their Page', 'bio.php?char={player}'),
     f'donators.php?op=add1&name={PLAYER}&ret=' + urllib.parse.quote('/' + ACCOUNT, safe=''): ('link', 'Contributor Points'),
     ACCOUNT: ('way',),
     PETITION: ('way',),
@@ -207,7 +208,7 @@ CASE_LINKS = {
         PETITION + '&viewpageinfo=1': ('link', PETITION + '&viewpageinfo=1', 'Show It'),
         PETITION: ('link', PETITION, 'Hide It'),
         'viewpetition.php': ('way',),
-        'bio.php?char={player}&ret=' + urllib.parse.quote('/' + PETITION, safe=''): ('link', 'bio.php?char={player}&ret=' + urllib.parse.quote('/' + PETITION, safe=''), 'Their Page'),
+        'bio.php?char={player}&ret=' + urllib.parse.quote('/' + PETITION, safe=''): ('link', 'bio.php?char={player}', 'Their Page'),
         ACCOUNT: ('link', ACCOUNT, 'Their Account'),
         FROM_PETITION: ('link', FROM_PETITION, 'Contributor Points'),
         # From the page with the details the address had them too; it leads back to the petition now.
@@ -298,7 +299,7 @@ def normal(href, ids=None):
 
 
 # A module's staff pages, among all of runmodule.php's (until maintenance task 91 by the admin=true in their addresses).
-MODULE_STAFF = re.compile(r'module=(?:drinks&act=editor|dag&manage=true|gallery&op=profiles|lodgebook&op=names)(?:&|\Z)')
+MODULE_STAFF = re.compile(r'module=(?:drinks&act=editor|dag&manage=true|lodgebook&op=names)(?:&|\Z)')
 
 
 def kind(address):
@@ -534,7 +535,7 @@ class StaffShellHttpTests(unittest.TestCase):
             if entry == 'loot' and not (ROOT / 'looteditor.php').exists():
                 continue
             # The Module editors follow World's entries, the first entry that is not World's after them (maintenance task 32:
-            # an account with only the comment moderation flag has the gallery's Profiles, so not only Settings follows them).
+            # an account with only the comment moderation flag has the lodge's Lodge Names, so not only Settings follows them).
             if not listed and group != 'World' and any(entry_[0] == 'World' for entry_ in found):
                 found += [('World', 'Module editors', name, link) for name, link in MODULE_EDITORS
                           if flags & self.flags[MODULE_EDITOR_FLAGS.get(link, 'SU_EDIT_USERS')]]
@@ -556,7 +557,7 @@ class StaffShellHttpTests(unittest.TestCase):
         if script == 'configuration.php':
             # A module's settings belong to Modules since maintenance task 78b, for staff who may open it, as this file's administrator may.
             return 'Web Maintenance' if op.startswith('webcron') else 'Account Mail' if op.startswith('accountmail') else 'Modules' if op == 'modulesettings' else 'Settings'
-        label = next(label for _, _, label, link, _ in ENTRIES if link == script)
+        label = next(label for _, _, label, link, _ in ENTRIES if link == (script if script != 'bios.php' or 'motto' not in op and op != 'clearlinks' else 'bios.php?op=mottos'))
         return label.format(waiting=self.waiting())
 
     def fixture(self, role):
@@ -854,18 +855,18 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertEqual((403, 'This action is not authorized.'), (status, body))
 
     def test_a_moderator_sees_only_its_entries_and_is_refused_the_rest(self):
-        """TESTS 3: an account with only the comment moderation flag sees Staff home, Moderation, Bios, Rude Words and
+        """TESTS 3: an account with only the comment moderation flag sees Staff home, Moderation, Bios, Mottos and Links, Rude Words and
         Back to the Game, each opening its page in the shell with the Grotto's hotkey of b2780d0, and is refused every other
         staff page, its address allowed past the navigation check."""
         browser, village, home = self.staff_home(MODERATOR)
         nav = staff_nav(home, self.ids)
-        # Maintenance task 32: Thornquill's Gallery (turned on for the class) gives the comment moderation flag its Mottos and Links.
-        profiles = 'runmodule.php?module=gallery&op=profiles'
+        # Mottos and Links, beside Bios: the gallery's among the Module editors from maintenance task 32 until task 98.
+        profiles = 'bios.php?op=mottos'
         # Maintenance task 87: The Lodge's Book (turned on for the class) gives the same flag its Lodge Names page.
         names = 'runmodule.php?module=lodgebook&op=names'
         self.assertEqual([(None, None, 'Staff Home', 'superuser.php'), ('Players', None, 'Moderation', 'moderate.php'),
-                          ('Players', None, 'Bios', 'bios.php'), ('World', None, 'Rude Words', 'badword.php'),
-                          ('World', 'Module editors', 'Mottos and Links', profiles), ('World', 'Module editors', 'Lodge Names', names),
+                          ('Players', None, 'Bios', 'bios.php'), ('Players', None, 'Mottos and Links', profiles), ('World', None, 'Rude Words', 'badword.php'),
+                          ('World', 'Module editors', 'Lodge Names', names),
                           (None, None, 'Back to the Game', 'village.php')], [entry[:4] for entry in nav])
         # The Grotto's hotkeys at b2780d0, for the same addresses (Return to the Mundane is Back to the Game, M); Staff home
         # takes G, the key of b2780d0's Return to the Grotto, which no entry here uses.
@@ -1010,7 +1011,7 @@ class StaffShellHttpTests(unittest.TestCase):
                             if does == 'entry':
                                 self.assertIn(what[0], entries, label)
                             elif does == 'link':
-                                self.assertIn((link, *what), links, label)
+                                self.assertIn((what[1] if len(what) > 1 else link, what[0]), links, label)
                             elif does == 'way':
                                 # The record's way out is the account, whose own is the petition.
                                 self.assertIn((link, self.ways()[address][1] if link == self.ways()[address][0] else self.ways()[ACCOUNT][1]),
@@ -1146,9 +1147,8 @@ class StaffShellHttpTests(unittest.TestCase):
                         self.assertIn('<a class="button rz-button-primary rz-titleact" href="' + html.escape(address) + '">' + EDITOR_LINKS[link][address][1] + '</a>', body, label)
                 else:
                     self.assertNotIn(link, recorded)
-                    # A module admitted after b2780d0 has no record: the lodge's Lodge Names has its one Refresh link (R); the gallery's
-                    # Mottos and Links had one until maintenance task 76, whose work the entry itself does.
-                    self.assertEqual([] if 'module=gallery' in link else [[link, 'R', 'Refresh']], own)
+                    # A module admitted after b2780d0 has no record: the lodge's Lodge Names has its one Refresh link (R).
+                    self.assertEqual([[link, 'R', 'Refresh']], own)
 
     def test_an_address_with_the_word_nothing_reads_still_opens_its_page(self):
         """No link of the game has admin=true in it (maintenance task 91), and an old address with it, as a page kept from before or a bookmark has, opens the page it did."""
@@ -1222,7 +1222,10 @@ class StaffShellHttpTests(unittest.TestCase):
                 path, status, body = self.press(browser, page, 'moderate.php')
                 self.assertEqual(200, status)
             # Another module's page marks its own entry still.
-            path, status, page = self.press(browser, body, 'runmodule.php?module=gallery&op=profiles')
+            path, status, page = self.press(browser, body, 'runmodule.php?module=lodgebook&op=names')
+            self.assertEqual(['Lodge Names'], [entry[2] for entry in staff_nav(page, self.ids) if entry[5]])
+            # And Mottos and Links its own, not that of Bios, whose page it is under.
+            path, status, page = self.press(browser, page, 'bios.php?op=mottos')
             self.assertEqual(['Mottos and Links'], [entry[2] for entry in staff_nav(page, self.ids) if entry[5]])
             # The comment moderation flag alone: the page, not the record.
             moderator, _, body = self.staff_home(MODERATOR)

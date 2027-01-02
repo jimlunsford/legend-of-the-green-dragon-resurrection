@@ -183,9 +183,8 @@ class LodgeShopHttpTests(unittest.TestCase):
         self.assertEqual(sorted(words.index(part) for part in order), [words.index(part) for part in order])
         self.assertIn("<input type='hidden' name='section' value='hunterlodge'>", body)
         self.assertIn("<input type='hidden' name='schema' value='lodge'>", body)
-        # The player's own page too, by their portrait and name (maintenance task 94).
-        self.assertEqual(sorted([BOOK + 'name&thing=weapon', BOOK + 'name&thing=armor', BOOK + 'name&thing=mount', NIGHTS, 'referral.php', 'lodge.php?op=points', 'village.php', 'lodge.php?comment=1', 'lodge.php?refresh=1',
-                                 f'bio.php?char={me.acctid}&ret=village.php']),
+        # The player's own page, by their portrait and name, is a paper since maintenance task 98: nothing allows it.
+        self.assertEqual(sorted([BOOK + 'name&thing=weapon', BOOK + 'name&thing=armor', BOOK + 'name&thing=mount', NIGHTS, 'referral.php', 'lodge.php?op=points', 'village.php', 'lodge.php?comment=1', 'lodge.php?refresh=1']),
                          [address for address in self.allowed(me) if '#' not in address])
         # The Points page keeps its menu and its lists.
         points = self.get(me, 'lodge.php?op=points', LODGE)
@@ -713,7 +712,7 @@ class LodgeShopHttpTests(unittest.TestCase):
         self.named(bare, 'Waits', 'mount')
         mounted = lambda body: plain(re.search(r'<dt>Mount</dt><dd>(.*?)</dd>', body)[1])
         for who, shows in ((me, 'Biscuit the Pony'), (other, 'Pony'), (bare, 'None')):
-            body = self.get(other, f'bio.php?char={who.acctid}')
+            body = self.get(other, f'bio.php?char={who.acctid}&tab=honors')
             self.assertEqual(shows, mounted(body))
             self.assertEqual('Pony', panel(body)['Mount'])
 

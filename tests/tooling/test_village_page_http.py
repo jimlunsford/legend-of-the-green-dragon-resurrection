@@ -319,10 +319,8 @@ class VillagePageHttpTests(unittest.TestCase):
         self.assertEqual(list(before), list(found))
         self.assertEqual(30, len(found))
         for case, was in before.items():
-            # And since maintenance task 94 one link more is allowed: the player's portrait and name lead to their own page.
-            own = [link for link in found[case]['allowed'] if re.fullmatch(r'bio\.php\?char=\d+&ret=village\.php', link)]
-            self.assertEqual(1, len(own), case)
-            found[case]['allowed'].remove(own[0])
+            # The player's own page, where their portrait and name lead, is a paper since maintenance task 98, which no page allows (from task 94 until then it was one link more).
+            self.assertEqual([], [link for link in found[case]['allowed'] if 'bio.php' in link], case)
             # The other change since: the help is a page of the game, in the same tab (maintenance task 70; a window until then).
             self.assertEqual(1, len([link for link in was['menu'] if link == [FAQ, '?', True]]))
             was['menu'] = [[FAQ, '?', False] if link[0] == FAQ else link for link in was['menu']]

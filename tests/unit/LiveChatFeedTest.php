@@ -316,10 +316,9 @@ final class LiveChatFeedTest extends TestCase
                                 self::assertSame($told[$row['id']], $row['told']);
                                 [$class, $html] = $items[$row['id']];
                                 self::assertSame($class, $row['class'], 'the class of ' . $row['id']);
-                                // The page links the name; the feed doesn't.
-                                $html = (string)preg_replace("#<a href='bio\\.php\\?[^']*' class='rz-plain-link rz-comment-name'>(.*?)</a>#s", "<span class='rz-comment-name'>$1</span>", $html, 1);
+                                // The page links the portrait and the name; since maintenance task 98 what comes in by itself does too, with the same address.
                                 self::assertSame($html, $row['html'], 'the row of ' . $row['id']);
-                                self::assertStringNotContainsString('bio.php', $row['html']);
+                                self::assertSame(str_contains($row['class'], 'rz-comment-game') ? 0 : 2, substr_count($row['html'], "href='bio.php?char="), 'the game\'s own line has nobody\'s page');
                                 self::assertStringContainsString("name='removecomment' value='" . $row['id'] . "'>Delete</button>", $row['html'], 'a moderator\'s');
                                 self::assertStringContainsString("name='press' value='like:" . $row['id'] . "'", $row['html']);
                                 self::assertStringContainsString("<input type='hidden' name='press' value='reply:" . $row['id'] . "'>", $row['html']);
@@ -393,7 +392,7 @@ final class LiveChatFeedTest extends TestCase
                         foreach (['alert(1)', 'alert(2)', 'alert(3)'] as $marker) { self::assertStringContainsString('&lt;script&gt;' . $marker, $raw); }
                         self::assertDoesNotMatchRegularExpression('/&(?![a-z]+;|#[0-9]+;)/i', (string)preg_replace('/<[^>]*>/', '', $raw));
                         foreach ($items as $item) {
-                            $name = $item->querySelector('.rz-comment-head > span.rz-comment-name');
+                            $name = $item->querySelector('.rz-comment-head > a.rz-comment-name[href^="bio.php?char="]');
                             self::assertSame('Rz<script>alert(1)</script>"q"&amp;Red`', $name?->textContent);
                             self::assertSame('Red`', $name?->querySelector('.colDkRed')?->textContent);
                             self::assertSame('<"&', $item->querySelector('.rz-comment-clan > .rz-comment-tag')?->textContent);

@@ -442,8 +442,8 @@ class TravelLodgePagesHttpTests(unittest.TestCase):
                 # No menu (maintenance task 66b): the "Invite" button and the way out beside the title.
                 self.assertNotIn('<nav class="rz-nav"', body)
                 self.assertEqual('Degolburg', wayout(body))
-                # And the player's own page, by their portrait and name (maintenance task 94).
-                self.assertEqual([f'bio.php?char={me.acctid}&ret=village.php', 'referral.php', 'village.php'], self.allowed(me))
+                # The player's own page, by their portrait and name, is a paper since maintenance task 98, which no page allows.
+                self.assertEqual(['referral.php', 'village.php'], self.allowed(me))
         self.assertIn('See how to get in', said(self.get(me, 'village.php')))
 
     def test_a_members_points(self):
@@ -462,7 +462,7 @@ class TravelLodgePagesHttpTests(unittest.TestCase):
                 self.assertEqual('The Lodge', wayout(body))
                 self.assertEqual(['Invite Friends', 'Points', 'Back to the Lodge', 'Return to Degolburg'], menu(body))
                 # And the player's own page, by their portrait and name (maintenance task 94), back to the Lodge.
-                self.assertEqual([f'bio.php?char={me.acctid}&ret=lodge.php', 'lodge.php', 'lodge.php?op=points', 'referral.php', 'village.php'], self.allowed(me))
+                self.assertEqual(['lodge.php', 'lodge.php?op=points', 'referral.php', 'village.php'], self.allowed(me))
                 self.assertEqual(['How to Get Points', 'What Points Buy'], heads(body))
                 self.assertEqual(2, len(ways(body)))
                 words = said(body)
@@ -485,8 +485,8 @@ class TravelLodgePagesHttpTests(unittest.TestCase):
                 # No button to invite with, so the menu keeps it.
                 self.assertEqual(['Invite Friends', 'Return to Degolburg'], menu(body))
                 self.assertEqual('Degolburg', wayout(body))
-                # And the player's own page, by their portrait and name (maintenance task 94).
-                self.assertEqual([f'bio.php?char={me.acctid}&ret=village.php', 'referral.php', 'village.php'], self.allowed(me))
+                # The player's own page, by their portrait and name, is a paper since maintenance task 98, which no page allows.
+                self.assertEqual(['referral.php', 'village.php'], self.allowed(me))
         self.assertEqual([('From the Staff', 'They give points when they see fit.', None)], ways(body))
         words = said(body)
         for line in REFERRED:

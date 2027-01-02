@@ -61,7 +61,7 @@ S5_LISTS = ['companions.php', 'lib/companion_pages.php', 'mounts.php', 'lib/moun
 # of players, and a button on a player's page; until then an icon with the class rz-tap on both), and the module list's links:
 # the one to the modules' source, and each "Download" on a module's row, with the class rz-tap (maintenance task 72; until then
 # each in an rz-tap-wrap span of 1.1.2's table). File => (links, how).
-S5_TAP_LINKS = {'lib/player_row.php': (1, 'envelope'), 'bio.php': (1, 'button'), 'lib/about/about_listmodules.php': (1, 'tap'),
+S5_TAP_LINKS = {'lib/player_row.php': (1, 'envelope'), 'lib/player_page.php': (1, 'button'), 'lib/about/about_listmodules.php': (1, 'tap'),
                 'lib/help_view.php': (1, 'tap')}
 # The lines of running text among them, whose links sit in a sentence (each file => the line's start).
 S5_RUNNING_TEXT = {'lib/about/about_listmodules.php': 'output("Each module is its author\'s work, credited under'}
@@ -211,7 +211,7 @@ class LabelTest(unittest.TestCase):
                     if how == 'envelope':
                         self.assertIn('<a class="rz-who-mail" href="mail.php?op=write', lines[n], rel)
                     elif how == 'button':
-                        self.assertIn('class=\'".resurrection_button_class(true)."\'', lines[n], rel)
+                        self.assertIn('class=\'" . resurrection_button_class() . "\'', lines[n], rel)
                     else:
                         self.assertIn("<a class='rz-tap' href='", lines[n], rel)
 

@@ -103,6 +103,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const part = (name) => async (page) => { if (!await page.locator(`#rz-prefs-${name}`).evaluate((e) => e.open)) { await center(page, `#rz-prefs-${name} > summary`); await page.click(`#rz-prefs-${name} > summary`); } };
   const fill = (values) => async (page) => { for (const [name, value] of Object.entries(values)) await page.fill(`[name=${name}]`, value); };
   const save = (name) => press(`#rz-prefs-${name} button[type=submit]`);
+  // A player's words are on Edit Your Page since maintenance task 98 (player-page.js plays it); About You leads there.
+  const edit = press('#rz-prefs-about a.button'), store = press('.rz-editpage .rz-daybar button');
   const everything = async (page) => { for (const name of await page.$$eval('.rz-prefs-part', (all) => all.map((e) => e.id.replace('rz-prefs-', '')))) await part(name)(page); };
   const passwords = (current) => fill({ currentpassword: current, pass1: 'A new synthetic one', pass2: 'A new synthetic one' });
   const refusedPassword = then(go, part('password'), passwords('Not the synthetic one'), save('password'));
@@ -119,11 +121,11 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     'email-verified': [then(go, part('email')), [...on, account('emailverified=emailaddress')]],
     'long': [then(go, everything), [...on, long, account('emailaddress=?', address), account('bio=?', 'W'.repeat(255)), stored({ timestamp: '1', timeformat: '[l jS F Y h:i:sa]' })]],
     'module': [then(go, part('module-0')), [["UPDATE modules SET active=1 WHERE modulename='crawlarena'", []]]],
-    'blocked': [go, [account("bio='`iBlocked for inappropriate usage`i',biotime='9999-12-31 23:59:59'")]],
+    'blocked': [then(go, edit), [account("bio='`iBlocked for inappropriate usage`i',biotime='9999-12-31 23:59:59'")]],
     'dead': [go, [account('alive=0,hitpoints=0')]],
-    'about-saved': [then(go, fill({ bio: 'I came for the gold and the glory.' }), save('about'))],
+    'about-saved': [then(go, edit, fill({ words: 'I came for the gold and the glory.' }), store)],
     'talk-saved': [then(go, part('talk'), fill({ timeoffset: '-5' }), save('talk'))],
-    'about-refused': [then(go, fill({ bio: 'x'.repeat(258) }), save('about'))],
+    'about-refused': [then(go, edit, fill({ words: 'x'.repeat(258) }), store)],
     'talk-refused': [then(go, part('talk'), fill({ timeoffset: 'soon' }), save('talk'))],
     'password-refused': [refusedPassword],
     'password-held': [refusedPassword, [setting('signin_fail_pair', 1), ["INSERT INTO faillog (date,post,ip,acctid,id) SELECT NOW(),'invalid_credentials','127.0.0.1',0,SUBSTR(SHA2('signin:crawlrowan',256),1,32)", []]]],
@@ -153,7 +155,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   };
   const edgeOf = async (page, width, height) => width <= 600 ? page.$eval('.rz-tabbar', (e) => Math.round(e.getBoundingClientRect().top)) : height;
   const screens = [
-    ['page', go, [['#rz-prefs-about > summary', 1], ['#rz-prefs-bio', 1], ['#rz-prefs-about button', 1], ['.rz-prefs-part:not([open]) > summary', 4]], true],
+    ['page', go, [['#rz-prefs-about > summary', 1], ['#rz-prefs-about a.button', 1], ['.rz-prefs-part:not([open]) > summary', 4]], true],
     ['password-refused', refusedPassword, [['#rz-prefs-password > summary', 1], ['#rz-prefs-said', 1], ['#rz-prefs-currentpassword', 1]], false],
     ['question', then(go, part('delete'), press('#rz-prefs-delete button')), [['.rz-ask h2', 1], ['.rz-askbar .button', 2]], true],
   ];
@@ -181,7 +183,6 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
 
   // A refused part, and a saved one, open at their line, with the part's name over it.
   const opened = {
-    'about refused': [then(go, fill({ bio: 'x'.repeat(256) }), save('about')), 'about'],
     'talk refused': [then(go, part('talk'), fill({ timeoffset: 'soon' }), save('talk')), 'talk'],
     'email refused': [then(go, part('email'), fill({ newemail: 'rowan@example.invalid', emailpassword: LOGIN[1] }), save('email')), 'email'],
     'password refused': [refusedPassword, 'password'],
@@ -207,11 +208,12 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   await go(rowan);
   let sent = 0;
   await rowan.route('**/prefs.php?op=save*', async (route) => { sent++; await new Promise((done) => setTimeout(done, 400)); await route.continue(); });
-  await rowan.fill('#rz-prefs-bio', 'Pressed twice.');
-  await center(rowan, '#rz-prefs-about button');
-  await Promise.all([rowan.waitForNavigation(), rowan.locator('#rz-prefs-about button').dblclick()]);
+  await part('talk')(rowan);
+  await rowan.fill('[name=timeoffset]', '-5');
+  await center(rowan, '#rz-prefs-talk button[type=submit]');
+  await Promise.all([rowan.waitForNavigation(), rowan.locator('#rz-prefs-talk button[type=submit]').dblclick()]);
   await rowan.unroute('**/prefs.php?op=save*');
-  check('two presses send one form, and its line is there', [sent, await rowan.locator('.rz-donenote').textContent()], [1, 'Your words are saved.']);
+  check('two presses send one form, and its line is there', [sent, await rowan.locator('.rz-donenote').textContent()], [1, 'How you see talk is saved.']);
   // A line opens and closes with the keyboard, and the browser's Back gives a page whose button works.
   await rowan.focus('#rz-prefs-mail > summary');
   await rowan.keyboard.press('Enter');

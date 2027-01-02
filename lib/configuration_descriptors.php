@@ -78,6 +78,8 @@ function resurrection_core_layout(): array {
 		// Maintenance task 4 (J3): comments per account over time, in every section (lib/abuse_limits.php); bounded.
 		"comment_post_limit"=>"Comments one player can post in the time below,".$bounded('comment_post_limit'),
 		"comment_post_window"=>"Seconds the comment limit counts back,".$bounded('comment_post_window'),
+		// Maintenance task 98: what the gallery's setting was, with its limits (lib/player_page.php).
+		"linklevel"=>"Level from which a player may put links on their page,".$bounded('linklevel'),
 		"officermoderate"=>"Clan officers who moderate may moderate their own clan's hall,bool",
 		"Player Mail,subtitle",
 		// Maintenance task 12: bounded (lib/settings.php) to the values player mail works with.
@@ -258,7 +260,7 @@ function resurrection_core_defaults(): array {
 		'allowcreation' => '1', 'signup_hourly' => '5', 'requireemail' => '0', 'requirevalidemail' => '0', 'blockdupeemail' => '0',
 		'selfdelete' => '0', 'edittitles' => '1', 'spaceinname' => '0', 'allowoddadminrenames' => '0',
 		// Chat and player mail
-		'soap' => '1', 'maxcolors' => '10', 'comment_post_limit' => '6', 'comment_post_window' => '60',
+		'soap' => '1', 'maxcolors' => '10', 'comment_post_limit' => '6', 'comment_post_window' => '60', 'linklevel' => '5',
 		'officermoderate' => '0', 'mailsizelimit' => '1024', 'inboxlimit' => '50', 'onlyunreadmails' => '1', 'mail_send_limit' => '10',
 		'mail_send_window' => '600',
 		'superuseryommessage' => 'Asking an admin for gems, gold, weapons, armor, or anything else which you have not earned will not be honored.  If you are experiencing problems with the game, please use the Petition for Help link instead of contacting an admin directly.',

@@ -366,10 +366,9 @@ function page_footer($saveuser=true){
 	// (Maintenance task 51) puts its own among its words.
 	if ($small) resurrection_small_page_way();
 	$framed = $player && strpos($header, "{wayout}") !== false && isset($template['wayout']);
-	// The way to the player's own page (Maintenance task 94), looked at before the navs are built, for the character panel,
-	// the strip and the phone's header below. A page that is not saved allows no new link.
+	// The way to the player's own page (Maintenance task 94), for the character panel, the strip and the phone's header below.
 	$GLOBALS['resurrection_own_page'] = null;
-	if ($player && !$paper && $saveuser === true) resurrection_own_page_way($script, $small || $framed);
+	if ($player) resurrection_own_page_way();
 	if ($small) {
 		// Anything else a module gave this page is still its menu.
 		$leave = array();
@@ -1045,12 +1044,8 @@ function popup_footer($saveuser=true){
  * one is drawn in the papers' frame.
  */
 function resurrection_paper_address(string $link): bool {
-	if (preg_match('/\A(?:\.\/)?(?:mail|motd|petition|feed)\.php(?=[?#]|\z)/', $link) === 1) return true;
-	// A player's page, where the feed leads to it (Maintenance task 97, bio.php).
-	if (preg_match('/\A(?:\.\/)?bio\.php\?([^#]*)/', $link, $found) === 1) {
-		parse_str($found[1], $query);
-		return ($query['from'] ?? null) === 'feed';
-	}
+	// A player's page too, from everywhere since Maintenance task 98.
+	if (preg_match('/\A(?:\.\/)?(?:mail|motd|petition|feed|bio)\.php(?=[?#]|\z)/', $link) === 1) return true;
 	if (preg_match('/\A(?:\.\/)?runmodule\.php\?([^#]*)/', $link, $found) !== 1) return false;
 	// Multiple Cities' part of the help.
 	parse_str($found[1], $query);
@@ -1108,7 +1103,7 @@ function resurrection_paper_end(string $output, bool $saveuser): never {
 }
 
 /**
- * What a module printed for a page of the game, on a paper (Maintenance task 97: a player's page opened from the feed): a paper allows no link of its own, so a form and a
+ * What a module printed for a page of the game, on a paper (Maintenance task 97: a player's page, lib/player_page.php): a paper allows no link of its own, so a form and a
  * button that lead into the game are left out, and a link in the words is its words. One to another paper, to a place on the page and out of the game stays.
  */
 function resurrection_paper_words(string $html): string {
@@ -1554,6 +1549,24 @@ function resurrection_feed_label(int $new): string {
 }
 
 /**
+ * How many new replies the player has (resurrection_replies_new(), lib/posts.php), asked once a page (Maintenance task 98): the header, the footer, a phone's tab and the
+ * feed's own tab all say it. A page that marks them read asks again (resurrection_replies_read()).
+ */
+function resurrection_feed_new(): int {
+	global $session;
+	require_once __DIR__ . '/posts.php';
+	$uid = (int)($session['user']['acctid'] ?? 0);
+	$asked = $GLOBALS['resurrection_feed_new'] ?? null;
+	if (!is_array($asked) || $asked[0] !== $uid) $asked = $GLOBALS['resurrection_feed_new'] = array($uid, resurrection_replies_new());
+	return $asked[1];
+}
+
+/** Whether this page is the feed itself, whose button and tab are the marked ones. A player's page, whose posts are the feed's too, isn't. */
+function resurrection_feed_here(): bool {
+	return ($GLOBALS['resurrection_feed_page']['tab'] ?? 'player') !== 'player';
+}
+
+/**
  * Returns the header's button to the feed (Maintenance task 97, feed.php), before Mail's: how many new replies the player has in Mail's circle, gold while
  * there are any (resurrection_replies_new(), lib/posts.php). On the feed itself it is the marked one.
  *
@@ -1562,9 +1575,8 @@ function resurrection_feed_label(int $new): string {
  * @return string The formatted feed link
  */
 function feedlink(){
-	require_once __DIR__ . '/posts.php';
-	$new = resurrection_replies_new();
-	$here = !empty($GLOBALS['resurrection_feed_page']);
+	$new = resurrection_feed_new();
+	$here = resurrection_feed_here();
 	$made = static fn (int $new): string => str_replace("<a href='feed.php'", "<a href='feed.php'".($here ? " aria-current='page'" : ""),
 		resurrection_header_control('feed.php', 'feed', translate_inline("Feed", 'common'), resurrection_feed_label($new), $new > 0 ? (string)$new : null, $new > 0));
 	return resurrection_mark_shown('feed', $made($new), $made(0));
@@ -1575,9 +1587,8 @@ function feedlink(){
  * the kept page no more than the button's. A template from before it (a host's own) has its tab made from the part that jumps.
  */
 function resurrection_feed_tab(): string {
-	require_once __DIR__ . '/posts.php';
-	$new = resurrection_replies_new();
-	$here = !empty($GLOBALS['resurrection_feed_page']);
+	$new = resurrection_feed_new();
+	$here = resurrection_feed_here();
 	$made = static function (int $new) use ($here): string {
 		global $template;
 		$escape = static fn (string $text): string => htmlspecialchars(trim((string)full_sanitize($text)), ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8");
@@ -2005,37 +2016,42 @@ function resurrection_nav_column($builtnavs, $navad = ""){
 	if (trim($builtnavs) == "" && trim($navad) == "") return array("", "");
 	return array($template['navstart'], $template['navend']);
 }
+
 /**
- * Allows the signed-in player's own page from this one, for their portrait and name to be the way there (Maintenance task
- * 94): bio.php with the way back set to where this page's way out leads, and in the village and the Shades to the page
- * itself, and on a module's front page that leaves by op=leave to that page. Only where the page already lets the player
- * leave: not in a fight, an event or a new day, not where the way out is a press or a page bio.php does not return to
- * (lib/return_links.php), and not on their own page.
- *
- * @param string $script the page's file, without ".php"
- * @param bool $placed whether the page's frame has a place for its way out
+ * The ends of the address of a player's page that say where its way back leads (maintenance task 98, bio.php): the feed, at the tab and page that was left, or the Message of
+ * the Day; with none, the game. One opened from a player's page keeps the first one's.
  */
-function resurrection_own_page_way(string $script, bool $placed): void {
-	global $session, $block_new_navs;
-	$user = $session['user'];
-	if ($block_new_navs || (string)($user['badguy'] ?? '') !== '' || (string)($user['specialinc'] ?? '') !== '' || $script === 'newday'
-		|| !empty($GLOBALS['resurrection_on_own_page']) || defined('RESURRECTION_NO_KEPT_PAGE') || defined('RESURRECTION_QUIET_FOOTER')) return;
-	if ($script === 'village' || $script === 'shades') $back = $script.'.php';
-	else {
-		$way = resurrection_way_out_leads($placed);
-		if ($way === null || $way['press']) return;
-		require_once __DIR__.'/return_links.php';
-		require_once __DIR__.'/sanitize.php';
-		$back = cmd_sanitize($way['link']);
-		// A module's front page that leaves by a step of its own, op=leave, as the Crier's Board's and the gallery's do: the way
-		// back is the front page itself, which resurrection_bio_return() knows.
-		if (preg_match('/\A(runmodule\.php\?module=[a-z]+)&op=leave\z/', $back, $front) === 1) $back = $front[1];
-		if (resurrection_bio_return($back) !== $back) return;
-	}
-	$address = 'bio.php?char='.(int)$user['acctid'].'&ret='.rawurlencode($back);
-	if (is_blocked($address)) return;
-	addnav("", $address);
-	$GLOBALS['resurrection_own_page'] = $address;
+const RESURRECTION_PAGE_FROM = array('' => '', 'feed' => '&from=feed', 'motd' => '&from=motd');
+
+/** That end, for the links on this request's page. */
+function resurrection_page_from(): string {
+	$at = $GLOBALS['resurrection_feed_page'] ?? null;
+	if (is_array($at)) return RESURRECTION_PAGE_FROM[$at['tab'] === 'player' ? $at['from'] : 'feed'];
+	return RESURRECTION_PAGE_FROM[basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === 'motd.php' ? 'motd' : ''];
+}
+
+/**
+ * A player's page's address. It is a paper, so no page has to allow it, and it is the same from everywhere but the feed and the Message of the Day
+ * ($from, resurrection_page_from()'s).
+ */
+function resurrection_page_address(int $acctid, string $from = ''): string {
+	return 'bio.php?char='.$acctid.$from;
+}
+
+/** A link there from the feed sends no referrer: the address it would name is whom the player follows. As an attribute, or ''. */
+function resurrection_page_quiet(string $from): string {
+	return $from === RESURRECTION_PAGE_FROM['feed'] ? " rel='noreferrer'" : '';
+}
+
+/**
+ * The signed-in player's own page, for their portrait and name to be the way there (maintenance task 94): from every page they are on, a fight, an event and a
+ * paper too, since maintenance task 98, when the page became a paper. Not on that page itself, nor on a page that is never kept or whose bytes are always
+ * the same.
+ */
+function resurrection_own_page_way(): void {
+	global $session;
+	$GLOBALS['resurrection_own_page'] = !empty($GLOBALS['resurrection_on_own_page']) || defined('RESURRECTION_NO_KEPT_PAGE') || defined('RESURRECTION_QUIET_FOOTER') ? null
+		: resurrection_page_address((int)$session['user']['acctid'], resurrection_page_from());
 }
 
 /**

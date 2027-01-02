@@ -141,7 +141,7 @@ function resurrection_clan_since(mixed $day, bool $asked = false): string {
 }
 
 /**
- * A player's row in a clan's list: resurrection_player_row(), the name a link to their page, which leads back here.
+ * A player's row in a clan's list: resurrection_player_row(), the name a link to their page.
  *
  * @param array<string, mixed> $account the account's acctid, name and race
  * @param list<string> $line
@@ -149,7 +149,7 @@ function resurrection_clan_since(mixed $day, bool $asked = false): string {
 function resurrection_clan_person(array $account, array $line, string $rank = '', string $do = ''): string {
     return resurrection_player_row(['acctid' => $account['acctid'], 'name' => $account['name'], 'race' => $account['race'] ?? '',
         'line' => $line, 'rankname' => $rank, 'do' => $do,
-        'link' => 'bio.php?char=' . (int)$account['acctid'] . '&ret=' . urlencode($_SERVER['REQUEST_URI'])]);
+        'link' => resurrection_page_address((int)$account['acctid'])]);
 }
 
 /** One button of the clans' forms: what it does ($face is HTML), sent once, and what it says to a screen reader. */

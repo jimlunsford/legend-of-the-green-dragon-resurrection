@@ -236,9 +236,9 @@ final class ModuleLodgeBookTest extends TestCase
                 self::assertTrue(self::refused($typed) === "That name isn't allowed.", "form $n");
             }
         }
-        // The gallery's links ask the same question; it is asked nowhere else in the module.
-        self::assertStringNotContainsString('nasty_word_list', (string)file_get_contents('modules/gallery.php'));
-        self::assertStringContainsString('resurrection_filter_changes($link)', (string)file_get_contents('modules/gallery.php'));
+        // The links on a player's page ask the same question; it is asked nowhere else there. They were the gallery's until maintenance task 98.
+        foreach (['lib/player_page.php', 'modules/gallery.php'] as $file) self::assertStringNotContainsString('nasty_word_list', (string)file_get_contents($file));
+        self::assertStringContainsString('resurrection_filter_changes($link)', (string)file_get_contents('lib/player_page.php'));
         // With the filter off the word is a name like any other.
         savesetting('soap', '0');
         try { self::assertTrue(lodgebook_name($word) === $word); } finally { savesetting('soap', '1'); }

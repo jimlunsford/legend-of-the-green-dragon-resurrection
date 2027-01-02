@@ -7,7 +7,8 @@
 - The attack from the list, in the fields and in the inn: once, however often and however fast it is pressed; the six reasons it
   cannot be made, true before the page was drawn or only after; the forms that are refused; the queries of a list of 1 and of 50.
 - A player's page, its hooks (their order, their count and what they are given, against b1fae45's), and that the kept page and the
-  allowed links tell nobody whom a player follows or blocks.
+  allowed links, which since maintenance task 98 are those of the page that was left, tell nobody whom a player follows or blocks. What
+  else that page does is test_players_page_http.py's.
 - The frame: the portrait, the comma, a new character, Playing Now; a host's own older template and the safe frame.
 
 What b1fae45 allowed and ran was read once from its own pages into tests/fixtures/player-pages-b1fae45.json, by the cases below.
@@ -120,17 +121,18 @@ def facts(body):
 
 def person(body):
     """The top of a player's page: (the portrait, its lines' texts, its status, their own words, what bioinfo printed)."""
-    part = re.search(r"<div class='rz-person'>(.*?)</div></div>", body, re.S).group(1)
+    part = re.search(r"<div class='rz-profile'>(.*?)<ul class='rz-counts'>", body, re.S).group(1)
     status = re.search(r"<p class='rz-person-status( rz-person-online)?'>([^<]*)</p>", part)
-    words, more = re.search(r'<blockquote>(.*?)</blockquote>', part, re.S), re.search(r"<div class='rz-person-more'>(.*)", part, re.S)
-    return (re.search(r"<img src='assets/portraits/([^'?]+)\.svg", part).group(1), [plain(line) for line in re.findall(r"<p class='rz-person-line'>(.*?)</p>", part)],
+    words, more = re.search(r"<div class='rz-profile-words'>(.*?)</div>", part, re.S), re.search(r"<div class='rz-profile-more'>(.*?)</div>", part, re.S)
+    return (re.search(r"<img class='rz-profile-face' src='assets/portraits/([^'?]+)\.svg", part).group(1), [plain(line) for line in re.findall(r"<p class='rz-profile-line'>(.*?)</p>", part)],
             (status.group(2), bool(status.group(1))), words and plain(words.group(1)), more and plain(more.group(1)))
 
 
 def acts(body):
-    """The buttons of a player's page, in their order."""
-    group = re.search(r"<div class='rz-person-acts'>(.*?)<dl", body, re.S)
-    return [] if group is None else [plain(words) for words in re.findall(r"<(?:a|button)\b[^>]*class='button[^>]*>(.*?)</(?:a|button)>", group.group(1))]
+    """The buttons of a player's page, in their order, and what its dots offer."""
+    group = re.search(r"<div class='rz-profile-acts'>(.*?)</div></div>", body, re.S)
+    shown, _, more = group.group(1).partition("<details class='rz-post-more'>")
+    return [plain(words) for words in re.findall(r"<(?:a|button)\b[^>]*class='button[^>]*>(.*?)</(?:a|button)>", shown)], re.findall(r'<button [^>]*>([^<]*)</button>', more)
 
 
 def ordinal(place):
@@ -214,6 +216,10 @@ class PlayerPagesHttpTests(unittest.TestCase):
     def owns(self, who, key):
         for name, value in (('shown', key), ('o:' + key, '1')):
             self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery',?,?,?)", [name, who, value])
+
+    def paper(self, client, address, title=None):
+        """A player's page: a paper, which no page has to allow."""
+        return self.page(client.request(address), 200, title)
 
     def allowed(self, client):
         return sorted({bare(link) for link in self.read(self.row(client)['allowednavs'])})
@@ -411,8 +417,7 @@ class PlayerPagesHttpTests(unittest.TestCase):
                         self.assertEqual([(str((page - 1) * 50 + n + 1), re.sub('`.', '', row['name']), lines[op](row)) for n, row in enumerate(wanted)], [(row['rank'], row['name'], row['line']) for row in found])
                         self.assertEqual([place] if (page - 1) * 50 < place <= page * 50 else [], [int(row['rank']) for row in found if 'rz-who-me' in row['classes'] and row['you']])
                         self.assertIn(f'<ol class="rz-people" start="{(page - 1) * 50 + 1}">', body)
-                        ret = urllib.parse.quote_plus(address)
-                        self.assertEqual([f"bio.php?char={row['acctid']}&ret={ret}" for row in wanted], [row['link'] for row in found])
+                        self.assertEqual([f"bio.php?char={row['acctid']}" for row in wanted], [row['link'] for row in found])
                         other = ('hof.php?op=%s&subop=%s&page=%d' % (op, ('least', 'most')[end], page), ('From the Bottom', 'From the Top')[end])
                         self.assertEqual(([(f'hof.php?op={op}&subop={subop}&page=1', 'Previous 50')] if page > 1 else []) + ([(f'hof.php?op={op}&subop={subop}&page=2', 'Next 50')] if page * 50 < len(listed) else []) + [other], quiet(body))
         # One who is in no such list has no place in it, and those who are kept off it neither.
@@ -466,11 +471,14 @@ class PlayerPagesHttpTests(unittest.TestCase):
                 # What a browser asks for: the fields in their order.
                 self.assertIn('hof.php?' + urllib.parse.urlencode([('op', name), *hidden]), self.allowed(me))
             self.assertEqual([('subop', subop), ('page', '1')], hidden)
-        # A name leads to the player's page, which leads back to this page of this ranking.
+        # A name leads to the player's page, whose way back is the game: this page of this ranking, as it was left.
         bio = rows(body)[0]['link']
+        before = self.allowed(me)
         found = self.page(me.request(bio), 200)
-        self.assertRegex(found, r'<a class="rz-wayout" href="hof\.php\?op=charm&amp;subop=least&amp;page=1&amp;c=[0-9-]+"' if '&amp;c=' in found else r'<a class="rz-wayout" href="hof\.php\?op=charm&subop=least&page=1&c=[0-9-]+"')
-        self.assertIn('hof.php?op=charm&subop=least&page=1', self.allowed(me))
+        way = re.search(r'<a class="rz-wayout" href="(badnav\.php\?c=[0-9-]+)"', found)
+        self.assertIsNotNone(way)
+        self.assertEqual(before, self.allowed(me))
+        self.assertEqual(rows(body), rows(self.page(me.request(way[1]), 200, 'Hall of Fame')))
 
     # The player fight's list ----------------------------------------------------------------------------------------
 
@@ -493,7 +501,7 @@ class PlayerPagesHttpTests(unittest.TestCase):
         self.assertEqual(['SleepsHere', 'SleepsRecent', 'SleepsStruck'], list(found))
         here = found['SleepsHere']
         who = int(self.query("SELECT acctid FROM accounts WHERE login='SleepsHere'")[0]['acctid'])
-        self.assertEqual(('Level 10 Dwarf · asleep in Degolburg', 'EMBER', 'rz-comment-clan colLtYellow', f'pvp.php?act=attack&name={who}', f'bio.php?char={who}&ret=%2Fpvp.php'),
+        self.assertEqual(('Level 10 Dwarf · asleep in Degolburg', 'EMBER', 'rz-comment-clan colLtYellow', f'pvp.php?act=attack&name={who}', f'bio.php?char={who}'),
                          tuple(here[key] for key in ('line', 'tag', 'clan', 'attack', 'link')))
         self.assertIn('aria-label="Attack Farmboy SleepsHere">Attack</button>', body)
         self.assertEqual(('', '(Attacked too recently)'), (found['SleepsRecent']['attack'], found['SleepsRecent']['word']))
@@ -627,10 +635,8 @@ class PlayerPagesHttpTests(unittest.TestCase):
                         way, back = (UPSTAIRS, 'Return to Listing') if inn else ('pvp.php', 'Return to the fields')
                         self.assertEqual([back], [plain(link) for link in re.findall(r'<div class="rz-next">(.*?)</div>', body, re.S)])
                         # A form whose token was good is spent: sent twice, it gets this same page, and its address stays for that.
-                        # And the player's own page, by their portrait and name (maintenance task 94), back to the fields; the
-                        # bartender's list has words of its own after its address, so none there.
-                        own = [] if inn else [f'bio.php?char={client.acctid}&ret=pvp.php']
-                        self.assertEqual(sorted([way] + own + ([address] if when == 'before' else [])), self.allowed(client))
+                        # The player's own page, by their portrait and name, is a paper since maintenance task 98: nothing allows it.
+                        self.assertEqual(sorted([way] + ([address] if when == 'before' else [])), self.allowed(client))
                         if when == 'before':
                             self.assertEqual(body[:body.index('</html>')], self.page(self.unchanged(client, who, lambda: client.request(*request)), 409).split('</html>')[0])
                         self.assertEqual(('', way), (self.row(client)['badguy'], self.row(client)['restorepage']))
@@ -770,105 +776,126 @@ class PlayerPagesHttpTests(unittest.TestCase):
         who = self.someone('ReadMaren', online=True, level=12, specialty='DA', sex=1, title='Page', name='Page Maren', clanid=clan, clanrank=20, dragonkills=2, bestdragonage=14, resurrections=1234, bio='I `$hunt`0 at <dusk>.', hashorse=1)
         self.news(who, (0, '`4%s`3 defeated `4%s`3.', ['Page Maren', '<i>Grimbold']), (0, 'A second line.', []), (1, 'One of yesterday.', []), (9, 'An old one.', []))
         mount = self.query('SELECT mountname FROM mounts WHERE mountid=1')[0]['mountname']
-        body = self.show(me, f'bio.php?char={who}', 'Page Maren')
+        body = self.paper(me, f'bio.php?char={who}', 'Page Maren')
         self.assertIn('<title>Page Maren</title>', body)
-        self.assertNotIn('class="rz-scene"', body)
-        self.assertEqual(('race/elf', ['Level 12 Elf, Dark Arts', 'Officer in Order of the Ember'], ('Online now', True), 'I hunt at <dusk>.', None), person(body))
-        self.assertIn(f"<a href='clan.php?detail={clan}'>Order of the Ember</a>", body)
-        self.assertEqual(['Send Mail', 'Follow', 'Block'], acts(body))
-        self.assertRegex(body, r"<a href='mail\.php\?op=write&amp;to=ReadMaren' class='button rz-button-primary'>Send Mail</a>")
-        self.assertEqual([('Dragon kills', '2'), ('Fastest dragon kill', '14 days'), ('Creatures beaten', '0 of 288'), ('Portraits owned', '1 of 307'), ('Titles reached', '3'), ('Resurrections', '1,234'), ('Mount', re.sub('`.', '', mount)), ('Gender', 'Female')], facts(body))
-        self.assertIn('<h2>Recent Accomplishments (and Defeats) of Page Maren</h2>', body)
-        lately = re.findall(r"<li><span class='rz-lately-day'>([^<]*)</span><div class='rz-newswords'>(.*?)</div></li>", body, re.S)
+        self.assertEqual(('race/elf', ['Level 12 Elf, Dark Arts. Officer in Order of the Ember'], ('Online now', True), 'I hunt at <dusk>.', None), person(body))
+        self.assertEqual((['Follow', 'Send Mail'], ['Block Maren', 'Report This Page']), acts(body))
+        self.assertRegex(body, r"<a href='mail\.php\?op=write&amp;to=ReadMaren' class='button'>Send Mail</a>")
+        self.assertNotIn('<dl', body)
+        self.assertNotIn('Recent Accomplishments', body)
+        # What they did is on the tab beside it.
+        honors = self.paper(me, f'bio.php?char={who}&tab=honors', 'Page Maren')
+        self.assertEqual(person(body), person(honors))
+        self.assertEqual(acts(body), acts(honors))
+        self.assertEqual([('Dragon kills', '2'), ('Fastest dragon kill', '14 days'), ('Creatures beaten', '0 of 288'), ('Portraits owned', '1 of 307'), ('Titles reached', '3'), ('Resurrections', '1,234'), ('Mount', re.sub('`.', '', mount)), ('Gender', 'Female')], facts(honors))
+        self.assertIn('<h2>Recent Accomplishments (and Defeats)</h2>', honors)
+        lately = re.findall(r"<li><span class='rz-lately-day'>([^<]*)</span><div class='rz-newswords'>(.*?)</div></li>", honors, re.S)
         old = self.game('echo date("D, M d", strtotime("-9 days"));')
         self.assertEqual([('Today', 'Page Maren defeated <i>Grimbold.'), ('', 'A second line.'), ('Yesterday', 'One of yesterday.'), (old, 'An old one.')], [(day, plain(line)) for day, line in lately])
         # The Daily News' own line (maintenance task 71): who it names is bold, in the text color, as there.
         self.assertIn('<b>Page Maren</b> defeated <b>&lt;i&gt;Grimbold</b>.', lately[0][1])
-        self.assertLess(body.index("<ol class='rz-lately'>"), body.index("Notices on the Crier&#039;s Board"))
-        self.assertIn('Following 0, Followers 0', said(body))
-        self.assertNotIn('id="rz-nav"', body)
-        self.assertRegex(body, r'<a class="rz-wayout" href="list\.php\?c=[0-9-]+"')
-        self.assertNotIn('Biography', said(body))
+        self.assertLess(honors.index("<ol class='rz-lately'>"), honors.index("Notices on the Crier&#039;s Board"))
+        for page in (body, honors):
+            self.assertIn('Following 0, Followers 0', said(page))
+            self.assertNotIn('id="rz-nav"', page)
+            self.assertRegex(page, r'<a class="rz-wayout" href="badnav\.php\?c=[0-9-]+"')
+            self.assertNotIn('Biography', said(page))
 
     def test_the_parts_of_a_player_s_page_that_come_and_go(self):
         clan = self.clan('Order of `$Fire`0', 'FIRE')
         me = self.player('ReadsOthers')
         who = self.someone('ReadOther', name='Farmboy Other', title='Farmboy', race='', specialty='')
-        read = lambda client=me, address=f'bio.php?char={who}': self.show(client, address)  # noqa: E731
+        read = lambda client=me, address=f'bio.php?char={who}': self.paper(client, address)  # noqa: E731
         body = read()
         self.assertEqual(('race/unknown', ['Level 5 Horrible Gelatinous Blob'], ('Offline', False), None, None), person(body))
+        honors = lambda client=me: read(client, f'bio.php?char={who}&tab=honors')  # noqa: E731
+        body = honors()
         self.assertEqual([('Dragon kills', '0'), ('Creatures beaten', '0 of 288'), ('Portraits owned', '0 of 307'), ('Titles reached', '1'), ('Resurrections', '0'), ('Mount', 'None'), ('Gender', 'Male')], facts(body))
         self.assertIn('Nothing yet.', said(body))
         self.put(who, hashorse=0, dragonkills=1, bestdragonage=1, race='Troll')
         self.owns(who, 'c:285')
-        body = read()
+        body = honors()
         self.assertEqual('creature/285', person(body)[0])
         self.assertIn(('Fastest dragon kill', '1 day'), facts(body))
-        # The clan: each rank, one who has applied, a module's word for a rank, for the dead, and with clans off.
+        # The clan: each rank, one who has applied, a module's word for a rank, for the dead, and with clans off. Its name is a press from the village.
+        self.show(me, 'village.php')
+        left = self.allowed(me)
         for rank, line in ((0, 'Applicant to'), (10, 'Member in'), (20, 'Officer in'), (30, 'Leader in'), (31, 'Founder in')):
             self.put(who, clanid=clan, clanrank=rank)
             body = read()
-            self.assertEqual(f'{line} Order of Fire', person(body)[1][1])
-            self.assertIn(f"<a href='clan.php?detail={clan}'>Order of <span class='colLtRed'>Fire</span></a>", body)
-            self.assertIn(f'clan.php?detail={clan}', self.allowed(me))
+            self.assertEqual(f'Level 5 Troll. {line} Order of Fire', person(body)[1][0])
+            self.assertIn(f"name='press' value='clan:{who}' class='rz-profile-clan'>Order of <span class='colLtRed'>Fire</span></button>", body)
+            self.assertEqual(left, self.allowed(me), 'the page allows nothing of its own')
         self.does('ranks')
         self.put(who, clanrank=20)
-        self.assertEqual('Warden in Order of Fire', person(read())[1][1])
+        self.assertEqual('Level 5 Troll. Warden in Order of Fire', person(read())[1][0])
         self.does()
+        hidden = dict(re.findall(r"""<input type=['"]hidden['"] name=['"]([^'"]+)['"] value=['"]([^'"]*)['"]""", re.search(r"(?s)<form id='rz-press-__page__'.*?</form>", read())[0]))
+        status, headers, _ = me.request('bio.php', {**hidden, 'press': f'clan:{who}'})
+        self.assertEqual((303, f'clan.php?detail={clan}'), (status, headers['Location']))
         self.page(me.request(f'clan.php?detail={clan}'), 200)
         self.put(me.acctid, alive=0, hitpoints=0)
         body = read()
-        self.assertEqual('Officer in Order of Fire', person(body)[1][1])
-        self.assertFalse([link for link in self.allowed(me) if link.startswith('clan.php')])
-        self.assertNotIn('clan.php', body)
+        self.assertEqual('Level 5 Troll. Officer in Order of Fire', person(body)[1][0])
+        self.assertFalse([link for link in self.allowed(me) if link == f'clan.php?detail={clan}'])
+        self.assertNotIn('clan:', body)
         self.put(me.acctid, alive=1, hitpoints=50)
         self.setting('allowclans', 0)
         body = read()
-        self.assertEqual(1, len(person(body)[1]))
-        self.assertNotIn('clan.php', ' '.join(self.allowed(me)))
+        self.assertEqual(['Level 5 Troll'], person(body)[1])
+        self.assertNotIn('clan:', body)
         # A bought title is a tile; one the name only begins like is one too.
         for name, title, shown in (('`%Lady`0 Other', 'Farmboy', True), ('Farmboyish', 'Farmboy', True), ('`^Farm`0boy Other', '`#Farmboy', False), ('Farmboy', 'Farmboy', False), ('Other', '', False)):
             self.put(who, name=name, title=title)
-            self.assertEqual([('Title', 'Farmboy')] if shown else [], [fact for fact in facts(read()) if fact[0] == 'Title'], (name, title))
+            self.assertEqual([('Title', 'Farmboy')] if shown else [], [fact for fact in facts(honors()) if fact[0] == 'Title'], (name, title))
         # At most a hundred lines of news.
         self.query("INSERT INTO news (newstext,newsdate,accountid,arguments,tlschema) WITH RECURSIVE every AS (SELECT 1 AS n UNION ALL SELECT n+1 FROM every WHERE n<130) SELECT CONCAT('Line ',n),'2026-01-02',?,'','news' FROM every", [who])
-        self.assertEqual(100, read().count('<li><span class=\'rz-lately-day\'>'))
+        self.assertEqual(100, honors().count('<li><span class=\'rz-lately-day\'>'))
 
     def test_one_s_own_page_and_the_staff_s(self):
         me = self.player('ReadsOwn', bio='Mine.')
-        body = self.show(me, f'bio.php?char={me.acctid}', 'Farmboy ReadsOwn')
-        # The gallery's button, where other modules' buttons stand (maintenance task 67; its menu's "Profile" until then).
-        self.assertEqual(['Edit Your Motto and Links'], acts(body))
+        body = self.paper(me, f'bio.php?char={me.acctid}', 'Farmboy ReadsOwn')
+        # One button for all of it (maintenance task 98; the gallery's "Edit Your Motto and Links" since task 67, and its menu's "Profile" until then).
+        self.assertEqual((['Edit Your Page'], []), acts(body))
+        self.assertIn("<a class='button' href='bio.php?op=edit'>Edit Your Page</a>", body)
         self.assertNotIn('op=write', body[body.index('<main'):body.index('</main>')])
         menu = re.search(r'<nav class="rz-nav".*?</nav>', body, re.S)
         self.assertNotIn('motto', plain(menu.group(0) if menu else '').lower())
         self.assertNotIn('Profile', plain(menu.group(0) if menu else ''))
-        self.assertIn('runmodule.php?module=gallery&op=profile', [bare(link) for link in self.allowed(me)])
+        self.assertNotIn('gallery', ' '.join(self.allowed(me)))
         staff = self.player('ReadsAsStaff', superuser=STAFF)
-        body = self.show(staff, f'bio.php?char={me.acctid}')
-        edits = 'user.php?op=edit&userid=' + str(me.acctid) in self.allowed(staff)
-        self.assertEqual(edits, 'Edit User' in said(body))
-        self.assertTrue(edits, self.allowed(staff))
+        self.show(staff, 'village.php')
+        body = self.paper(staff, f'bio.php?char={me.acctid}')
+        self.assertEqual((['Follow', 'Send Mail'], ['Block Farmboy ReadsOwn', 'Report This Page', 'Edit User']), acts(body))
+        self.assertNotIn('user.php?op=edit&userid=' + str(me.acctid), self.allowed(staff))
         # Nobody there: the page of before.
-        body = self.show(me, 'bio.php?char=NobodyIsThis', 'Character has been deleted')
+        body = self.paper(me, 'bio.php?char=NobodyIsThis', 'Character has been deleted')
         self.assertIn('This character is already deleted.', said(body))
 
     def test_what_a_module_prints_and_the_number_it_gives(self):
         me = self.player('ReadsModules')
         who = self.someone('ReadModules', bio='Hello.')
         self.does('speaks', 'counts')
-        body = self.show(me, f'bio.php?char={who}')
-        places = [body.index(f"speaks at <span class='colLtYellow'>{hook}</span>") for hook in ('biotop', 'bioinfo', 'bioactions', 'biostat', 'bioend')]
-        self.assertEqual(sorted(places), places)
-        self.assertEqual('The fixture speaks at bioinfo.', person(body)[4])
-        self.assertLess(body.index('<blockquote>'), places[1])
-        self.assertLess(body.index('</dl>'), places[3])
-        self.assertLess(places[3], body.index('Recent Accomplishments'))
-        self.assertLess(body.index('Recent Accomplishments'), places[4])
-        self.assertLess(body.index('class=\'rz-person\''), places[1])
-        self.assertLess(places[0], body.index('class=\'rz-person\''))
-        self.assertIn("<span class='colLtCyan'>The fixture</span> speaks at", body)
-        found = facts(body)
+        speaks = lambda hook: f"speaks at <span class='colLtYellow'>{hook}</span>"  # noqa: E731
+        posts, honors = (self.paper(me, f'bio.php?char={who}{tab}') for tab in ('', '&tab=honors'))
+        for body, order in ((posts, ('biotop', 'bioactions', 'bioinfo', 'bioend')), (honors, ('biotop', 'bioactions', 'bioinfo', 'biostat', 'bioend'))):
+            places = [body.index(speaks(hook)) for hook in order]
+            self.assertEqual(sorted(places), places)
+            self.assertEqual(1, body.count(speaks('bioend')))
+            self.assertEqual('The fixture speaks at bioinfo.', person(body)[4])
+            # Over the page, among the buttons, after their own words, and at the foot.
+            self.assertLess(places[0], body.index("class='rz-profile'"))
+            self.assertLess(body.index('Send Mail</a>'), places[1])
+            self.assertLess(places[1], body.index("class='rz-profile-line'"))
+            self.assertLess(body.index("class='rz-profile-words'"), places[2])
+            self.assertLess(body.index("aria-label='This page'"), places[-1])
+            self.assertIn("<span class='colLtCyan'>The fixture</span> speaks at", body)
+        # What biostat prints is among the Honors: under the numbers and over the news.
+        self.assertNotIn(speaks('biostat'), posts)
+        self.assertLess(honors.index('</dl>'), honors.index(speaks('biostat')))
+        self.assertLess(honors.index(speaks('biostat')), honors.index('Recent Accomplishments'))
+        self.assertLess(honors.index('Recent Accomplishments'), honors.index(speaks('bioend')))
+        found = facts(honors)
         self.assertEqual(('Fixtures', '3 <of> 4'), found[[label for label, _ in found].index('Resurrections') - 1])
 
     # The hooks and the addresses, as they were ------------------------------------------------------------------------
@@ -899,7 +926,10 @@ class PlayerPagesHttpTests(unittest.TestCase):
         found = {}
         def read(name, client, address):
             self.does('trace')
-            body = self.show(client, address)
+            # A player's page is a paper (maintenance task 98): what is allowed after it is what the page that was left allows, the village.
+            if name.startswith('bio'):
+                self.put(client.acctid, allowednavs=self.serialized({'village.php': True, 'news.php': True}))
+            body = self.paper(client, address) if name.startswith('bio') else self.show(client, address)
             ran = json.loads(base64.b64decode(re.search(r'<!--ran (\S+)-->', body).group(1)))
             found[name] = {'hooks': [[hook, self.settled(args, names)] for hook, args in ran if hook in (*HOOKS, 'bioactions', 'pvpmodifytargets', 'pvpcount', 'pvpwarning')],
                            'allowed': sorted(self.settled(self.allowed(client), names))}
@@ -930,30 +960,30 @@ class PlayerPagesHttpTests(unittest.TestCase):
             read(f'fame, page {page} of 3', me, f'hof.php?op=gems&subop=least&page={page}')
         for case in found.values():
             # A hundred names more are only names.
-            case['allowed'] = [link for link in case['allowed'] if not re.fullmatch(r'bio\.php\?char=\d+(?:&ret=.*)?', link)]
+            case['allowed'] = [link for link in case['allowed'] if not re.fullmatch(r'bio\.php\?char=\d+', link)]
         return found
 
     def test_the_hooks_and_the_addresses_are_what_they_were(self):
         before, now = json.loads(BEFORE.read_text())['cases'], self.cases()
         self.assertEqual(list(before), list(now))
         self.assertEqual(24, len(now))
-        four = {f'{BOARD}&op={op}' for op in ('follow', 'unfollow', 'block', 'unblock')}
         for name, was in before.items():
             found = now[name]
             with self.subTest(case=name):
-                # One link more since maintenance task 94: the player's own page, back to where the page's way out leads. None on
-                # one's own page, nor at the bartender's, whose way out has words of its own after it.
-                back = None if name in ('bio, oneself', 'inn') else 'pvp.php' if name == 'bio, from the fields' else 'list.php' if name.startswith('bio') \
-                    else 'shades.php' if name.endswith(', dead') else 'village.php'
-                if back is not None:
-                    own = f'bio.php?char={"STAFF" if name == "bio, staff" else "ME"}&ret={back}'
-                    self.assertIn(own, found['allowed'])
-                    found['allowed'].remove(own)
-                # And one more since maintenance task 96, where Unblock is sent: on every player's page but one's own, blocked or not.
-                if name.startswith('bio') and name != 'bio, oneself':
-                    self.assertIn('bio.php', found['allowed'])
-                    found['allowed'].remove('bio.php')
+                if name.startswith('bio'):
+                    # The page is a paper: it allows nothing, whoever reads it, and takes nothing away. Until then it allowed its clan, its account, the board's four
+                    # presses, the player's own page and its own way out.
+                    self.assertNotEqual([], was['allowed'])
+                    self.assertEqual(['news.php', 'village.php'], found['allowed'])
+                else:
+                    # A name leads to a player's page with nothing allowed for it: one link fewer a player than b1fae45 had, one's own among them.
+                    self.assertEqual([], [link for link in found['allowed'] if link.startswith('bio.php')])
+                    was['allowed'] = [link for link in was['allowed'] if not link.startswith('bio.php')]
                 # The one hook more stands after bioinfo; every other runs as often, in its place, with the same.
+                # What they are told of the way back, which the page's hooks were given as return_link, is where it leads now: the game.
+                for hook, args in was['hooks']:
+                    if name.startswith('bio') and isinstance(args, dict) and 'return_link' in args:
+                        args['return_link'] = 'badnav.php'
                 self.assertEqual([hook for hook in was['hooks'] if hook[0] != 'pvpmodifytargets'], [hook for hook in found['hooks'] if hook[0] not in ('bioactions', 'pvpmodifytargets')])
                 order = [hook for hook, _ in found['hooks']]
                 if name.startswith('bio'):
@@ -963,7 +993,9 @@ class PlayerPagesHttpTests(unittest.TestCase):
                 # The player fight's rows have the race besides.
                 rowsthen, rowsnow = ([args for hook, args in case['hooks'] if hook == 'pvpmodifytargets'] for case in (was, found))
                 self.assertEqual(rowsthen, [[{key: value for key, value in row.items() if key != 'race'} for row in found_rows] for found_rows in rowsnow])
-                # What the page allows: the clan's page from a member's, the Hall of Fame's players, and of a list's pages the first and those a step away.
+                if name.startswith('bio'):
+                    continue
+                # What the page allows: of a list's pages the first and those a step away.
                 more, less = set(found['allowed']) - set(was['allowed']), set(was['allowed']) - set(found['allowed'])
                 if name == 'list, dead':
                     # The warriors lead the dead back to the Shades they came from (maintenance task 62; until then the graveyard).
@@ -973,61 +1005,78 @@ class PlayerPagesHttpTests(unittest.TestCase):
                     # The bartender's list leads back to him, its one way out (maintenance task 61; until then to the inn and the village).
                     self.assertEqual(({'inn.php?op=bartender'}, {'inn.php', 'village.php'}), (more, less))
                     continue
-                clans = name.startswith('bio') and name not in ("bio, nobody's member", 'bio, clans off', 'bio, dead')
-                self.assertEqual({'clan.php?detail=CLAN'} if clans else {link for link in more if name.startswith('fame') and link.startswith('bio.php?char=')}, more)
+                self.assertEqual(set(), more)
                 listed = re.fullmatch(r'(list|fame), page (\d) of 3', name)
                 address = {'list': 'list.php?', 'fame': 'hof.php?op=gems&subop=least&'}[listed.group(1)] if listed else ''
                 self.assertEqual({f'{address}page={page}' for page in (2, 3) if abs(int(listed.group(2)) - page) != 1} if listed else set(), less)
-                if name.startswith('bio') and name != 'bio, oneself':
-                    self.assertLessEqual(four, set(found['allowed']))
 
     def test_the_kept_page_and_the_allowed_links_tell_nobody_whom_a_player_follows_or_blocks(self):
         me = self.player('KeepsQuiet')
         who = self.someone('KeptQuiet')
-        kept = {}
-        shown = {}
-        for name, table in (('neither', None), ('follows', 'criersboard_follows'), ('blocks', 'criersboard_blocks'), ('is blocked', 'criersboard_blocks')):
-            if table is not None:
-                self.query(f'INSERT INTO {table} VALUES (?,?,NOW())', [who, me.acctid] if name == 'is blocked' else [me.acctid, who])
-            body = self.show(me, f'bio.php?char={who}')
-            shown[name] = acts(body)
-            page = self.query('SELECT output FROM accounts_output WHERE acctid=?', [me.acctid])[0]['output']
-            page = re.sub(r'c=\d+-\d+|Next new day in [^<]*|\d+(?= followers?)', '', page)
-            # The follower is counted, on everybody's view of the page.
-            kept[name] = (re.sub(r'Followers \d+', 'Followers', page), sorted(bare(link) for link in self.read(self.row(me)['allowednavs'])))
-            if table is not None:
-                self.query(f'DELETE FROM {table}')
-        self.assertEqual({'neither': ['Send Mail', 'Follow', 'Block'], 'follows': ['Send Mail', 'Unfollow', 'Block'], 'blocks': ['Send Mail', 'Unblock'], 'is blocked': ['Send Mail']}, shown)
-        for name in ('follows', 'blocks', 'is blocked'):
-            self.assertEqual(kept['neither'], kept[name], name)
-        self.assertIn('A secret was shown here once.', kept['neither'][0])
-        for word in ('Unfollow', 'Unblock', '>Follow<', '>Block<'):
-            self.assertNotIn(word, kept['neither'][0])
+        self.show(me, 'village.php')
+        left = lambda: (self.query('SELECT output FROM accounts_output WHERE acctid=?', [me.acctid]), self.row(me)['allowednavs'], self.row(me)['restorepage'])  # noqa: E731
+        before = left()
+        shown, seen = {}, {}
+        # The page's own follows and blocks, which are the core's since maintenance task 95, and with the board on its own besides.
+        tables = {'account_follows': ('follower', 'followed', 'followdate'), 'account_blocks': ('blocker', 'blocked', 'blockdate'), 'criersboard_follows': ('follower', 'followed', 'followdate'), 'criersboard_blocks': ('blocker', 'blocked', 'blockdate')}
+        for board in (0, 1):
+            self.query("UPDATE modules SET active=? WHERE modulename='criersboard'", [board])
+            for name, table in (('neither', None), ('follows', 'follows'), ('blocks', 'blocks'), ('is blocked', 'blocks')):
+                for at in () if table is None else ('account_', 'criersboard_')[:board + 1]:
+                    self.query(f'INSERT INTO {at}{table} (' + ','.join(tables[at + table]) + ') VALUES (?,?,NOW())', [who, me.acctid] if name == 'is blocked' else [me.acctid, who])
+                answer = me.request(f'bio.php?char={who}')
+                self.assertEqual('no-store', answer[1]['Cache-Control'])
+                body = self.page(answer, 200)
+                shown[name, board] = acts(body)
+                seen[name, board] = re.sub(r'[0-9a-f]{32,}|c=\d+-\d+', '', body[body.index('<main'):body.index('</main>')])
+                # Nothing of it is kept: the page that was left is as it was, byte for byte.
+                self.assertEqual(before, left(), (name, board))
+                for at in () if table is None else ('account_', 'criersboard_')[:board + 1]:
+                    self.query(f'DELETE FROM {at}{table}')
+        called, report = 'Farmboy KeptQuiet', 'Report This Page'
+        for board in (0, 1):
+            self.assertEqual({'neither': (['Follow', 'Send Mail'], [f'Block {called}', report]), 'follows': (['Unfollow', 'Send Mail'], [f'Block {called}', report]), 'blocks': (['Send Mail'], [report]), 'is blocked': (['Follow', 'Send Mail'], [f'Block {called}', report])},
+                             {name: found for (name, on), found in shown.items() if on == board})
+        # One who is blocked sees the page of one who is not.
+        self.assertEqual(seen['neither', 0], seen['is blocked', 0])
+        self.query('DELETE FROM account_follows')
 
     def test_follow_and_block_work_from_the_page(self):
+        """The page's own, the core's; the board's, whose forms lead into the game, are pressed on the board since the page is a paper."""
         me = self.player('Follower')
         who = self.someone('Followed')
-        body = self.show(me, f'bio.php?char={who}')
-        self.page(me.request(BOARD + '&op=follow', self.fields(body, BOARD + '&op=follow')), 200)
-        self.assertEqual(1, len(self.query('SELECT * FROM criersboard_follows WHERE follower=? AND followed=?', [me.acctid, who])))
-        body = self.show(me, f'bio.php?char={who}')
-        self.page(me.request(BOARD + '&op=block', self.fields(body, BOARD + '&op=block')), 200)
-        self.assertEqual((0, 1), tuple(len(self.query(f'SELECT * FROM criersboard_{table}')) for table in ('follows', 'blocks')))
+        def press(what):
+            body = self.paper(me, f'bio.php?char={who}')
+            hidden = dict(re.findall(r"""<input type=['"]hidden['"] name=['"]([^'"]+)['"] value=['"]([^'"]*)['"]""", re.search(r"(?s)<form id='rz-press-__page__'.*?</form>", body)[0]))
+            self.assertIn(f"value='{what}:{who}'", body)
+            status, headers, _ = me.request('bio.php', {**hidden, 'press': f'{what}:{who}'})
+            self.assertEqual((303, f'bio.php?char={who}#rz-feed-at'), (status, headers['Location']))
+            return self.paper(me, f'bio.php?char={who}')
+        press('follow')
+        self.assertEqual(1, len(self.query('SELECT * FROM account_follows WHERE follower=? AND followed=?', [me.acctid, who])))
+        body = press('block')
+        self.assertEqual((0, 1), tuple(len(self.query(f'SELECT * FROM account_{table}')) for table in ('follows', 'blocks')))
+        self.assertIn('You blocked this player.', said(body))
+        self.query('DELETE FROM account_blocks')
 
-    def test_a_board_installed_before_its_hook_has_its_buttons_at_the_foot(self):
+    def test_a_board_installed_before_its_hook_prints_what_any_board_does(self):
+        """Such a board printed its buttons at the foot, in bioend. They lead into the game, so a paper leaves them out there as among the buttons; what it says stays."""
+        me = self.player('OlderBoard')
+        who = self.someone('OlderBoardToo')
+        newer = self.paper(me, f'bio.php?char={who}')
         kept = self.query("SELECT * FROM module_hooks WHERE modulename='criersboard' AND location='bioactions'")
         self.query("DELETE FROM module_hooks WHERE modulename='criersboard' AND location='bioactions'")
         try:
-            me = self.player('OlderBoard')
-            who = self.someone('OlderBoardToo')
-            body = self.show(me, f'bio.php?char={who}')
-            self.assertEqual(['Send Mail'], acts(body))
-            self.assertLess(body.index('Notices on the Crier'), body.index("aria-label='Follow Farmboy OlderBoardToo'"))
+            older = self.paper(me, f'bio.php?char={who}')
         finally:
             for row in kept:
                 self.query('INSERT INTO module_hooks (' + ','.join(f'`{key}`' for key in row) + ') VALUES (' + ','.join('?' * len(row)) + ')', list(row.values()))
-        body = self.show(me, f'bio.php?char={who}')
-        self.assertEqual(1, body.count("aria-label='Follow Farmboy OlderBoardToo'"))
+        for body in (newer, older):
+            self.assertEqual(['Follow', 'Send Mail'], acts(body)[0])
+            self.assertIn('Notices on the Crier', body)
+            self.assertIn('Following 0, Followers 0', said(body))
+            self.assertNotIn("aria-label='Follow Farmboy OlderBoardToo'", body)
+            self.assertNotIn(BOARD, body[body.index('<main'):body.index('</main>')])
 
     # The frame -------------------------------------------------------------------------------------------------------
 
@@ -1074,9 +1123,9 @@ class PlayerPagesHttpTests(unittest.TestCase):
         """The four pages, the bartender's list and a refusal, whole on whatever template is there."""
         me = self.player(login, playerfights=3, gems=200)
         who = self.victim(login + 'Foe')
-        body = self.show(me, f'bio.php?char={who}', f'Farmboy {login}Foe')
-        self.assertEqual(['Send Mail', 'Follow', 'Block'], acts(body))
-        self.assertEqual(7, len(facts(body)))
+        body = self.paper(me, f'bio.php?char={who}', f'Farmboy {login}Foe')
+        self.assertEqual((['Follow', 'Send Mail'], [f'Block Farmboy {login}Foe', 'Report This Page']), acts(body))
+        self.assertEqual(7, len(facts(self.paper(me, f'bio.php?char={who}&tab=honors'))))
         body = self.show(me, 'list.php?page=1', 'List Warriors')
         self.assertEqual(2, len(rows(body)))
         self.assertEqual(2, len(views(body)))

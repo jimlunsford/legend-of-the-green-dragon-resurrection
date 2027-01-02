@@ -147,6 +147,7 @@ function resurrection_game_settings_help(): array {
         'maxcolors' => 'When a comment reaches this many color codes, that code and the rest of the comment lose their colors; the text stays. From 5 to 40 (the default is 10).',
         'comment_post_limit' => 'Past this many, a comment is refused until the time below has passed.',
         'comment_post_window' => '',
+        'linklevel' => 'A player below it has no boxes for links in Edit Your Page, and links they have from before don\'t show. A player with a dragon kill always may.',
         'officermoderate' => 'Yes: a staff member who may moderate comments, and is an officer of a clan, may moderate that clan\'s hall even without the right to moderate every clan hall. Default: No.',
         'mailsizelimit' => 'A longer message is cut to this many bytes (an accented letter takes two).',
         'inboxlimit' => 'A player stops receiving mail from other players while their inbox holds this many messages.',

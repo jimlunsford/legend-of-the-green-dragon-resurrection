@@ -381,7 +381,12 @@ class PublicHostingListsTests(unittest.TestCase):
         for heading, pages, flag, _records in [row for row in table_rows(guide) if row[0] != 'Heading']:
             flag = previous if flag == 'the same' else flag
             previous = flag
-            names = [name.strip() for name in re.split(r',| and ', re.sub(r'\s*\([^)]*\)', '', pages))]
+            bare = re.sub(r'\s*\([^)]*\)', '', pages)
+            # An entry with "and" in its own name (Mottos and Links, maintenance task 98) is one entry.
+            joined = [name for name in entries if ' and ' in name and name in bare]
+            for name in joined:
+                bare = bare.replace(name, '')
+            names = [*joined, *(name.strip() for name in re.split(r',| and ', bare))]
             for name in names:
                 if name not in entries:
                     continue
@@ -401,8 +406,8 @@ class PublicHostingListsTests(unittest.TestCase):
 
     def test_the_personal_data_list_names_the_game_s_own_tables(self):
         tables = set(re.findall(r"^\t'(\w+)'=>array\(", read('lib/all_tables.php'), re.M))
-        # The account mail tables and the one feed's (maintenance task 95) are made from their own schema (lib/installer/fresh_install.php).
-        for schema in ('resurrection_account_mail_schema', 'resurrection_posts_schema'):
+        # The account mail tables, the one feed's (maintenance task 95) and a player's page's (98) are made from their own schema (lib/installer/fresh_install.php).
+        for schema in ('resurrection_account_mail_schema', 'resurrection_posts_schema', 'resurrection_pages_schema'):
             made = read('lib/installer/fresh_install.php')
             made = made[made.index(f'function {schema}()'):]
             tables |= set(re.findall(r"^        '(\w+)' => \[", made[:made.index('\n}\n')], re.M))
@@ -419,7 +424,7 @@ class PublicHostingListsTests(unittest.TestCase):
         for table in ['accounts', 'accounts_output', 'commentary', 'moderatedcomments', 'mail', 'petitions', 'debuglog',
                       'gamelog', 'faillog', 'account_mail_log', 'account_tokens', 'referers', 'news', 'bans',
                       'pollresults', 'module_userprefs', 'commentary_likes', 'commentary_reports', 'commentary_taken', 'account_follows',
-                      'account_blocks', 'account_feed']:
+                      'account_blocks', 'account_feed', 'account_pages', 'account_page_reports']:
             self.assertIn(table, named)
         self.assertIn('section 7, "What deleting a character removes"', flat(data))
         self.assertIn('not legal advice', flat(data))

@@ -518,6 +518,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--icon-size-tab` | `22px` | The icon over a tab's word (approved by Jim on 2026-12-22, maintenance task 47; there was none) |
 | `--scene-height` | `240px` | Scene banner height, signed out (Jim, task 5; signed in too until maintenance task 47) |
 | `--scene-height-phone` | `150px` | Scene banner height on a phone, signed out (Jim, task 5; signed in too until maintenance task 47) |
+| `--cover-height` | `188px` | The banner on a player's page (approved by Jim on 2027-01-01, maintenance task 98; there was none) |
+| `--cover-height-phone` | `128px` | The same on a phone |
 | `--scene-height-player` | `160px` | Scene banner height on a signed-in player's page (approved by Jim on 2026-12-22, maintenance task 47; was 240px) |
 | `--scene-height-player-phone` | `96px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 47; was 150px) |
 | `--scene-height-village-phone` | `72px` | The village's on a phone, close over its map (approved by Jim on 2026-12-22, maintenance task 56; was 96px) |
@@ -532,7 +534,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--portrait-width-chat` | `36px` | A comment author's portrait in the commentary row (approved by Jim on 2026-12-22, maintenance task 55; `32px` until then, Jim, 2026-12-19, maintenance task 36) |
 | `--portrait-width-row` | `44px` | A player's portrait in a list (approved by Jim on 2026-12-22, maintenance task 57; there was none) |
 | `--portrait-width-person` | `132px` | The portrait on a player's page (approved by Jim on 2026-12-22, maintenance task 57; there was none) |
-| `--portrait-width-person-phone` | `100px` | The same on a phone |
+| `--portrait-width-person-phone` | `104px` | The same on a phone (approved by Jim on 2027-01-01, maintenance task 98; was 100px) |
 | `--icon-stroke` | `1.8` | Icon stroke width |
 | `--focus-ring-width` | `2px` | Focus ring |
 | `--focus-ring-offset` | `2px` | Its offset |
@@ -623,13 +625,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
     meet; the portrait's (`.rz-me-portrait`) is a second one to the same place, `aria-hidden` and out of the tab order. The
     name keeps its colors, underlined on hover and on focus. On a phone the name's link is 44px high and takes no more room
     than the name did.
-  - **The address** is `bio.php?char=<the player>&ret=<where the page's way out leads>`, allowed for the page as every link is.
-    In the village and the Shades `ret` is that page. The way back there leads to where the page's way out led. A module's front
-    page that leaves by a step of its own, `runmodule.php?module=<one bio.php knows>&op=leave` (the Crier's Board's and the
-    gallery's), has that front page as `ret`.
-  - **Where** (`resurrection_own_page_way()`): a signed-in player's page whose way out is a link, whatever its place: the title,
-    a small page's wide button, or a menu row in an older template. Never in a fight, an event or a new day, on a page whose way
-    out is a press, on a paper, on their own page, or where `bio.php` would answer with another page than the way out's.
+  - **The address** is `bio.php?char=<the player>`, which needs no entry in the allowed navs since the page is a paper (maintenance task 98; before:
+    allowed, with `&ret=` and where the page's way out leads). From the feed it ends in `&from=feed` and under the Message of the Day in `&from=motd`.
+  - **Where**: every page a player is signed in on, a fight, an event, Mail, a paper and the feed among them (maintenance task 98; before: only where the
+    way out was a link, never in a fight, an event or a new day, on a page whose way out was a press or on a paper). Not on their own page, and not on the pages
+    that are never kept or always the same (`RESURRECTION_NO_KEPT_PAGE`, `RESURRECTION_QUIET_FOOTER`).
 - **The village's map** (approved by Jim on 2026-12-22, maintenance task 56; before: a menu column with the groups City Gates,
   Blades Boulevard, Market Street, Tavern Street, Info and Other). `lib/village_map.php`. The menu of `village.php` is a
   `<nav class="rz-map" id="rz-map">`, labelled as the menu is, the first thing in the card, under the picture. It is made of
@@ -724,26 +724,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   token of its own (before: a link to a page with one button); "(Attacked too recently)" stands in its place, and with no fight left
   there is none and 1.1.2's line says why. A refused attack is the small page with 1.1.2's reason, when one is true, and the way back
   to the list.
-- **A player's page** (`bio.php`; approved by Jim on 2026-12-22, maintenance task 57; before: "Character Biography: " and the name, the
-  fallback picture, and lines of text in yellow and green). The name is the title, and there is no picture:
-  - **Who they are** (`.rz-person`): the portrait at 132px (`--portrait-width-person`; 100px on a phone), beside it, 18px (16px), "Level 12
-    Elf, Dark Arts", "Officer in Order of the Ember" ("Applicant to"), the clan's name a link for the living where clans are on;
-    "Online now" with a 10px `--health` dot, or "Offline", 15px `--muted`; their own words in italics and quotation marks; what the
-    `bioinfo` hook prints.
-  - **What to do** (`.rz-person-acts`): "Send Mail" in gold, then what the `bioactions` hook offers, the board's Follow and Block;
-    on a phone as wide as each other. On one's own page only the gallery's "Edit Your Motto and Links", while it is on
-    (approved by Jim on 2026-12-22, maintenance task 67; before: none, the gallery's link in the menu).
-  - **The numbers** (`dl.rz-facts`): tiles on `--raised`, four a row, three where four would be under 122px wide, two on a phone, the value (20px bold, 18px) over its label
-    (14px `--muted`): dragon kills, the modules' (`resurrection_bio_number()`), resurrections, mount, gender; the title only when the name does
-    not begin with it. What a module prints in `biostat` stands under them.
-  - **"Recent Accomplishments (and Defeats) of Page Maren"**, a heading, then a row each (`ol.rz-lately`), the day once, at the left
-    (over it on a phone), "Today" and "Yesterday" by their names; with none, "Nothing yet." Each line is the Daily News' own ("A
-    line of news", approved by Jim on 2026-12-22, maintenance task 71; before: in 1.1.2's colors).
-  - **The Crier's Board**: its heading, the counts and its ten notices as the board's rows, without Reply and Follow, then
-    the way to all of them (approved by Jim on 2026-12-22, maintenance task 69; before: the chat's rows with Report, and
-    Delete only on a line staff had removed).
-  - The menu has only "Edit User" for staff; without it there is no menu (approved by Jim on 2026-12-22, maintenance task 67;
-    before: the gallery's "Edit your motto and links" too).
+- **A player's page** (`bio.php`; approved by Jim on 2026-12-22, maintenance task 57, and as a profile on 2027-01-01, maintenance task 98) has a section of its own, "A player's page", under the feed's.
 - **Playing Now** (maintenance task 47), on every signed-out page: the names are in `--text` with their own codes (approved by Jim on
   2026-12-22, maintenance task 57; before: in yellow).
 - **Strip** (approved by Jim on 2026-12-22, maintenance task 47; there was none). Under the header, a `--header` bar
@@ -1298,11 +1279,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
   (until then the newest last). Its parts:
   - **The row**: as above, with the three dots at the right of the head line (`details.rz-post-more`, a 40px square, 44px on a phone; its name for a
     screen reader "More"). They open `ul.rz-post-menu`, 196px wide, `--raised`, over what is under it, each item 44px high: "Follow Maren", "Block
-    Maren" (the name without its title) and "Report This"; on your own line "Take Down"; for a moderator "Delete" too. The game's own line has no dots
+    Maren" (the name without its title) and "Report This"; on your own line "Take Down", and since maintenance task 98, on a post of your own at a public place, "Pin to Your Page" before it; for a moderator "Delete" too. The game's own line has no dots
     but for a moderator, and a line whose author is gone has nobody to follow. The dots never say Unfollow or Unblock, so that a page doesn't tell.
   - **Under the words** (`.rz-post-acts`): a heart and a bubble, 19px line icons, each with its count, or "Like" and "Reply" while there is none, in
     `--muted`, `--accent` under the pointer. The heart is filled and `--accent` for what the reader likes (`rz-liked`, `aria-pressed`). The heart, the
-    bubble and the dots are the task's only new art, in code (`RESURRECTION_POST_ICONS`). A visitor sees the counts alone, no button and no "Like" or
+    bubble and the dots are the task's only new art, in code (`RESURRECTION_POST_ICONS`, where maintenance task 98's pin, chain and lock are too). A visitor sees the counts alone, no button and no "Like" or
     "Reply".
   - **The replies** (`ul.rz-post-replies`), one level deep, the oldest first, behind a 2px `--border` line: the same row with a portrait of 26px, a heart
     and its own dots, and no bubble. One or two are shown whole; from three on the first, then "See All 3 Replies" (`a.rz-post-all`). The count at the
@@ -1387,7 +1368,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 - **A place to talk** (approved by Jim on 2026-12-22, maintenance task 55; before: the place's story, then the talk under it).
   `resurrection_talk_place()` in `lib/commentary.php`, for a page whose talk is what a player comes for: a heading
   (`h2.rz-talkplace-head`), the talk, and a short line right under the box (`.rz-hint`, `--muted`). The page's
-  story follows it (`.rz-daystory`, in `--text`), then what its hook prints. The phone's Talk tab leads to the heading. The
+  story follows it (`.rz-daystory`, in `--text`), then what its hook prints. The
   short line is there only where the box is: not for a muted player. Where a module closes the talk
   (`blockcommentarea`) none of it shows. The first three, and the two of maintenance task 96:
   - The gardens (`gardens.php`): "In the Gardens"; "For roleplaying and peaceful conversation."; then both paragraphs of the
@@ -2097,15 +2078,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     With none, and for a title the staff wrote, her line and no list.
   - **Read out**: "You Are Farmboy Rowan" (no colors in the headline) with her words and "−5,000 gold", over the rolls as
     they are now. The press, the second press and the refusals are the wall's.
-- **Motto and links** (approved by Jim on 2026-12-22, maintenance task 67; before: "Your Motto and Links", the fields under
-  "Motto (60 characters)" and five "Link", a menu and a refusal on a small page).
-  - "Motto and Links", "Your Page" beside it, no picture. "Your motto" with "Stands on your page, under your own words. Up to
-    60 letters, color marks counted." under it; "Your links" with "Up to five, each starting with https. Empty means none."
-    and a numbered box each (`.rz-links`); "Save", gold. Below the level for links, "Links open at level 5." in their place;
-    a blocked motto, its line in its place.
-  - Saved: the same page under the done note "Your motto and links are saved." Refused: the same page, with the status it
-    had before, everything typed still in it and what is wrong under its own box (`.rz-bet-why`); a phone opens it at the
-    first box that is wrong (approved with this task, as "Colors in your name").
+- **Motto and links** is no page of the gallery's since maintenance task 98: "Edit Your Page", below. Its old address leads there.
 
 - **The clan halls** (approved by Jim on 2026-12-22, maintenance task 68; `clan.php`, `lib/clan/`, `lib/clan_view.php`;
   before: a menu of the clan's options and a table in each page). No page of the clans has a menu of the game's: the way
@@ -2259,8 +2232,9 @@ windows' frame).
 - **They open in the same tab**, on a desktop too: every link and key to one is an ordinary one, a module's own among
   them (`resurrection_paper_address()`). What still opens a window: the translator's tool, a link of a host's own module,
   and the links to other sites, which open a tab.
-- **The feed** (`feed.php`) and a player's page opened from it (`bio.php?...&from=feed`) are papers since maintenance task 97 ("The feed", below), with a picture
-  and with ways out of their own: "The Game" and "The Crier's Board".
+- **The feed** (`feed.php`) is a paper since maintenance task 97 ("The feed", below), with a picture and with ways out of its own: "The Game" and "The Crier's Board".
+- **A player's page** (`bio.php`) is one from everywhere since maintenance task 98, and so is Edit Your Page (`bio.php?op=edit`): "The Game", "The Crier's Board" where it was
+  opened from the feed, "The Message of the Day" from the talk there, and "Your Page" from Edit Your Page. Two presses on a player's page lead into the game ("A player's page", below).
 - **They change nothing of the page the player left**: not its kept copy, the links it allows or where it leads back to.
   A due new day does not begin there, the confirm-your-address line does not show, and they count for nothing in the page
   statistics, whose line they leave out.
@@ -2285,11 +2259,42 @@ Approved by Jim on 2027-01-01, from the drawing (`feed.php`, `lib/feed.php`; bef
 - **The four tabs** (`.rz-feedtabs`): Everyone, Following, Replies and Yours, outlined buttons 44px tall, the open one in `--accent`; "Replies" has the number of new ones. At
   320px they stay in one row, with less room at each side.
 - **A post** is the talk's ("The post", above) with one more line under the name (`p.rz-post-from`, `--muted`, 13px): the place and the time, "The Forest · 25m". A reply has
-  its time alone. The portrait is a link too, to the player's page (`a.rz-post-face`). "See All 3 Replies" is a button. No line stands between new and old.
+  its time alone. The portrait and the name are links to the player's page (`a.rz-post-face`, `a.rz-comment-name`), in every talk since maintenance task 98 (before: here alone); for a visitor they are text. "See All 3 Replies" is a button. No line stands between new and old.
 - **Following** has under its posts "Players You Follow" (`h2.rz-feed-head`): a row each as every list of players has it, by name, with Unfollow. **Players You Blocked** is a page of its own
   with the same rows and Unblock, and "The Crier's Board" beside its title.
 - **With nothing to show** (`.rz-feed-none`), a short line in `--muted` says what will stand there.
 - **What a press says** stands over the post it was about, where the page opens (`li.rz-feed-said`, `#rz-feed-at`), and over the box where there is none.
+
+### A player's page (Maintenance task 98)
+
+Approved by Jim on 2027-01-01, from the drawing (`bio.php`, `lib/player_page.php`; before, maintenance task 57: the portrait and lines beside it, "Send Mail", tiles, the news, and the gallery's motto and links, a page of
+the game with `ret` in its address). A paper. The name is the title, the way out stands beside it. In one card, from the top; a part with nothing in it isn't there:
+
+- **The banner** (`.rz-cover`): one of the game's pictures, the card's whole width, 188px high (`--cover-height`; 128px on a phone), cropped to its middle, with an empty alt.
+- **The portrait** (`.rz-profile-face`) at 132px (104px on a phone), its lower part under the banner's edge, and beside it, at the right, **the buttons** (`.rz-profile-acts`): "Follow" in gold, or
+  "Unfollow", outlined; "Send Mail"; and the dots, the post's own, with "Block NAME", "Report This Page" and, for staff, "Edit User". One's own page has "Edit Your Page" alone. They never stand over the banner:
+  where there is no room beside the portrait, at 320px, they stand under it. Where the reader blocks them, there is no "Follow" and no "Block", and under the row stands "You blocked this player." with "Unblock".
+- **The motto**, Manrope 700 at 21px (19px); then the level, the race and the specialty; the rank and the clan, whose name is a button in the look of a link where it leads somewhere and text where it doesn't;
+  "Online now" with a 10px `--health` dot, or "Offline", 15px `--muted`; **the words**, at most 62 letters wide; what the `bioinfo` hook prints; **the links**, each after a small chain.
+- **The counts** (`.rz-counts`): "31 Posts 2 Following 12 Followers", the numbers in bold, the words in `--muted`. No links: who they are is on no page.
+- **The tabs** (`.rz-pagetabs`): Posts and Honors, as the feed's.
+- **Posts** is the feed's list, its presses and its foot. The pinned one stands first, on the first page, with a small pin and "Pinned · The Forest · 25m". With none, "You haven't said anything in the open yet.", or the
+  same with the player's name.
+- **Honors** has the tiles (`dl.rz-pagefacts`: on `--raised`, four a row, three where four would be under 122px wide, two on a phone), a module's among them, what `biostat` prints, and "Recent Accomplishments (and
+  Defeats)" with its rows, as they stood since maintenance tasks 57 and 71.
+- **Reporting it** is the asking page a post's report has, with the player's name, motto, words and links on the card.
+- **What a press says** stands over the post it was about, as on the feed, and under the buttons where it was about the page (`.rz-boardline`).
+
+### Edit Your Page (Maintenance task 98)
+
+Approved by Jim on 2027-01-01, from the drawing (`bio.php?op=edit`; before: the words in Preferences, "About You", the motto and the links on a page of the gallery). A paper, "Your Page" beside its title, one form and one
+"Save" in gold, in four parts with an `h2` each:
+
+- **Your Portrait** and **Your Banner** are cards (`.rz-pickcard`) in a grid: the picture, its name under it, the whole card the label of its radio button. The one picked has `--accent` round it, and the one with the focus the
+  focus ring. More than twelve portraits stand behind "Show All 61", a `summary`. A banner that isn't earned has a lock, what earns it in place of its name, and can't be picked. The pictures load as they come into view.
+- **Your Words**: "Motto" and "A few words", each with its help under it. **Your Links**: five numbered boxes, the number beside each.
+- What staff blocked, and links below their level, have a line in place of their box ("Links open at level 5.").
+- **Refused**: the same page with everything typed and picked, each reason under its own box (`.rz-bet-why`), opened at the first. **Saved**: one's own page, with "Your page is saved."
 
 ### Your mail (Maintenance task 70)
 
@@ -2702,8 +2707,8 @@ done (before: "Player bios, latest first" and "Blocked bios", each a list with t
 
 ### Mottos and Links (Maintenance task 76)
 
-As approved by Jim on 2026-12-22 (Thornquill's Gallery, `op=profiles`). "Mottos and Links", in the navigation too (before: "Profiles"), with "Bios"
-the way out: the same rows, a motto and links under the name, "Block Motto" and "Clear Links", which ask first, then "Blocked" with
+As approved by Jim on 2026-12-22 (`bios.php?op=mottos`, the core's, since maintenance task 98; Thornquill's Gallery's `op=profiles` until then). "Mottos and Links", under Players in the navigation, after Bios (before: among the
+module editors, and "Profiles" before that), with "Bios" the way out: the same rows, a motto and links under the name, "Block Motto" and "Clear Links", which ask first, then "Blocked" with
 "Unblock".
 
 ### The Crier's Board's two pages (Maintenance task 76)
@@ -3545,7 +3550,7 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
 
 - **The parts** are the help's lines that open (`details.rz-fold`, here `.rz-prefs-part`), with no script: the name, 18px bold,
   and beside it, from 200px on, what it is set to in `--muted`, 16px; the line is 60px tall or more. At `--breakpoint-phone` and
-  below what it is set to stands under the name, 15px. In their order: "About You", "Talk", "Mail", "Email Address", "Password",
+  below what it is set to stands under the name, 15px. In their order: "About You" (since maintenance task 98 a line and the link "Edit Your Page", with no box and no "Save"; before: one's own words), "Talk", "Mail", "Email Address", "Password",
   "Language", "Staff Pages" for whoever has a staff page, a part for each title of a module's preferences, with the module's
   name beside it, and "Delete Character" where the host allows it, for the living. "About You" stands open, or the part that was
   just saved or refused.

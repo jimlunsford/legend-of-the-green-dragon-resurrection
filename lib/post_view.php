@@ -15,20 +15,25 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * - Nothing here tells whom the reader follows or blocks: the dots always say Follow and Block.
  * - In the feed (maintenance task 97, lib/feed.php) it is the same post, with its place and its time in a line of their own under the name, the portrait a link
  *   beside the name, and "See All" a button. What a page mixes of several places is the feed's own: its form, its token and its way back.
+ * - Since maintenance task 98 a name and a portrait are a link to that player's page wherever the post stands, in what comes in by itself and under the Message of the
+ *   Day too, and a player's page (lib/player_page.php) draws its posts as the feed does, the pinned one first. The dots of one's own post pin it there.
  */
 
 /** From this many replies on, the first is shown and a link to all of them. */
 const RESURRECTION_REPLIES_FOLDED = 3;
 
-/** The three line icons, drawn on a field of 24 by 24. */
+/** The line icons, drawn on a field of 24 by 24: a post's three and its pin, and a page's link and lock. */
 const RESURRECTION_POST_ICONS = [
     'heart' => "<path d='M12 20.3C7.4 17 4 13.9 4 9.9 4 7.3 6 5.4 8.3 5.4c1.5 0 2.9.8 3.7 2.1.8-1.3 2.2-2.1 3.7-2.1C18 5.4 20 7.3 20 9.9c0 4-3.4 7.1-8 10.4z'/>",
     'bubble' => "<path d='M4.5 5h15v11H11l-4.5 3.8V16h-2z'/>",
     'dots' => "<circle cx='5.5' cy='12' r='1.3' fill='currentColor'/><circle cx='12' cy='12' r='1.3' fill='currentColor'/><circle cx='18.5' cy='12' r='1.3' fill='currentColor'/>",
+    'pin' => "<path d='M9 4h6l-1 6 3.5 3.5h-11L10 10z'/><path d='M12 13.5V20'/>",
+    'link' => "<path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1'/><path d='M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1'/>",
+    'lock' => "<rect x='5.5' y='10.5' width='13' height='9.5' rx='1.8'/><path d='M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5'/>",
 ];
 
-function resurrection_post_icon(string $name): string {
-    return "<svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" . RESURRECTION_POST_ICONS[$name] . '</svg>';
+function resurrection_post_icon(string $name, int $size = 22, string $class = ''): string {
+    return '<svg' . ($class === '' ? '' : " class='" . $class . "'") . " width='" . $size . "' height='" . $size . "' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" . RESURRECTION_POST_ICONS[$name] . '</svg>';
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -139,21 +144,23 @@ function resurrection_post_going(array $line): string {
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * How a place's posts are drawn: whether the reader is signed in and may delete a line, whether a name is a link, whether the place's name stands in
+ * How a place's posts are drawn: whether the reader is signed in and may delete a line, where a name and a portrait lead, whether the place's name stands in
  * each row (a module's own list, with the message "X"), and the address its links lead on from.
  *
  * For the feed (maintenance task 97) $feed has the names of its places by their sections ('places'), what its forms hand on, so that a press comes back to the
- * tab and the page it was made on ('fields'), and whether the reader is dead and has no bubble ('dead'); its section is RESURRECTION_FEED.
+ * tab and the page it was made on ('fields'), and whether the reader is dead and has no bubble ('dead'); its section is RESURRECTION_FEED, a player's page's is
+ * RESURRECTION_PLAYER_PAGE. On one's own page 'pinned' is the post that is pinned there, and 'pin' the one drawn so on anybody's (maintenance task 98).
  *
+ * @param string|false $links the end of the address of an author's page (resurrection_page_address()), or false where a name is no link: a visitor's
  * @param string $page what the address of this page of the talk has before its own ("comscroll=2&")
  * @param string|null $at the talk's address, where it isn't this request's: the chat feed's
- * @param array{places: array<string, string>, fields: array<string, string>, dead: bool}|null $feed
- * @return array{section: string, signed: bool, staff: bool, links: bool|string, named: bool, page: string, at: ?string, feed: array{places: array<string, string>, fields: array<string, string>, dead: bool}|null}
+ * @param array{places: array<string, string>, fields: array<string, string>, dead: bool, pinned?: int, pin?: int}|null $feed
+ * @return array{section: string, signed: bool, staff: bool, links: string|false, named: bool, page: string, at: ?string, feed: array{places: array<string, string>, fields: array<string, string>, dead: bool, pinned?: int, pin?: int}|null}
  */
-function resurrection_post_view(string $section, bool $links, bool $named = false, string $page = '', ?string $at = null, ?array $feed = null): array {
+function resurrection_post_view(string $section, string|false $links, bool $named = false, string $page = '', ?string $at = null, ?array $feed = null): array {
     global $session;
     $signed = !empty($session['loggedin']);
-    return ['section' => $section, 'signed' => $signed, 'staff' => $signed && ((int)($session['user']['superuser'] ?? 0) & SU_EDIT_COMMENTS) !== 0, 'links' => $feed === null ? $links : RESURRECTION_FEED_BIO, 'named' => $named, 'page' => $page, 'at' => $at, 'feed' => $feed];
+    return ['section' => $section, 'signed' => $signed, 'staff' => $signed && ((int)($session['user']['superuser'] ?? 0) & SU_EDIT_COMMENTS) !== 0, 'links' => $links, 'named' => $named, 'page' => $page, 'at' => $at, 'feed' => $feed];
 }
 
 /**
@@ -219,8 +226,8 @@ function resurrection_post_heart(array $view, int $line, array $likes): string {
 }
 
 /**
- * The three dots: a <details>, which opens without a script. On somebody else's line Follow, Block and Report This, on the reader's own Take Down,
- * and for a moderator Delete, which is "Del" until maintenance task 96. The game's own line has that one alone, and a line whose author is gone
+ * The three dots: a <details>, which opens without a script. On somebody else's line Follow, Block and Report This, on the reader's own Take Down, before it on
+ * a post said at a public place "Pin to Your Page", or on their own page on the pinned one "Unpin" (maintenance task 98), and for a moderator Delete, which is "Del" until maintenance task 96. The game's own line has that one alone, and a line whose author is gone
  * has nobody to follow.
  *
  * @param array<string, mixed> $view resurrection_post_view()'s
@@ -235,6 +242,9 @@ function resurrection_post_dots(array $view, array $row): string {
     // In the feed a press that is about a player says at which line it was made, so that the feed opens there again.
     $at = ($view['feed'] ?? null) === null ? '' : ':' . $id;
     if ($author !== 0 && $author === (int)$session['user']['acctid']) {
+        if ((int)$row['parent'] === 0 && resurrection_post_public((string)$row['section'])) {
+            $presses[] = ($view['feed']['pinned'] ?? 0) === $id ? ['press', 'unpin:' . $id, translate_inline('Unpin')] : ['press', 'pin:' . $id, translate_inline('Pin to Your Page')];
+        }
         $presses[] = ['press', 'takedown:' . $id, translate_inline('Take Down')];
     } elseif ($author !== 0) {
         if ($row['acctid'] !== null) {
@@ -251,32 +261,42 @@ function resurrection_post_dots(array $view, array $row): string {
     return "<details class='rz-post-more'><summary aria-label='" . resurrection_comment_attribute((string)translate_inline('More')) . "'>" . resurrection_post_icon('dots') . "</summary><ul class='rz-post-menu'>" . $html . '</ul></details>';
 }
 
+/** Whether a place is public, each asked for once: a module's name for one is asked of every module. */
+function resurrection_post_public(string $section): bool {
+    static $public = [];
+    return $public[$section] ??= resurrection_public_place($section);
+}
+
 /** Where what stands under a post's words goes, once the hook has had the row. */
 const RESURRECTION_POST_UNDER = '<!--rz-post-under-->';
 
 /**
  * One line's row: the portrait, the head line with the dots at its right, the words, and under them $under.
  *
- * In the feed a post has one line more, its place and its time in place of the time beside the name, and the portrait opens its author's page as the name does.
+ * The portrait opens its author's page as the name does, where there is one. In the feed a post has one line more, its place and its time in place of the time beside
+ * the name, and before them, on the one that is pinned to this page, the pin and "Pinned".
  *
  * @param array<string, mixed> $view resurrection_post_view()'s
  * @param array<string, mixed> $row resurrection_posts_read()'s
- * @return array{id: int, class: string, html: string, link: string} the link is its author's page, where the names are links and there is one
+ * @return array{id: int, class: string, html: string}
  */
 function resurrection_post_row(array $view, array $row, string $under): array {
     $author = $row['acctid'] !== null;
-    $parts = resurrection_comment_parts($row, $author ? $view['links'] : (bool)$view['links'], $view['named']);
+    $links = $author ? $view['links'] : false;
+    $parts = resurrection_comment_parts($row, $links, $view['named']);
     $feed = $view['feed'] ?? null;
     ['head' => $head, 'portrait' => $portrait] = $parts;
     $from = '';
     if ($feed !== null && (int)$row['parent'] === 0) {
         $head = array_slice($head, 0, count($head) - count($parts['meta']));
         $place = $feed['places'][strtolower((string)$row['section'])] ?? (string)$row['section'];
-        $from = "<p class='rz-post-from'>" . implode(' &middot; ', [resurrection_comment_attribute($place), ...$parts['meta']]) . '</p>';
+        $pinned = ($feed['pin'] ?? 0) === (int)$row['commentid'];
+        $from = "<p class='rz-post-from'>" . ($pinned ? resurrection_post_icon('pin', 14, 'rz-post-pin') : '')
+            . implode(' &middot; ', [...($pinned ? [resurrection_comment_attribute((string)translate_inline('Pinned'))] : []), resurrection_comment_attribute($place), ...$parts['meta']]) . '</p>';
     }
     // The name beside it is the link a screen reader and the keyboard have.
-    if ($feed !== null && $author && $portrait !== '') $portrait = "<a class='rz-post-face' href='" . $parts['link'] . "' rel='noreferrer' tabindex='-1' aria-hidden='true'>" . $portrait . '</a>';
-    return ['id' => (int)$row['commentid'], 'class' => $parts['class'], 'link' => $view['links'] && $author ? $parts['link'] : '',
+    if ($links !== false && $portrait !== '') $portrait = "<a class='rz-post-face' href='" . $parts['link'] . "'" . resurrection_page_quiet($links) . " tabindex='-1' aria-hidden='true'>" . $portrait . '</a>';
+    return ['id' => (int)$row['commentid'], 'class' => $parts['class'],
         'html' => $portrait . "<div class='rz-comment-body'><div class='rz-post-top'><div class='rz-post-who'>" . ($head === [] && $feed !== null ? '' : "<div class='rz-comment-head'>" . implode(' ', $head) . '</div>') . $from . '</div>'
             . resurrection_post_dots($view, $row) . '</div>' . $parts['text'] . $under . '</div>'];
 }
@@ -307,7 +327,7 @@ function resurrection_posts_built(array $rows, array $hanging, array $view): arr
     foreach ($rows as $row) {
         $post = resurrection_post_row($view, $row, RESURRECTION_POST_UNDER);
         $hangs = resurrection_post_hangs($view, $post['id'], $hanging);
-        $posts[] = $post + $hangs + ['section' => (string)$row['section'], 'now' => resurrection_post_like_now($post['id'], (string)$row['comment'], $hanging, $view), 'links' => array_values(array_unique(array_filter([$post['link'], ...array_column($hangs['replies'], 'link')])))];
+        $posts[] = $post + $hangs + ['section' => (string)$row['section'], 'now' => resurrection_post_like_now($post['id'], (string)$row['comment'], $hanging, $view)];
     }
     return $posts;
 }

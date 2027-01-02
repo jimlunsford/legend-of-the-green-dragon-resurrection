@@ -203,7 +203,8 @@ function char_cleanup(int $id, int $type): bool
     // delete the output field from the accounts_output table introduced in 1.1.1
     db_query('DELETE FROM ' . db_prefix('accounts_output') . ' WHERE acctid=?', true, [$id]);
     // delete the comments the user posted, necessary to have the systemcomments with acctid 0 working; and, since maintenance task 95, every
-    // reply to a post of theirs, the likes and the reports on all of these, and what they liked, reported, followed and blocked.
+    // reply to a post of theirs, the likes and the reports on all of these, and what they liked, reported, followed and blocked; and, since maintenance
+    // task 98, what they put on their page and the reports of it.
     resurrection_posts_of_deleted($id);
 
     if ($member) {

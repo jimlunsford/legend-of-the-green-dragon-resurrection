@@ -424,7 +424,7 @@ class NewsAndHelpHttpTests(unittest.TestCase):
         # The news have the newest first; a player's page has a day's lines as they came.
         news = list(reversed(lines(self.show(client, 'news.php'))))
         self.assertEqual(len(cases), len(news))
-        person = re.findall(r"(?s)<li><span class='rz-lately-day'>[^<]*</span><div class='rz-newswords'>(.*?)</div>\s*(?:<p class=\"rz-newssaid\">(.*?)</p>)?\s*</div></li>", self.show(client, f'bio.php?char={about}'))
+        person = re.findall(r"(?s)<li><span class='rz-lately-day'>[^<]*</span><div class='rz-newswords'>(.*?)</div>\s*(?:<p class=\"rz-newssaid\">(.*?)</p>)?\s*</div></li>", self.show(client, f'bio.php?char={about}&tab=honors'))
         self.assertEqual(len(cases), len(person))
         tight = lambda markup: re.sub(r'\s+', '', html.unescape(re.sub(r'<[^>]*>', '', markup)))
         for (path, text, values, markup), was, (line, spoken, _), (there, there_spoken) in zip(cases, told, news, person):

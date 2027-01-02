@@ -1952,7 +1952,8 @@ final class ModuleCriersBoardTest extends TestCase
      * this one is the rows' as maintenance task 55 drew them (docs/history/maintenance/MAINT55-20261224.md), whose link and
      * ban reason are still 3602a9e's, by a hash of their own. Since maintenance task 44 a portrait's address carries its
      * file's version: every one in the rows must be exactly that, and it alone is read back as 3602a9e wrote it before the
-     * hash is compared.
+     * hash is compared. So is the address of a player's page: since maintenance task 98 the page is a paper, and its address is
+     * whose page it is and nothing else, where it also had the page it came back to (and, for a line with no author, no number).
      */
     public function testTheChatsRowsAreByteForByteUnchanged(): void
     {
@@ -1962,6 +1963,9 @@ final class ModuleCriersBoardTest extends TestCase
             $versioned = $plain . '?v=' . substr((string)hash_file('sha256', 'assets/portraits/race/human.svg'), 0, 12);
             self::assertGreaterThan(0, substr_count($rows, $versioned));
             self::assertSame(substr_count($rows, $plain), substr_count($rows, $versioned), 'every portrait address carries its version');
+            self::assertSame([], preg_grep('/\A(?:424242|0)\z/', preg_match_all('/bio\.php\?char=([^\'"]*)/', $rows, $links) > 0 ? $links[1] : ['none'], PREG_GREP_INVERT), 'whose page it is, and nothing else');
+            $rows = (string)preg_replace('/bio\.php\?char=(424242(?=[\'"])|0(?="))/', 'bio.php?char=$1&ret=village.php%3Fc%3D4', $rows);
+            $rows = str_replace('bio.php?char=0&ret', 'bio.php?char=&ret', $rows);
             self::assertSame('8a8b85f3e35cfe67e976164c85722938fb5efc087d737cb48c53691d57ed9062', hash('sha256', str_replace($versioned, $plain, $rows)), $explicit ? 'with null' : 'without');
             $kept = array_map(static fn (array $row): array => [$row['class'], $row['link'], $row['ban']], json_decode($rows, true, 512, JSON_THROW_ON_ERROR));
             self::assertSame('842b3f5737c20fb65a369453742f9bd9ccb1ca3b779e09fe4faa8eda78fd8bd3', hash('sha256', json_encode($kept, JSON_THROW_ON_ERROR)), 'the class, the link and the ban reason');

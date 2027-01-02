@@ -1334,10 +1334,9 @@ function criersboard_reply_counts(array $notices): array {
 	return array_column(array_map(static fn (array $row): array => array((int)$row['parent'], (int)$row['n']), $rows), 1, 0);
 }
 
-/** A row's name linked: bio.php with the board as the way back, or on a private row criersboard_bio_link()'s, which names nobody. */
-function criersboard_linked(string $html, array $item, int $acctid, bool $private, string $ret): string {
-	$link = $private ? criersboard_bio_link($acctid) : "bio.php?char=" . $acctid . "&ret=" . urlencode($ret);
-	if (!$private) addnav("", $link);
+/** A row's name linked to the player's page, a paper, or on a private row by criersboard_bio_link()'s address, which names nobody. */
+function criersboard_linked(string $html, array $item, int $acctid, bool $private): string {
+	$link = $private ? criersboard_bio_link($acctid) : "bio.php?char=" . $acctid;
 	return str_replace("<a href='" . $item['link'] . "'", "<a href='" . criersboard_escape($link) . "'", $html);
 }
 
@@ -1349,13 +1348,12 @@ function criersboard_linked(string $html, array $item, int $acctid, bool $privat
  * (maintenance task 41).
  *
  * $state: what the last press did here, 'answer' a new reply's id and 'line' Barnaby's line beside it, or 'refused' a
- * reply's box with what was typed. $ret: the page a bio's way back leads to, never this page's own address: after a follow
- * or a block that would tell which it was, in the kept page and the allowed links (maintenance task 41).
+ * reply's box with what was typed.
  *
  * @param list<array<string, mixed>> $notices
  * @param array<string, mixed> $state
  */
-function criersboard_list(array $notices, string $tab, int $page = 1, bool $canpost = false, array $state = array(), string $ret = CRIERSBOARD_ADDRESS): void {
+function criersboard_list(array $notices, string $tab, int $page = 1, bool $canpost = false, array $state = array()): void {
 	global $session;
 	require_once 'lib/commentary.php';
 	require_once 'lib/what_happened.php';
@@ -1382,7 +1380,7 @@ function criersboard_list(array $notices, string $tab, int $page = 1, bool $canp
 		$under = '';
 		if (isset($replies[$id])) {
 			$under .= "<ul class='rz-replies'>";
-			foreach ($replies[$id] as $row) $under .= criersboard_reply_row($row, $tab, $page, isset($reported[(int)$row['noticeid']]), $answer, (string)($state['line'] ?? ''), $ret);
+			foreach ($replies[$id] as $row) $under .= criersboard_reply_row($row, $tab, $page, isset($reported[(int)$row['noticeid']]), $answer, (string)($state['line'] ?? ''));
 			$under .= "</ul>";
 		}
 		$mine = (int)$notice['author'] === $own;
@@ -1395,7 +1393,7 @@ function criersboard_list(array $notices, string $tab, int $page = 1, bool $canp
 		if ($board && $canpost && $full) $acts .= "<p class='rz-hint rz-full'>" . criersboard_escape(translate_inline("This notice has no room for more replies.")) . "</p>";
 		if ($acts !== '') $under .= "<div class='rz-notice-acts'>" . $acts . "</div>";
 		$item = resurrection_comment_row($notice, true, false, $under);
-		$html .= "<li class='" . $item['class'] . " rz-notice'>" . criersboard_linked($item['html'], $item, (int)$notice['author'], $private, $ret) . "</li>";
+		$html .= "<li class='" . $item['class'] . " rz-notice'>" . criersboard_linked($item['html'], $item, (int)$notice['author'], $private) . "</li>";
 	}
 	output_notl("`0");
 	rawoutput($html . "</ul>");
@@ -1407,7 +1405,7 @@ function criersboard_list(array $notices, string $tab, int $page = 1, bool $canp
  *
  * @param array<string, mixed> $row
  */
-function criersboard_reply_row(array $row, string $tab, int $page, bool $reported, int $answer, string $line, string $ret): string {
+function criersboard_reply_row(array $row, string $tab, int $page, bool $reported, int $answer, string $line): string {
 	global $session;
 	$new = (int)$row['noticeid'] === $answer;
 	$at = $new ? " id='" . CRIERSBOARD_ANSWER . "'" : "";
@@ -1420,7 +1418,7 @@ function criersboard_reply_row(array $row, string $tab, int $page, bool $reporte
 	$item = resurrection_comment_row($row, true, false, '');
 	$press = $mine ? ($tab === 'notices' ? '' : criersboard_takedown_button($row, $tab, $page, 'rz-quiet-press')) : criersboard_report_button($row, $reported, 'rz-quiet-press');
 	return "<li class='rz-reply" . ($mine ? " rz-comment-own" : "") . "'" . $at . ">" . $said . "<div class='rz-reply-head'><span class='rz-reply-who'>"
-		. criersboard_linked((string)($item['name'] ?? ''), $item, (int)$row['author'], $tab === 'following', $ret) . ' ' . ($item['time'] ?? '') . "</span>" . $press . "</div>"
+		. criersboard_linked((string)($item['name'] ?? ''), $item, (int)$row['author'], $tab === 'following') . ' ' . ($item['time'] ?? '') . "</span>" . $press . "</div>"
 		. "<div class='rz-reply-text'>" . ($item['words'] ?? '') . "</div></li>";
 }
 
@@ -1751,8 +1749,7 @@ function criersboard_bio_actions(int $acctid, bool $foot = false): void {
  * The bio page's foot (the bioend hook), on every bio page since maintenance task 40: the two counts, then the player's 10
  * newest notices with their replies, without Reply or Follow, and the way to all of them. Follow or Unfollow, and Block,
  * stand among the page's buttons (criersboard_bio_actions()). For a player in a block with this one, either way, it is what
- * it is for a locked one: the heading and the two counts (maintenance task 41). The names in the list lead to a bio whose
- * way back is the warrior list, as from here before, and their addresses do not carry how this bio was opened.
+ * it is for a locked one: the heading and the two counts (maintenance task 41). The names in the list lead to their players' pages.
  */
 function criersboard_bio(int $acctid, string $name): void {
 	$author = criersboard_author($acctid, true);
@@ -1763,7 +1760,7 @@ function criersboard_bio(int $acctid, string $name): void {
 	rawoutput("<p>" . criersboard_escape(sprintf_translate("Following %s, Followers %s", $counts['following'], $counts['followers'])) . "</p>");
 	criersboard_bio_actions($acctid, true);
 	if ($list['rows'] === array()) return;
-	criersboard_list($list['rows'], 'bio', 1, false, array(), "bio.php?char=" . $acctid);
+	criersboard_list($list['rows'], 'bio');
 	$url = "runmodule.php?module=criersboard&op=notices&id=" . $acctid;
 	addnav("", $url);
 	rawoutput("<p><a class='button' href='" . criersboard_escape($url) . "'>"
@@ -2392,11 +2389,14 @@ function criersboard_run(){
 		resurrection_refuse_page(409, "The Crier's Board is closed. Nothing was changed.", "The Crier's Board", "The Crier's Board is closed. Nothing was changed.", null);
 	}
 	if ($op == "bio") {
-		// A name on the Following page: the word its link holds, read from this session, to the bio page, at the address
-		// the board's own names have (criersboard_linked()).
+		// A name on the Following page: the word its link holds, read from this session, to the bio page, at the address the board's own names have
+		// (criersboard_linked()). That page is a paper (maintenance task 98), so nothing is saved here, and its way back is the page the player left.
 		$word = httpget('to');
 		$links = $_SESSION['criersboard_bios'] ?? null;
-		if (is_string($word) && is_array($links) && isset($links[$word])) redirect("bio.php?char=" . (int)$links[$word] . "&ret=" . urlencode(CRIERSBOARD_ADDRESS));
+		if (is_string($word) && is_array($links) && isset($links[$word])) {
+			header("Location: bio.php?char=" . (int)$links[$word]);
+			exit;
+		}
 		$op = "following";
 	}
 	if ($op == "post" || $op == "reply") {

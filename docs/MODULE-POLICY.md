@@ -7,7 +7,7 @@ Which modules ship with Resurrection, and what admitting another one takes. How 
 The 24 modules bundled with LoGD 1.1.2; the modules admitted from the module archive by name: since maintenance
 task 26 (2026-12-19), Deimos' Haberdashery 2.6 (`haberdasher`), and since maintenance task 28 (2026-12-20), Multiple
 Cities 1.0 (`cities`); and the modules Phoenix 2:33 LLC builds for the game: since maintenance task 31 (2026-12-20),
-Thornquill's Gallery (`gallery`, 1.1 since maintenance task 32), since maintenance task 39 (2026-12-21), The
+Thornquill's Gallery (`gallery`, 1.2 since maintenance task 98), since maintenance task 39 (2026-12-21), The
 Crier's Board 1.0 (`criersboard`), and since maintenance task 87 (2026-12-26), The Lodge's Book 1.0 (`lodgebook`). 29 in
 all, and no others.
 
@@ -69,7 +69,7 @@ file's header gives its license.
 
 | Module | Version | Added | On by default | Records |
 |---|---|---|---|---|
-| `gallery` (Thornquill's Gallery, by Jim Lunsford) | 1.1 | Maintenance task 31, 2026-12-20 (1.0); maintenance task 32, 2026-12-20 (1.1) | Yes | [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), [`MAINT32-20261220.md`](history/maintenance/MAINT32-20261220.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
+| `gallery` (Thornquill's Gallery, by Jim Lunsford) | 1.2 | Maintenance task 31, 2026-12-20 (1.0); maintenance task 32, 2026-12-20 (1.1); maintenance task 98, 2027-01-01 (1.2) | Yes | [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), [`MAINT32-20261220.md`](history/maintenance/MAINT32-20261220.md), [`MAINT98-20270101.md`](history/maintenance/MAINT98-20270101.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 | `criersboard` (The Crier's Board, by Jim Lunsford, built from Bonumark Stream) | 1.0 | Maintenance task 39, 2026-12-21, with follows since task 40 and reports, blocks and staff removal since task 41 | No: installed, inactive | [`MAINT39-20261221.md`](history/maintenance/MAINT39-20261221.md), [`MAINT40-20261221.md`](history/maintenance/MAINT40-20261221.md), [`MAINT41-20261221.md`](history/maintenance/MAINT41-20261221.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 | `lodgebook` (The Lodge's Book, by Jim Lunsford) | 1.0 | Maintenance task 87, 2026-12-26 | Yes | [`MAINT87-20261226.md`](history/maintenance/MAINT87-20261226.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 

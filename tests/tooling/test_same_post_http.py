@@ -196,6 +196,9 @@ class SamePostHttpTests(unittest.TestCase):
 
     PLACES = ('village', 'inn', 'gardens', 'tables', 'motd', 'waiting', 'hall', 'rock', 'lodge', 'shades', 'tent', 'staff chat', 'petition', 'village-Human', 'village-Elf', 'village-Dwarf', 'village-Troll')
 
+    # The public ones, as CLAUDE.md, "The one feed", has them.
+    OPEN = ('village', 'inn', 'gardens', 'tables', 'motd', 'waiting', 'village-Human', 'village-Elf', 'village-Dwarf', 'village-Troll')
+
     HEADINGS = {'inn': ['At the Next Table'], 'gardens': ['In the Gardens'], 'tables': ['Etchings in the Table'], 'motd': ['Commentary'], 'waiting': ['The Waiting Area'], 'hall': ['Clan Mates'], 'rock': ['The Veterans'],
                 'lodge': ['Rugged Hunters'], 'shades': ['Lost Souls Lamenting Nearby'], 'tent': ['The Dead'], 'staff chat': [], 'petition': [], **dict.fromkeys(('village', 'village-Human', 'village-Elf', 'village-Dwarf', 'village-Troll'), ['Villagers Talking Nearby'])}
 
@@ -219,7 +222,9 @@ class SamePostHttpTests(unittest.TestCase):
                 strip = lambda found: [(name, 'N' if name == 'removecomment' else value, words) for name, value, words in found]  # noqa: E731
                 self.assertEqual([*theirs, ('press', f'report:{post}', 'Report This'), *staff], strip(menu(body, post)))
                 self.assertEqual([*theirs, ('press', f'report:{answers[0]}', 'Report This'), *staff], strip(menu(body, answers[0])))
-                self.assertEqual([('press', f'takedown:{mine}', 'Take Down'), *staff], strip(menu(body, mine)))
+                # One's own, said in the open, can be pinned to one's page (maintenance task 98); nothing said at a closed place can.
+                pins = [('press', f'pin:{mine}', 'Pin to Your Page')] if place in self.OPEN else []
+                self.assertEqual([*pins, ('press', f'takedown:{mine}', 'Take Down'), *staff], strip(menu(body, mine)))
                 self.assertEqual(staff, strip(menu(body, game)), "the game's own line has no dots but a moderator's")
                 self.assertEqual([(True, '1'), (False, 'Like'), (False, '1'), (False, 'Like'), (False, 'Like')], [heart(body, number) for number in (post, *answers, mine, game)])
                 # A bubble and its box under each post, and none under a reply.
@@ -231,9 +236,12 @@ class SamePostHttpTests(unittest.TestCase):
                 self.assertNotIn('>Send<', body.replace("value='Send'", '>Send<') if 'petition' not in place else '')
                 # Each place has its own heading, and a heading of its page's where it stands alone.
                 self.assertEqual(self.HEADINGS[place], re.findall(r"<h2 class='rz-talkplace-head'>([^<]*)</h2>", body))
-                # The same markup at each, but for the place's name, its address and its numbers, and what a moderator has more.
+                # Every portrait and every name of a player leads to their page, from the Message of the Day back to it (maintenance task 98).
+                end = '&from=motd' if place == 'motd' else ''
+                self.assertEqual([f'bio.php?char={who}{end}' for who in (me.acctid, me.acctid, you, you, you, you, me.acctid, me.acctid)], [html.unescape(link) for link in re.findall(r"<a (?:class='rz-post-face' )?href='(bio\.php[^']*)'", re.search(r"(?s)<ul class='rz-comments rz-posts'.*<div class='rz-talkfoot'>", body)[0])])
+                # The same markup at each, but for the place's name, its address and its numbers, what a moderator has more, and the pin, which only what is said in the open has.
                 shape = re.search(r"(?s)<li class='rz-comment[^']*' id='rz-line-\d+'>.*</li>(?=</ul>\s*<div class='rz-talkfoot'>)", body)[0]
-                for pattern, name in ((r"<li><button type='submit' form='[^']*' name='removecomment' value='\d+'>Delete</button></li>", ''), (r"<details class='rz-post-more'><summary aria-label='More'><svg(?:(?!</svg>).)*</svg></summary><ul class='rz-post-menu'></ul></details>", ''),
+                for pattern, name in ((r"<li><button type='submit' form='[^']*' name='removecomment' value='\d+'>Delete</button></li>", ''), (r"<li><button type='submit' form='[^']*' name='press' value='pin:\d+'>Pin to Your Page</button></li>", ''), (r"(?<=<a class='rz-post-face' href=')bio\.php[^']*", 'PAGE'), (r"<details class='rz-post-more'><summary aria-label='More'><svg(?:(?!</svg>).)*</svg></summary><ul class='rz-post-menu'></ul></details>", ''),
                                       (r'rz-press-[\w-]+', 'rz-press-S'), (r"name='section' value='[^']*'", 'S'), (r"action='[^']*'", 'A'), (r'value="[0-9a-f]{64}"', 'T'), (r"(?<=rz-line-)\d+|(?<=rz-reply-)\d+|(?<=value='[a-z])([a-z]+):\d+", 'N'),
                                       (r"<(?:a href='bio\.php[^']*'|span) class='(?:rz-plain-link )?rz-comment-name'>(.*?)</(?:a|span)>", 'WHO'), (r"<span class='rz-comment-clan.*?</span></span> ?", ''), (r"<img class='rz-comment-portrait'[^>]*>", 'FACE'), (r"datetime='[^']*'>[^<]*", 'WHEN')):
                     shape = re.sub(pattern, name, shape)
@@ -660,36 +668,36 @@ class SamePostHttpTests(unittest.TestCase):
         return next(path for path in (self.sessions.parent / name for name in ('server.out', 'server.log')) if path.exists())
 
     def test_a_blocked_players_page(self):
-        """The private part is there, empty, on every page but one's own; for who blocked them it says so, and Unblock works there."""
+        """For who blocked them it says so, in their own answer and in nothing kept, and Unblock works there."""
         me, you, other = self.player('BioRowan'), self.someone('BioMaren'), self.someone('BioOther')
-        kept = lambda: re.sub(r'c=[0-9-]+', 'c=N', self.query('SELECT output FROM accounts_output WHERE acctid=?', [me.acctid])[0]['output'])  # noqa: E731
-        links = lambda: sorted(re.sub(r'c=[0-9-]+', 'c=N', address) for address in self.read(self.row(me)['allowednavs']))  # noqa: E731
-        address = f'bio.php?char={you}&ret=%2Fvillage.php'
-        body = self.show(me, address, 'Page BioMaren')
-        self.assertEqual((1, 0), (body.count('<!--rz-quiet-->'), body.count('rz-boardline')))
-        before = kept(), links()
-        self.assertNotRegex(before[0], r'rz-secret|rz-quiet')
-        self.assertIn('bio.php', before[1])
+        self.show(me, 'village.php')
+        # Byte for byte: a player's page is a paper since maintenance task 98, and changes nothing of the page that was left.
+        left = lambda: (self.query('SELECT output FROM accounts_output WHERE acctid=?', [me.acctid]), self.row(me)['allowednavs'], self.row(me)['restorepage'])  # noqa: E731
+        paper = lambda address, title=None: self.page(me.request(address), 200, title)  # noqa: E731
+        address, line_ = f'bio.php?char={you}', 'You blocked this player.'
+        before = left()
+        self.assertNotIn('rz-boardline', paper(address, 'Page BioMaren'))
+        self.assertEqual(before, left())
         self.query('INSERT INTO account_blocks (blocker,blocked,blockdate) VALUES (?,?,NOW())', [me.acctid, you])
-        body = self.show(me, address, 'Page BioMaren')
-        self.assertIn(BLOCKED, plain(body))
-        clean = lambda page: re.sub(r'\d+(?:[.:]\d+)*s?', '0', page)  # noqa: E731
-        self.assertEqual((clean(before[0]), before[1]), (clean(kept()), links()), 'neither the kept page nor the links tell')
-        # Nobody else's page says so, and one's own has no such part.
-        self.assertNotIn('rz-boardline', self.show(me, f'bio.php?char={other}'))
-        self.assertNotIn('rz-quiet', self.show(me, f'bio.php?char={me.acctid}'))
-        body = self.show(me, address, 'Page BioMaren')
-        fields = dict(HIDDEN.findall(re.search(r"(?s)<form action='bio\.php' method='POST'>(.*?)<button type='submit' class='button' data-rz-once>Unblock</button></form>", body)[1]))
-        self.assertEqual(f'unblock:{you}', fields['press'])
-        body, back, at = self.after(me, me.request('bio.php', fields))
-        self.assertEqual((f'bio.php?char={you}&ret=village.php', '', [('You unblocked BioMaren.', [])], []), (back, at, said(body), self.pairs('account_blocks', 'blocker', 'blocked')))
-        self.assertNotIn(BLOCKED, plain(body))
-        self.assertNotIn('rz-boardline', self.show(me, address))
-        # It takes no other press, and none without the form's token.
-        for more, status in (({'press': f'block:{you}'}, 400), ({'press': f'unblock:{me.acctid}'}, 409), ({'press': 'unblock:4294967000'}, 404), ({'csrf_token': '0' * 64}, 403)):
-            self.allow(me.acctid, 'bio.php')
+        body = paper(address, 'Page BioMaren')
+        self.assertIn(line_, plain(body))
+        self.assertEqual(before, left(), 'neither the kept page nor the links tell')
+        # Nobody else's page says so, nor one's own.
+        for who in (other, me.acctid):
+            self.assertNotIn('rz-boardline', paper(f'bio.php?char={who}'))
+        answer, sent, fields = self.press(me, paper(address), f'unblock:{you}')
+        self.assertEqual('bio.php', sent)
+        status, headers, _ = answer
+        self.assertEqual((303, address + '#rz-feed-at'), (status, headers['Location']))
+        body = paper(address, 'Page BioMaren')
+        self.assertEqual(([('You unblocked BioMaren.', [])], []), (said(body), self.pairs('account_blocks', 'blocker', 'blocked')))
+        self.assertNotIn(line_, plain(body))
+        self.assertNotIn('rz-boardline', paper(address))
+        # Each press that cannot be: not one that is there, oneself, nobody, and a form that is too old.
+        for more, status in (({'press': f'follow:{me.acctid}'}, 409), ({'press': f'unblock:{me.acctid}'}, 409), ({'press': 'unblock:4294967000'}, 404), ({'press': f'bless:{you}'}, 400), ({'csrf_token': '0' * 64}, 403)):
             self.assertEqual(status, me.request('bio.php', {**fields, **more})[0], more)
-        self.assertEqual([], self.pairs('account_blocks', 'blocker', 'blocked'))
+        self.assertEqual(([], []), (self.pairs('account_blocks', 'blocker', 'blocked'), self.pairs('account_follows', 'follower', 'followed')))
+        self.assertEqual(before, left())
 
     # The feed -------------------------------------------------------------------------------------------------------
 
@@ -724,7 +732,8 @@ class SamePostHttpTests(unittest.TestCase):
         self.assertEqual(('rz-comment rz-post', [first, second]), (new['class'], [post['id'] for post in answer['posts']]))
         fresh = f"<li class='{new['class']}' id='rz-line-{third}'>{new['html']}</li>"
         self.assertEqual(((False, 'Like'), ['Follow FeedMaren', 'Block FeedMaren', 'Report This']), (heart(fresh, third), [words for _, _, words in menu(fresh, third)]))
-        self.assertNotIn('bio.php', new['html'])
+        # Its portrait and its name lead to the player's page, as every post's do (maintenance task 98), and the answer names nobody else's.
+        self.assertEqual([f'bio.php?char={them.acctid}'] * 2, re.findall(r"href='(bio\.php[^']*)'", new['html']))
         self.assertEqual(((False, '1'), True), (heart(under(answer, second), second), 'An answer.' in under(answer, second)))
         # Its buttons work: pressed from the page that has been open all along.
         answers = int(self.query('SELECT commentid FROM commentary WHERE parent=?', [second])[0]['commentid'])

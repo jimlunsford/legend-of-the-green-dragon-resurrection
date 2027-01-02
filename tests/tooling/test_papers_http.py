@@ -449,14 +449,15 @@ class PapersHttpTests(unittest.TestCase):
     def test_a_page_with_a_part_of_the_players_own_is_opened_again(self):
         client, other = self.board()
         self.query('INSERT INTO criersboard_follows (follower,followed,followdate) VALUES (?,?,NOW())', [client.acctid, other])
-        pages = {f'bio.php?char={other}': 'Unfollow', BOARD: 'Everyone', BOARD + '&op=following': 'Players You Follow', BOARD + '&op=replies': 'A reply of theirs', BOARD + '&op=yours': 'My own notice',
+        # A player's page is a paper since maintenance task 98, which is never kept: the page left is behind it, as behind the letters.
+        pages = {BOARD: 'Everyone', BOARD + '&op=following': 'Players You Follow', BOARD + '&op=replies': 'A reply of theirs', BOARD + '&op=yours': 'My own notice',
                  BOARD + '&op=blocked': 'You have not blocked anyone.', BOARD + f'&op=notices&id={other}': 'Unfollow'}
         for address, part in pages.items():
             with self.subTest(address):
                 body = self.show(client, address)
                 self.assertIn(part, said(body))
                 self.assertNotIn(NOTE, body)
-                self.visits(client, ('mail.php',))
+                self.visits(client, ('mail.php', f'bio.php?char={other}'))
                 where, again = self.reopened(client)
                 self.assertEqual(address, where)
                 self.assertEqual(bare(body), bare(again))
@@ -477,7 +478,7 @@ class PapersHttpTests(unittest.TestCase):
         self.assertNotIn('You now follow', shown)
         self.assertEqual(before['kept'], self.left(client)['kept'])
         # Its own address refused: the copy, with the links it had and no other, and no circle.
-        address = f'bio.php?char={other}'
+        address = BOARD + f'&op=notices&id={other}'
         self.show(client, address)
         before = self.left(client)
         self.assertEqual((303, address), (lambda a: (a[0], a[1]['Location']))(client.request('badnav.php')))
@@ -503,19 +504,29 @@ class PapersHttpTests(unittest.TestCase):
         self.assertIn('no longer active', said(body))
         self.assertEqual(bare(body), bare(self.back(client)))
         self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
-        for change, says in (('UPDATE accounts SET locked=1 WHERE acctid=?', 'PapersGone Other'), ('DELETE FROM accounts WHERE acctid=?', '')):
+        # Their notices page, opened while they were there: once they are locked, or gone, the way back says that there is no such player.
+        for change in ('UPDATE accounts SET locked=1 WHERE acctid=?', 'DELETE FROM accounts WHERE acctid=?'):
             self.query('UPDATE accounts SET locked=0 WHERE acctid=?', [other])
-            self.show(client, f'bio.php?char={other}')
+            address = BOARD + f'&op=notices&id={other}'
+            self.show(client, address)
             self.query(change, [other])
-            _, body = self.reopened(client)
-            self.assertIn(says, said(body))
+            status, headers, _ = client.request('badnav.php')
+            self.assertEqual((303, address), (status, headers['Location']))
+            self.assertIn('There is no such player on the board.', said(self.page(client.request(address), 404)))
             self.assertIn(client.request('badnav.php')[0], (200, 303))
+            # Their own page, a paper, says it or shows them, and changes nothing of the page that was left.
+            left = self.left(client)
+            body = self.page(client.request(f'bio.php?char={other}'))
+            self.assertIn('This character is already deleted.' if 'DELETE' in change else 'PapersGone Other', words(body))
+            self.assertEqual(left, self.left(client))
 
     def test_nothing_tells_staff_whom_a_player_follows_or_blocks(self):
         client, other = self.board('PapersQuiet')
         found = {}
         # Somebody without a notice, whom a block takes nothing off the board with.
         silent = self.account('PapersQuietOne')
+        # The village gives a new player their town, so it is opened before the first look too.
+        self.show(client, 'village.php')
         for state, table, columns, whom in (('neither', None, '', 0), ('follows', 'follows', 'follower,followed,followdate', other), ('follows the silent', 'follows', 'follower,followed,followdate', silent),
                                             ('blocks the silent', 'blocks', 'blocker,blocked,blockdate', silent)):
             self.query('DELETE FROM criersboard_follows')
@@ -523,7 +534,7 @@ class PapersHttpTests(unittest.TestCase):
             if table:
                 self.query(f'INSERT INTO criersboard_{table} ({columns}) VALUES (?,?,NOW())', [client.acctid, whom])
             found[state] = {}
-            for address in (f'bio.php?char={other}', f'bio.php?char={silent}', BOARD, BOARD + '&op=following', BOARD + '&op=replies', BOARD + '&op=yours', BOARD + '&op=blocked', BOARD + f'&op=notices&id={other}'):
+            for address in (BOARD, BOARD + '&op=following', BOARD + '&op=replies', BOARD + '&op=yours', BOARD + '&op=blocked', BOARD + f'&op=notices&id={other}'):
                 self.show(client, address)
                 opened = [self.quiet(client)]
                 status, headers, _ = client.request('badnav.php')
@@ -531,6 +542,13 @@ class PapersHttpTests(unittest.TestCase):
                 opened += [headers['Location'], self.quiet(client)]
                 self.page(client.request(headers['Location']))
                 found[state][address] = [*opened, self.quiet(client)]
+            # A player's page is a paper: nothing of it is kept, whoever's it is, and the page that was left is as it was.
+            self.show(client, 'village.php')
+            for whose in (other, silent):
+                before = self.left(client)
+                for address in (f'bio.php?char={whose}', f'bio.php?char={whose}&tab=honors'):
+                    self.page(client.request(address))
+                    self.assertEqual(before, self.left(client), (state, address))
         for state, pages in found.items():
             for address, told in pages.items():
                 self.assertEqual(found['neither'][address], told, (state, address))

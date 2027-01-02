@@ -316,7 +316,7 @@ final class GameSettingsDefaultsTest extends TestCase
         $layout = resurrection_core_layout();
         self::assertSame(array_keys(resurrection_game_settings_groups()), array_keys(resurrection_game_settings_items($layout)));
         $all = array_merge(...array_map(static fn (string $group): array => resurrection_game_settings_keys($layout, $group), array_keys(resurrection_game_settings_groups())));
-        self::assertCount(126, $all);
+        self::assertCount(127, $all);
         self::assertSame($all, array_unique($all));
         self::assertEqualsCanonicalizing([...array_keys(resurrection_game_settings_schema($layout)), ...array_keys(resurrection_editor_locked($layout))], $all);
         foreach (resurrection_settings_pairs('core') as [$low, $high]) {

@@ -30,6 +30,7 @@ said, plain = fights.said, fights.plain
 menu, wayout = travel.menu, travel.wayout
 FIXTURE = 'resurrectionprefsfixture'
 PAGE, SAVE = 'prefs.php', 'prefs.php?op=save'
+EDIT = 'bio.php?op=edit'
 VERIFY, CHANGE, HIDE = 'prefs.php?op=verifyemail', 'prefs.php?op=changeemail', 'prefs.php?op=dismissverify'
 SAID = '#rz-prefs-said'
 # What a page's own visit writes, whatever the page is.
@@ -57,7 +58,7 @@ function NAME_dohook($hook,$args){
 }
 function NAME_run(){ page_header('The Arena'); output('Sand.'); villagenav(); page_footer(); }
 """
-DELETED = ["Deleted: your account and what exists only about you: your saved page, comments and the replies to them, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, "
+DELETED = ["Deleted: your account and what exists only about you: what you put on your page, your saved page, comments and the replies to them, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, "
            "your petitions with the staff's discussion of them, and your account mail log rows older than a day.",
            'Kept without you: what other players and staff rely on. A comment kept for the moderation history shows "Deleted character" as its author. Debug log lines about another account, petitions you '
            'closed, clan and Message of the day texts you wrote and game log lines stay, with your account taken out.',
@@ -213,6 +214,35 @@ class PreferencesHttpTests(unittest.TestCase):
         address, fields = self.form(body or self.open(client), SAVE, part)
         return client.request(address, {**fields, **values})
 
+    # What a player says of themselves is saved by Edit Your Page since maintenance task 98 (bio.php?op=edit, lib/player_page.php), by the rules it had here.
+
+    def edit(self, client, **values):
+        """Edit Your Page's form, as a browser sends it with these boxes filled: its answer."""
+        found = [fields for action, fields in Form(self.page(client.request(EDIT), 200, 'Edit Your Page')).forms if action == EDIT + '#rz-page-why']
+        self.assertEqual(1, len(found))
+        return client.request(EDIT, {**found[0], **values})
+
+    def edited(self, client, answer):
+        """Saved: the player's own page says so, once, and nothing of the page that was left is changed."""
+        status, headers, body = answer
+        self.assertEqual((303, f'bio.php?char={client.acctid}#rz-feed-at'), (status, headers.get('Location')), text(body)[:900])
+        body = self.page(client.request(f'bio.php?char={client.acctid}'), 200)
+        self.assertIn('Your page is saved.', said(body))
+        return body
+
+    def unedited(self, answer, status, words):
+        """Edit Your Page again, at this status, with the reason under the words' own box and what was typed in it: (the page, the box's text)."""
+        body = self.page(answer, status, 'Edit Your Page')
+        self.assertIn('no-store', answer[1]['Cache-Control'])
+        self.assertEqual([('rz-page-why', words)], [(at, html.unescape(why)) for at, why in re.findall(r"<p class='rz-bet-why' id='([^']*)'>([^<]*)</p>", body)])
+        self.assertRegex(body, r"<textarea class='input' id='rz-page-words' name='words' rows='4' aria-invalid='true' aria-describedby='rz-page-why rz-page-words-help'>")
+        self.assertEqual(1, body.count("aria-invalid='true'"))
+        return body, next(fields for action, fields in Form(body).forms if action == EDIT + '#rz-page-why')['words']
+
+    def typed(self, client):
+        """The words as Edit Your Page's box shows them."""
+        return next(fields for action, fields in Form(self.page(client.request(EDIT), 200, 'Edit Your Page')).forms if action == EDIT + '#rz-page-why')['words']
+
     def change(self, client, body=None, **values):
         address, fields = self.form(body or self.open(client), CHANGE)
         return client.request(address, {**fields, **values})
@@ -279,8 +309,11 @@ class PreferencesHttpTests(unittest.TestCase):
         self.assertNotIn('<nav class="rz-nav"', body)
         self.assertNotIn('class="rz-scene', body)
         self.assertEqual('Degolburg', wayout(body))
-        # Each form is a part's own, with one gold button, and every box has its label.
+        # Each form is a part's own, with one gold button, and every box has its label. About You has none: what others read on the page is edited there.
         for name, found in parts(body).items():
+            if name == 'about':
+                self.assertEqual((0, 0), (found[3].count('<form '), found[3].count('<input') + found[3].count('<textarea')))
+                continue
             self.assertEqual(1, found[3].count('<form '), name)
             self.assertEqual(['Change My Address' if name == 'email' else 'Save'], [plain(label) for label in re.findall(r'<button type="submit" class="button rz-button-primary[^>]*>(.*?)</button>', found[3])], name)
         for name, box in boxes(body[body.index('<h1'):body.index('</main>')]).items():
@@ -288,17 +321,20 @@ class PreferencesHttpTests(unittest.TestCase):
                 self.assertRegex(body, r'<label class="rz-prefs-row"><input type="' + box['type'] + r'" name="' + name + r'"[^>]*><span>[^<]+</span>', name)
             else:
                 self.assertEqual(1, body.count('<label for="' + box['id'] + '">'), name)
-        self.assertNotIn('maxlength', boxes(body)['bio'])
-        self.assertEqual(('3', 'I came for the gold.'), (boxes(body)['bio']['rows'], self.form(body, SAVE, 'about')[1]['bio']))
-        self.assertIn('255 letters at most.', said(body))
-        self.assertIn(f'<a class="rz-tap" href="bio.php?char={me.acctid}&amp;ret=prefs.php">See Your Page</a>', parts(body)['about'][3])
+        self.assertNotIn('bio', boxes(body))
+        self.assertEqual([(EDIT, 'Edit Your Page'), (f'bio.php?char={me.acctid}', 'See Your Page')], [(html.unescape(link), plain(words)) for link, words in re.findall(r'<a [^>]*href="([^"]*)"[^>]*>(.*?)</a>', parts(body)['about'][3])])
+        edit = self.page(me.request(EDIT), 200, 'Edit Your Page')
+        self.assertNotRegex(re.search(r"<textarea[^>]*name='words'[^>]*>", edit)[0], 'maxlength')
+        self.assertEqual('I came for the gold.', self.typed(me))
+        self.assertIn('255 letters at most.', said(edit))
         self.assertEqual({'currentpassword': 'current-password', 'pass1': 'new-password', 'pass2': 'new-password', 'emailpassword': 'current-password', 'newemail': 'email'},
                          {name: boxes(body)[name]['autocomplete'] for name in ('currentpassword', 'pass1', 'pass2', 'emailpassword', 'newemail')})
-        # What the page allows: its forms, the player's own page and the village; and, since maintenance task 94, their own page by their
-        # portrait and name, back to the village as the page's way out leads.
-        self.assertEqual(sorted(['village.php', SAVE, CHANGE, f'bio.php?char={me.acctid}&ret=prefs.php', f'bio.php?char={me.acctid}&ret=village.php']), self.allowed(me))
-        back = self.page(me.request(f'bio.php?char={me.acctid}&ret=prefs.php'))
-        self.assertEqual('prefs.php', re.sub(r'\?c=.*', '', re.search(r'<a class="rz-wayout" href="([^"]+)"', back)[1]))
+        # What the page allows: its forms and the village. The player's own page and Edit Your Page are papers since maintenance task 98, which no page allows.
+        self.assertEqual(sorted(['village.php', SAVE, CHANGE]), self.allowed(me))
+        for address in (f'bio.php?char={me.acctid}', f'bio.php?char={me.acctid}&ret=prefs.php'):
+            back = self.page(me.request(address))
+            self.assertEqual('badnav.php', re.sub(r'\?c=.*', '', re.search(r'<a class="rz-wayout" href="([^"]+)"', back)[1]))
+        self.page(me.request('badnav.php'), 200, 'Preferences')
 
     def test_opening_the_page_changes_nothing(self):
         cases = {'Never': {}, 'Every': STORED, 'Offset': {'timeoffset': 2.5, 'ihavenocheer': 0}}
@@ -322,8 +358,7 @@ class PreferencesHttpTests(unittest.TestCase):
     # Saving ---------------------------------------------------------------------------------------------------------
 
     def test_each_part_is_saved_by_itself(self):
-        cases = [('about', {'bio': 'Two\r\nlines of <b>mine</b> & `@green`0.'}, {'bio', 'biotime'}, {}, 'Your words are saved.'),
-                 ('talk', {'timestamp': '2', 'timeformat': 'H:i', 'timeoffset': '5.5', 'nojump': '0'}, set(), {'timestamp': '2', 'timeformat': 'H:i', 'timeoffset': '5.5', 'nojump': '0'}, 'How you see talk is saved.'),
+        cases = [('talk', {'timestamp': '2', 'timeformat': 'H:i', 'timeoffset': '5.5', 'nojump': '0'}, set(), {'timestamp': '2', 'timeformat': 'H:i', 'timeoffset': '5.5', 'nojump': '0'}, 'How you see talk is saved.'),
                  ('talk', {'timeoffset': ''}, set(), {'timeoffset': 0}, 'How you see talk is saved.'),
                  ('mail', {'emailonmail': '0', 'systemmail': '1', 'dirtyemail': '0'}, set(), {'emailonmail': '0', 'systemmail': '1', 'dirtyemail': '0'}, 'What comes with your mail is saved.'),
                  ('mail', {'systemmail': '1'}, set(), {'systemmail': '1'}, 'What comes with your mail is saved.'),
@@ -343,17 +378,25 @@ class PreferencesHttpTests(unittest.TestCase):
                 # A reload of the page sends nothing: About You stands open again, with no line.
                 body = self.open(me)
                 self.assertEqual((None, ['about']), (line(body), [name for name, found in parts(body).items() if found[2]]))
-        # A line's end is a space, and what is typed as HTML is text.
-        self.assertEqual('Two lines of <b>mine</b> & `@green`0.', self.query("SELECT bio FROM accounts WHERE login='Saves0'")[0]['bio'])
-        self.assertEqual('Your words are taken off your page.', line(self.saves(me, self.send(me, 'about', bio=''), 'about', 'Your words are taken off your page.'))[1])
+        # A player's own words, on Edit Your Page: a line's end is a space, and what is typed as HTML is text.
+        me = self.me('SavesWords', STORED)
+        self.open(me)
+        before = self.state(me)
+        self.edited(me, self.edit(me, words='Two\r\nlines of <b>mine</b> & `@green`0.'))
+        self.assertEqual(({'bio', 'biotime'}, {}), self.changed(before, self.state(me)))
+        self.assertEqual('Two lines of <b>mine</b> & `@green`0.', self.row(me)['bio'])
+        after = self.state(me)
+        self.edited(me, self.edit(me))
+        self.assertEqual(after, self.state(me))
+        self.edited(me, self.edit(me, words=''))
         self.assertEqual('', self.row(me)['bio'])
 
     def test_what_is_not_a_parts_own_form_changes_nothing(self):
         me, other = self.me('Mine', STORED, superuser=SU_EDIT_COMMENTS), self.me('Theirs', STORED, superuser=SU_EDIT_COMMENTS)
         theirs = self.open(other)
-        good = {'about': {'bio': 'New words.'}, 'talk': {'timestamp': '0'}, 'mail': {'emailonmail': '0'}, 'password': {'currentpassword': PASSWORD, 'pass1': 'Another synthetic one', 'pass2': 'Another synthetic one'},
+        good = {'talk': {'timestamp': '0'}, 'mail': {'emailonmail': '0'}, 'password': {'currentpassword': PASSWORD, 'pass1': 'Another synthetic one', 'pass2': 'Another synthetic one'},
                 'language': {'ihavenocheer': '1'}, 'staff': {'tabconfig': '1'}}
-        strangers = {'about': 'timestamp', 'talk': 'bio', 'mail': 'pass1', 'password': 'emailonmail', 'language': 'tabconfig', 'staff': 'language'}
+        strangers = {'talk': 'bio', 'mail': 'pass1', 'password': 'emailonmail', 'language': 'tabconfig', 'staff': 'language'}
         for part, values in good.items():
             body = self.open(me)
             address, fields = self.form(body, SAVE, part)
@@ -368,7 +411,7 @@ class PreferencesHttpTests(unittest.TestCase):
                 answer = self.page(me.request(address, {key: value for key, value in {**fields, **values}.items() if key != 'part'}), 409, 'Preferences')
                 self.assertIn(OLD, said(answer))
                 self.assertIn('href="prefs.php', answer)
-                for unknown in ('', 'nobody', 'email', 'delete', 'module'):
+                for unknown in ('', 'nobody', 'email', 'delete', 'module', 'about'):
                     self.allow(me.acctid, SAVE)
                     self.assertIn(OLD, said(self.page(me.request(address, {**fields, **values, 'part': unknown}), 409, 'Preferences')))
             with self.subTest(part, case="another player's form, no token, a GET"):
@@ -389,7 +432,7 @@ class PreferencesHttpTests(unittest.TestCase):
 
     def test_two_presses_at_once_do_one_thing(self):
         self.query('UPDATE modules SET active=0 WHERE modulename=?', [FIXTURE])
-        for part, values, words in (('about', {'bio': 'Pressed twice.'}, 'Your words are saved.'), ('talk', {'timestamp': '0'}, 'How you see talk is saved.'), ('mail', {'emailonmail': '0'}, 'What comes with your mail is saved.'),
+        for part, values, words in (('talk', {'timestamp': '0'}, 'How you see talk is saved.'), ('mail', {'emailonmail': '0'}, 'What comes with your mail is saved.'),
                                     ('language', {'ihavenocheer': '1'}, 'Your language is saved.'), ('staff', {'tabconfig': '1'}, 'Your staff pages are saved.')):
             with self.subTest(part):
                 me = self.me('Twice' + part, STORED, superuser=SU_EDIT_COMMENTS)
@@ -400,15 +443,26 @@ class PreferencesHttpTests(unittest.TestCase):
                 self.assertEqual([(303, PAGE + SAID)] * 2, [(status, headers.get('Location')) for status, headers, _ in answers])
                 self.saves(me, answers[0], part, words)
                 columns, preferences = self.changed(before, self.state(me))
-                self.assertEqual(({'bio', 'biotime'}, {}) if part == 'about' else (set(), values), (columns, preferences))
+                self.assertEqual((set(), values), (columns, preferences))
                 # The same form once the page has been seen is a used one, and keeps what was typed.
                 after = self.state(me)
                 self.allow(me.acctid, SAVE)
                 body = self.refused(me.request(*request), 409, part, EXPIRED)
                 self.assertEqual({**self.form(body, SAVE, part)[1], **values}, self.form(body, SAVE, part)[1])
                 self.assertEqual(after, self.state(me))
+        # Edit Your Page's Save: two presses at once save the words once, and both are told so; the used form with other words is refused, and keeps them.
+        me = self.me('TwiceWords', STORED)
+        fields = next(fields for action, fields in Form(self.page(me.request(EDIT), 200)).forms if action == EDIT + '#rz-page-why')
+        before = self.state(me)
+        answers = self.together(me, (EDIT, {**fields, 'words': 'Pressed twice.'}), (EDIT, {**fields, 'words': 'Pressed twice.'}))
+        self.assertEqual([(303, f'bio.php?char={me.acctid}#rz-feed-at')] * 2, [(status, headers.get('Location')) for status, headers, _ in answers])
+        self.assertEqual(({'bio', 'biotime'}, {}), self.changed(before, self.state(me)))
+        after = self.state(me)
+        status, _, body = me.request(EDIT, {**fields, 'words': 'Pressed again.'})
+        self.assertEqual((409, True, 'Pressed again.'), (status, 'That action has expired. Nothing was changed.' in said(body), next(found for action, found in Form(body).forms if action == EDIT + '#rz-page-why')['words']))
+        self.assertEqual(after, self.state(me))
 
-    # About You ------------------------------------------------------------------------------------------------------
+    # About You: a player's own words, on Edit Your Page --------------------------------------------------------------
 
     def test_about_you_is_counted_in_letters(self):
         family = '\U0001F468\u200d\U0001F469\u200d\U0001F467'  # five characters, one letter
@@ -421,69 +475,68 @@ class PreferencesHttpTests(unittest.TestCase):
                 fits = letter * 255 if letter else '`' + 'é' * 253
                 stored = ' ' * 255 if letter == '\r\n' else fits if letter else '``' + 'é' * 253
                 self.assertEqual(255, len(stored))
-                self.saves(me, self.send(me, 'about', bio=fits), 'about', 'Your words are saved.')
+                self.edited(me, self.edit(me, words=fits))
                 self.assertEqual(stored, self.row(me)['bio'])
                 before = self.state(me)
-                body = self.refused(self.send(me, 'about', bio=fits + 'é'), 400, 'about', 'Your words are 1 letter too long. Shorten them and save again. Nothing was saved.')
-                self.told(body, 'bio')
-                self.assertEqual(fits + 'é', self.form(body, SAVE, 'about')[1]['bio'])
-                self.refused(self.send(me, 'about', bio=fits + 'xyz'), 400, 'about', 'Your words are 3 letters too long. Shorten them and save again. Nothing was saved.')
+                _, box = self.unedited(self.edit(me, words=fits + 'é'), 400, 'Your words are 1 letter too long. Shorten them and save again. Nothing was saved.')
+                self.assertEqual(fits + 'é', box)
+                self.unedited(self.edit(me, words=fits + 'xyz'), 400, 'Your words are 3 letters too long. Shorten them and save again. Nothing was saved.')
                 self.assertEqual(before, self.state(me))
         for name, words, over in (('marks count', '`@' + 'a' * 254, 1), ('HTML counts as it is typed', '<b>' + 'a' * 253, 1), ('a family is one letter', 'a' * 251 + family, 1), ('two families', 'a' * 250 + family * 2, 1),
                                   ('flags', 'a' * 254 + flag * 3, 3), ('an accent of its own', 'a' * 254 + 'e\u0301', 1), ('a row of emoji', 'a' * 255 + '\u2122\U0001F600\u203c\ufe0f' * 400, 1200), ('many', 'a' * 5255, 5000)):
             with self.subTest(name):
                 words_over = 'Your words are 1 letter too long.' if over == 1 else f'Your words are {over:,} letters too long.'
-                self.refused(self.send(me, 'about', bio=words), 400, 'about', words_over + ' Shorten them and save again. Nothing was saved.')
+                self.unedited(self.edit(me, words=words), 400, words_over + ' Shorten them and save again. Nothing was saved.')
         # What cannot be read is refused, and what can comes back as it was.
         before = self.state(me)
-        address, fields = self.form(self.open(me), SAVE, 'about')
-        body = self.refused(me.request(address, {**fields, 'bio': b'caf\xe9 au lait'}), 400, 'about', "Your words couldn't be read. Nothing was saved.")
-        self.assertIn('au lait', self.form(body, SAVE, 'about')[1]['bio'])
+        _, box = self.unedited(self.edit(me, words=b'caf\xe9 au lait'), 400, "Your words couldn't be read. Nothing was saved.")
+        self.assertIn('au lait', box)
         self.assertEqual(before, self.state(me))
         # Marks, HTML and a first empty line stand in the box as they are stored.
         for words in ('`^Gold `0& <i>glory</i> "quoted" \'too\'', '</textarea><script>alert(1)</script>'):
-            body = self.saves(me, self.send(me, 'about', bio=words), 'about', 'Your words are saved.')
-            self.assertEqual((words, words), (self.row(me)['bio'], self.form(body, SAVE, 'about')[1]['bio']))
+            self.edited(me, self.edit(me, words=words))
+            self.assertEqual((words, words), (self.row(me)['bio'], self.typed(me)))
 
     def test_a_mark_that_is_no_colors_is_stored_twice_and_no_more(self):
         me = self.me('Marks')
         for typed, stored in (('5`n of `@them`0', '5``n of `@them`0'), ('``x`', '```x`'), ('``@ and `', '```@ and `'), ('`é' + 'a' * 252, '``é' + 'a' * 252)):
             with self.subTest(typed):
-                body = self.saves(me, self.send(me, 'about', bio=typed), 'about', 'Your words are saved.')
-                self.assertEqual((stored, typed), (self.row(me)['bio'], self.form(body, SAVE, 'about')[1]['bio']))
+                self.edited(me, self.edit(me, words=typed))
+                self.assertEqual((stored, typed), (self.row(me)['bio'], self.typed(me)))
                 # Sent back as they stand, nothing changes, though they are as long as may be.
                 self.put(me.acctid, biotime='2026-01-02 03:04:05')
                 before = self.state(me)
-                self.saves(me, self.send(me, 'about', body), 'about', 'Your words are saved.')
+                self.edited(me, self.edit(me))
                 self.assertEqual(before, self.state(me))
         # What the staff or an older game stored otherwise stays, too, until it is changed.
         self.put(me.acctid, bio='`iOld words`i')
         before = self.state(me)
-        self.saves(me, self.send(me, 'about'), 'about', 'Your words are saved.')
+        self.edited(me, self.edit(me))
         self.assertEqual(before, self.state(me))
 
     def test_about_you_blocked_by_the_staff(self):
         blocked = 'You cannot modify your bio. It has been blocked by the administrators!'
         me = self.me('Blocked')
-        address, fields = self.form(self.open(me), SAVE, 'about')
+        fields = next(fields for action, fields in Form(self.page(me.request(EDIT), 200)).forms if action == EDIT + '#rz-page-why')
+        self.open(me)
         self.put(me.acctid, bio='`iBlocked for inappropriate usage`i', biotime='9999-12-31 23:59:59')
         before = self.state(me)
-        body = self.open(me)
-        self.assertIn('<p class="rz-blocked">' + blocked + '</p>', parts(body)['about'][3])
-        self.assertNotIn('name="bio"', body)
-        self.assertNotIn('<form', parts(body)['about'][3])
-        self.assertIn('See Your Page', parts(body)['about'][3])
-        # A form from before the block saves nothing, and the two sentences are said once.
-        self.allow(me.acctid, SAVE)
-        body = self.refused(me.request(address, {**fields, 'bio': 'New words.'}), 409, 'about', blocked)
-        self.assertEqual(1, said(body).count(blocked))
-        self.assertEqual(before, self.state(me))
-        # A used one says that, and the two sentences stand in their place.
-        self.allow(me.acctid, SAVE)
-        body = self.refused(me.request(address, {**fields, 'bio': 'New words.'}), 409, 'about', EXPIRED)
-        self.assertEqual(1, said(body).count(blocked))
-        self.assertEqual(before, self.state(me))
+        # Preferences keeps both links, and Edit Your Page has the two sentences in the box's place.
+        self.assertIn('See Your Page', parts(self.open(me))['about'][3])
+        body = self.page(me.request(EDIT), 200, 'Edit Your Page')
+        self.assertIn("<p class='rz-blocked'>" + blocked + '</p>', body)
+        self.assertNotIn("name='words'", body)
+        # A form from before the block saves nothing, and the two sentences are said once; used, it is the same.
+        for _ in range(2):
+            status, _, body = me.request(EDIT, {**fields, 'words': 'New words.'})
+            self.page((status, {}, body), 409, 'Edit Your Page')
+            self.assertEqual(1, said(body).count(blocked))
+            self.assertEqual(before, self.state(me))
         # Every other part is saved as ever.
+        self.edited(me, self.edit(me, motto='Still mine.'))
+        self.assertEqual(before, self.state(me))
+        self.assertEqual('Still mine.', self.query('SELECT motto FROM account_pages WHERE acctid=?', [me.acctid])[0]['motto'])
+        self.query('DELETE FROM account_pages WHERE acctid=?', [me.acctid])
         self.saves(me, self.send(me, 'mail', emailonmail='1'), 'mail', 'What comes with your mail is saved.')
         self.assertEqual((set(), {'emailonmail': '1', 'systemmail': '0', 'dirtyemail': '0'}), self.changed(before, self.state(me)))
 
@@ -1013,11 +1066,11 @@ class PreferencesHttpTests(unittest.TestCase):
     def test_what_was_typed_is_not_kept_and_the_kept_page_still_works(self):
         me = self.me('Kept', STORED)
         kept = lambda: self.query('SELECT output FROM accounts_output WHERE acctid=?', [me.acctid])[0]['output']  # noqa: E731
-        for part, values, status in (('about', {'bio': 'zqtyped' + 'x' * 300}, 400), ('talk', {'timeoffset': 'zqtyped', 'timeformat': 'zqtyped'}, 400)):
+        for part, values, status in (('about', {'words': 'zqtyped' + 'x' * 300}, 400), ('talk', {'timeoffset': 'zqtyped', 'timeformat': 'zqtyped'}, 400)):
             with self.subTest(part):
                 body = self.open(me)
                 page = kept()
-                sent = self.send(me, part, body, **values)
+                sent = self.edit(me, **values) if part == 'about' else self.send(me, part, body, **values)
                 self.assertEqual(status, sent[0])
                 self.assertIn('zqtyped', sent[2])
                 row = self.row(me)
@@ -1061,8 +1114,9 @@ class PreferencesHttpTests(unittest.TestCase):
             body = self.open(me)
             self.assertEqual(['about', 'talk', 'mail', 'email', 'password', 'language'], list(parts(body)))
             self.assertEqual('Degolburg', wayout(body))
-            self.refused(self.send(me, 'about', bio='x' * 256), 400, 'about', 'Your words are 1 letter too long. Shorten them and save again. Nothing was saved.')
-            self.saves(me, self.send(me, 'about', bio='Fits.'), 'about', 'Your words are saved.')
+            self.unedited(self.edit(me, words='x' * 256), 400, 'Your words are 1 letter too long. Shorten them and save again. Nothing was saved.')
+            self.edited(me, self.edit(me, words='Fits.'))
+            self.refused(self.send(me, 'talk', timeoffset='x'), 400, 'talk', 'Hours have to be a number, such as 2 or -5. Nothing was saved.')
         self.assertEqual([], [line for line in self.error_log.read_text().splitlines() if 'the safe frame is used' not in line])
         self.error_log.write_text('')
 

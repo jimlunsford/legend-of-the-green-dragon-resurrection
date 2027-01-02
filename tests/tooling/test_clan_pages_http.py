@@ -922,7 +922,7 @@ class ClanPagesHttpTests(unittest.TestCase):
         self.assertEqual('Manage, Page Maren', found[3]['manage'])
         self.assertEqual([('Demote to Member', 'Demote to Member, Page Maren'), ('Remove from Clan', 'Remove from Clan, Page Maren')], found[3]['buttons'][1:])
         self.assertEqual(('Promote to Leader', 'Promote to Leader, Page Maren'), found[3]['buttons'][0])
-        self.assertTrue(found[3]['link'].startswith(f'bio.php?char={maren}&ret='))
+        self.assertEqual(f'bio.php?char={maren}', found[3]['link'])
         heads = [h.text() for h in main_of(body).find('h2', 'rz-wares-head')]
         self.assertEqual(['Waiting to Join', 'Members'], heads)
         self.assertIsNotNone(main_of(body).one('h2', id='rz-waiting'))

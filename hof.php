@@ -129,8 +129,6 @@ rawoutput("<p class='rz-lead rz-fame-line'>".resurrection_plain_text(translate_i
 $rows = array();
 $mine = 0;
 $i = $from;
-// A name leads to that player's page, whose way back is this page of this ranking (resurrection_bio_return()).
-$ret = urlencode("hof.php?op=$op&subop=$subop&page=$page");
 $unknown = translate_inline("Unknown");
 while ($row = db_fetch_assoc($ranked)) {
 	if (resurrection_player_is_me((int)$row['acctid'])) $mine = $i;
@@ -156,7 +154,7 @@ while ($row = db_fetch_assoc($ranked)) {
 			resurrection_player_level($row['level']), translate_inline("Days").": ".($row['dragonage'] ?: $unknown), translate_inline("Best Days").": ".($row['bestdragonage'] ?: $unknown));
 	}
 	$rows[] = resurrection_player_row(array('acctid'=>$row['acctid'], 'name'=>$row['name'], 'race'=>$row['race'], 'line'=>$line, 'rank'=>$i,
-		'link'=>"bio.php?char=".$row['acctid']."&ret=$ret"));
+		'link'=>resurrection_page_address((int)$row['acctid'])));
 	$i++;
 }
 

@@ -178,6 +178,7 @@ function resurrection_editor_bounds_note(string $key, array $descriptor): string
         'signup_hourly' => $range.' sign-ups (the default is 5). One the game refuses once its form is in order counts too. Counted for the address the server sees, so behind a proxy every visitor shares one count. A stored value outside the range is used as the nearest end of it.',
         'comment_post_limit' => $range.' comments (the default is 6), in every section together. Moderators are not limited. A stored value outside the range is used as the nearest end of it.',
         'comment_post_window' => $range.' seconds (the default is 60). A stored value outside the range is used as the nearest end of it.',
+        'linklevel' => $range.' (the default is 5). A stored value outside the range is used as the nearest end of it.',
         'mail_send_limit' => $range.' messages (the default is 10). The game\'s own mail is never limited. A stored value outside the range is used as the nearest end of it.',
         'mail_send_window' => $range.' seconds (the default is 600, 10 minutes). A stored value outside the range is used as the nearest end of it.',
         // Maintenance task 12: the ranges player mail always worked with, and mail kept at least a day.

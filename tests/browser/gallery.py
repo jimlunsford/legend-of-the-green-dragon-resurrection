@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Thornquill's Gallery in a browser (maintenance task 67; docs/UI-DESIGN-SPEC.md, "The gallery", "The wall", "The rolls" and
-"Motto and links").
+"""Thornquill's Gallery in a browser (maintenance task 67; docs/UI-DESIGN-SPEC.md, "The gallery", "The wall" and "The rolls"; Edit Your
+Page since maintenance task 98).
 
 - The front page, each wall, the rolls, a portrait bought and shown again, a title read out, the motto and links saved and
   refused, the player's own page and the village as the gallery is left, at fourteen sizes: nothing scrolls sideways, nothing

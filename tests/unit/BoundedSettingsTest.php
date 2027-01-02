@@ -40,7 +40,7 @@ final class BoundedSettingsTest extends TestCase
         self::assertSame(['LOGINTIMEOUT' => [300, 86400], 'account_mail_hourly' => [10, 1000],
             'signin_fail_pair' => [3, 100], 'signin_fail_address' => [5, 1000], 'signin_fail_account' => [20, 1000],
             'signup_hourly' => [1, 100], 'comment_post_limit' => [1, 100], 'comment_post_window' => [10, 3600],
-            'mail_send_limit' => [1, 100], 'mail_send_window' => [60, 86400],
+            'linklevel' => [1, 15], 'mail_send_limit' => [1, 100], 'mail_send_window' => [60, 86400],
             'gravefightsperday' => [1, 100], 'pvptimeout' => [60, 86400],
             'mailsizelimit' => [1, 65535], 'inboxlimit' => [1, 10000], 'oldmail' => [1, 3650]], resurrection_bounded_settings());
         self::assertSame('abc', resurrection_bounded_setting('maxonline', 'abc'));

@@ -328,7 +328,6 @@ are not listed.
 |---|---|---|---|---|
 | `badnav.php` | `$session['user']['acctid']` | 1 | server | Integer `acctid` of the signed-in account row, loaded from the database by common.php. |
 | `badword.php` | `$lock ? " FOR UPDATE" : ""` | 1 | server | Fixed lock clause chosen by a boolean argument. |
-| `bio.php` | `$where` | 1 | server | One of two fixed predicates (`acctid = ?` or `login = ?`); the `char` value is bound. |
 | `common.php` | `$session['user']['clanid']` | 1 | server | Integer `clanid` of the signed-in account row. |
 | `common.php` | `getsetting('charset','ISO-8859-1')` | 1 | not SQL | The `Content-Type` header text (`charset=`), not a query. |
 | `gamelog.php` | `$where` | 2 | server | Maintenance task 17: empty or the fixed `WHERE` of `resurrection_game_log_where()` (`lib/gamelog_view.php`), placeholders only; the category, the dates and the find are bound, and the page's offset and size are bound in the `LIMIT`. |
@@ -481,7 +480,7 @@ are not listed.
 | `lib/player_mutation.php` | `implode(',', $sets)` | 1 | server | `db_identifier()` of account columns present in the base row, with placeholders; the values are bound. |
 | `lib/posts.php` | `$column` | 3 | server | A fixed column name from the callers in the same file: `commentid`, or one of `resurrection_posts_sweep()`'s own list (`acctid`, `reporter`, `follower`, `followed`, `blocker`, `blocked`). Maintenance task 95; `account_feed`'s `acctid`, task 97. |
 | `lib/posts.php` | `$statement` | 1 | server | `resurrection_posts_by_number()`'s fixed DELETE head from its callers in the same file, a table through `db_prefix()`. Maintenance task 95. |
-| `lib/posts.php` | `db_prefix($table)` | 4 | server | `db_prefix()` of a fixed table name from `resurrection_posts_sweep()`'s own lists (`commentary_likes`, `commentary_reports`, `account_follows`, `account_blocks`). Maintenance task 95; `account_feed`, task 97. |
+| `lib/posts.php` | `db_prefix($table)` | 5 | server | `db_prefix()` of a fixed table name from `resurrection_posts_sweep()`'s own lists (`commentary_likes`, `commentary_reports`, `account_follows`, `account_blocks`). Maintenance task 95; `account_feed`, task 97; `account_pages` and `account_page_reports`, task 98. |
 | `lib/posts.php` | `implode(',', array_fill(0, count($some), '?'))` | 2 | server | Placeholders, one per number of a chunk of at most 500; the numbers are bound. Maintenance task 95. |
 | `lib/posts.php` | `resurrection_posts_from()` | 2 | server | The tables of the rule, as in `lib/commentary.php`. Maintenance task 95; the count of new replies, task 97. |
 | `lib/posts.php` | `resurrection_posts_shown()` | 2 | server | The rule's condition, as in `lib/commentary.php`. Maintenance task 95; the count of new replies, task 97. |
@@ -543,7 +542,6 @@ are not listed.
 | `modules/drinks/misc_functions.php` | `implode(',',$sets)` | 1 | server | `db_identifier()` of the drink form's declared columns with placeholders; the values are bound. |
 | `modules/drinks/misc_functions.php` | `implode(',',array_fill(0,count($values),'?'))` | 1 | server | Placeholders; the values are bound. |
 | `modules/drinks/misc_functions.php` | `implode(',',array_map('db_identifier',array_keys($values)))` | 1 | server | `db_identifier()` of the drink form's declared columns (`DrinkInput::parse()`). |
-| `modules/gallery.php` | `implode(',', array_fill(0, count($all), '?'))` | 1 | server | Placeholders, one per account of the staff Profiles page's two lists (at most 200, read from the database as integers); the account IDs are bound (maintenance task 32). |
 | `modules/goldmine.php` | `$suffix` | 4 | server | Empty or the fixed ` FOR UPDATE`. |
 | `modules/lovers.php` | `$row1['acctid']` | 1 | server | Integer column read from the accounts table during the module's install migration. |
 | `modules/lovers.php` | `$row1['seenlover']` | 1 | server | Integer column read from the accounts table during the module's install migration. |
@@ -599,6 +597,28 @@ are not listed.
 | `lib/feed.php` | `$words` | 1 | not SQL | The button's words there, escaped. Maintenance task 97. |
 | `lib/feed.php` | `resurrection_comment_attribute(resurrection_post_name($player))` | 1 | not SQL | The player's name in the button's label there, escaped. Maintenance task 97. |
 | `upgrades/0020-the-feed.php` | `$commentary` | 8 | server | `db_prefix('commentary')`, a literal name. Maintenance task 97. |
+| `lib/admin_authority.php` | `$from` | 2 | server | The fixed tables and join of Mottos and Links' two lists (`resurrection_mottos_page()`), each table through `db_prefix()` of a literal name. Maintenance task 98. |
+| `lib/admin_authority.php` | `$order` | 2 | server | The fixed order and `LIMIT 100` of the same two lists. Maintenance task 98. |
+| `lib/player_page.php` | `implode(',', array_map('db_identifier', $columns))` | 1 | server | The columns of `account_pages` that changed (`resurrection_page_write()`), fixed names from its callers through the validating quoter; the values are bound. Maintenance task 98. |
+| `lib/player_page.php` | `implode(',', array_map(static fn (string $column): string => db_identifier($column) . '=VALUES(' . db_identifier($column) . ')', $columns))` | 1 | server | The same columns in the same statement's UPDATE part. Maintenance task 98. |
+| `lib/player_page.php` | `db_identifier($column)` | 2 | server | The same columns, inside that part. Maintenance task 98. |
+| `lib/player_page.php` | `str_repeat(',?', count($columns))` | 1 | server | Placeholders, one per column of the same statement. Maintenance task 98. |
+| `lib/player_page.php` | `$open` | 1 | server | `resurrection_feed_open()`'s fixed condition, one placeholder per public place; the places are bound. Maintenance task 98. |
+| `lib/player_page.php` | `resurrection_posts_from()` | 3 | server | The tables of the rule (`lib/posts.php`), as in `lib/feed.php`. Maintenance task 98. |
+| `lib/player_page.php` | `resurrection_posts_shown()` | 3 | server | The rule's condition (`lib/posts.php`), as in `lib/feed.php`. Maintenance task 98. |
+| `lib/player_page.php` | `$condition` | 4 | server | `resurrection_page_condition()`'s fixed condition; the player and the places are bound. Maintenance task 98. |
+| `lib/player_page.php` | `$from` | 2 | server | The tables and the fixed conditions of a player's posts (`resurrection_page_where()`); the values are bound. Maintenance task 98. |
+| `lib/player_page.php` | `resurrection_posts_marks($posts)` | 1 | server | Placeholders, one per post the page's script names, at most 100; the numbers are bound. Maintenance task 98. |
+| `lib/player_page.php` | `$accounts` | 3 | server | `db_prefix('accounts')`, a literal name (`resurrection_page_account()`). Maintenance task 98. |
+| `lib/player_page.php` | `$clans` | 2 | server | `db_prefix('clans')`, a literal name, in the same query. Maintenance task 98. |
+| `lib/player_page.php` | `is_numeric($char) ? 'acctid' : 'login'` | 1 | server | One of two fixed columns in the same query; the `char` value is bound (`bio.php`'s `$where` until maintenance task 98). |
+| `lib/player_page.php` | `resurrection_button_class($gold)` | 1 | not SQL | A button's class in the page's markup. Maintenance task 98. |
+| `lib/player_page.php` | `$id` | 1 | not SQL | The fixed id of a part's heading in Edit Your Page's markup. Maintenance task 98. |
+| `lib/post_view.php` | `$class` | 1 | not SQL | An icon's fixed class in its markup. Maintenance task 98. |
+| `upgrades/0021-a-players-page.php` | `$prefs` | 3 | server | `db_prefix('module_userprefs')`, a literal name. Maintenance task 98. |
+| `upgrades/0021-a-players-page.php` | `$settings` | 2 | server | `db_identifier(db_prefix('settings'))`, a fixed table name through the validating quoter. Maintenance task 98. |
+| `upgrades/0021-a-players-page.php` | `$marks($names)` | 3 | server | Placeholders, one per name of the gallery's eight preferences; the names are bound. Maintenance task 98. |
+| `upgrades/0021-a-players-page.php` | `$marks($players)` | 2 | server | Placeholders, one per player of a step of at most 500; the numbers are bound. Maintenance task 98. |
 <!-- /sql-sweep-table -->
 
 ## Acceptance, 2026-10-23

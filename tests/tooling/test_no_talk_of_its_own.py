@@ -3,7 +3,8 @@
 Every page that shows what players say, or takes it, is found in the code, and each goes through viewcommentary() and talkform(): a page that draws
 lines itself, reads their words itself, has a box of its own or stores a line itself fails here. Two lists are another thing and are named below:
 Moderation's, and The Crier's Board's, whose notices aren't lines of the talk. Since maintenance task 97 there is the feed too (lib/feed.php), which shows what was said at
-every public place: its posts are drawn by the same functions and its box is the same box, and it takes no line and stores none itself.
+every public place: its posts are drawn by the same functions and its box is the same box, and it takes no line and stores none itself. Since maintenance task 98 a player's
+page (lib/player_page.php) shows what that player said there, drawn by the same functions, and has no box for a line at all.
 """
 from pathlib import Path
 import re
@@ -25,9 +26,11 @@ LISTS = {'lib/moderation_list.php', 'modules/criersboard.php'}
 # The feed: it may draw posts, by these functions alone, and its list has their class.
 FEED = 'lib/feed.php'
 FEED_DRAWS = {'resurrection_post_item', 'resurrection_posts_built', 'resurrection_post_view', 'resurrection_talk_foot', 'resurrection_talk_form'}
+# And a player's page, in the same way, in the feed's own list (resurrection_feed_posts()).
+PAGE = 'lib/player_page.php'
 # What else names the table, and why: none of them shows a line to anybody.
 NAMES_THE_TABLE = {
-    'lib/posts.php': 'the one rule and the actions', 'lib/feed.php': "the feed's lists, by the one rule and the public places", 'lib/commentary_security.php': 'the moderator deletes and puts back', 'lib/moderation_list.php': "the moderator's lists",
+    'lib/posts.php': 'the one rule and the actions', 'lib/feed.php': "the feed's lists, by the one rule and the public places", 'lib/player_page.php': "a player's own posts, by the one rule and the public places", 'lib/commentary_security.php': 'the moderator deletes and puts back', 'lib/moderation_list.php': "the moderator's lists",
     'lib/abuse_limits.php': 'the limit over time counts', 'lib/charcleanup.php': "a deleted player's petitions go", 'lib/petition_admin.php': 'a deleted petition goes', 'lib/petition_pages.php': 'counts the notes',
     'lib/staff_home.php': 'counts, and the time of the last line', 'lib/game_settings.php': 'counts what daily maintenance would take', 'lib/newday/newday_runonce.php': 'daily maintenance',
 }
@@ -41,7 +44,7 @@ PLACES = {
     'superuser.php': ['"superuser"'], 'lib/petition_pages.php': ['"pet-$id"'],
 }
 # Each page that takes a line, a press or a deletion does it in addcommentary(), and shows its talk with these.
-TAKES = {'feed.php', 'village.php', 'inn.php', 'gardens.php', 'modules/darkhorse.php', 'motd.php', 'clan.php', 'rock.php', 'lodge.php', 'shades.php', 'gypsy.php', 'superuser.php', 'viewpetition.php', 'moderate.php'}
+TAKES = {'feed.php', 'village.php', 'inn.php', 'gardens.php', 'modules/darkhorse.php', 'motd.php', 'clan.php', 'rock.php', 'lodge.php', 'shades.php', 'gypsy.php', 'superuser.php', 'viewpetition.php', 'moderate.php', 'lib/player_page.php'}
 
 
 def code(source):
@@ -53,7 +56,7 @@ def own_talk(name, source):
     """What a file has of a talk of its own."""
     source, found = code(source), []
     if name not in TALK:
-        if {call[1] for call in DRAWS.finditer(source)} - (FEED_DRAWS if name == FEED else set()):
+        if {call[1] for call in DRAWS.finditer(source)} - (FEED_DRAWS if name in (FEED, PAGE) else set()):
             found.append('draws posts')
         if name not in LISTS and (ROW.search(source) or [markup for markup in MARKUP.findall(source) if name != FEED or markup != "class='rz-comments "]):
             found.append('draws lines')
@@ -111,7 +114,7 @@ class NoTalkOfItsOwnTests(unittest.TestCase):
                 headed[name] = (call[1] or call[3]) == 'resurrection_talk_place'
         self.assertEqual(PLACES, shown)
         self.assertEqual(WITHOUT_A_HEADING, {name for name, heading in headed.items() if not heading})
-        self.assertEqual({*PLACES, 'moderate.php', 'feed.php'} - {'lib/clan/waiting.php', 'lib/clan_view.php', 'lib/lodge_view.php', 'lib/petition_pages.php'} | {'clan.php', 'viewpetition.php'}, TAKES)
+        self.assertEqual({*PLACES, 'moderate.php', 'feed.php'} - {'lib/clan/waiting.php', 'lib/clan_view.php', 'lib/lodge_view.php', 'lib/petition_pages.php'} | {'clan.php', 'viewpetition.php', PAGE}, TAKES)
         self.assertEqual(TAKES, {name for name, source in self.code.items() if name not in TALK and re.search(r'\baddcommentary\(', source)})
         self.assertEqual({'lib/moderation_list.php', FEED}, {name for name, source in self.code.items() if name not in TALK and re.search(r'\btalkform\(', source)}, "Moderation's own box and the feed's are the same box")
 
@@ -131,9 +134,13 @@ class NoTalkOfItsOwnTests(unittest.TestCase):
         self.assertEqual(1, len(BOX.findall(source)))
         self.assertRegex(function(source, 'talkform'), BOX)
         # The feed's page draws each post once, and its queries go by the one rule and the public places.
-        feed = self.code[FEED]
-        self.assertEqual(1, len(re.findall(r'\bresurrection_post_item\(', feed)))
-        self.assertEqual(feed.count('resurrection_posts_from()'), feed.count('resurrection_posts_shown()'))
+        for name in (FEED, PAGE):
+            page = self.code[name]
+            self.assertEqual(1, len(re.findall(r'\bresurrection_post_item\(', page)), name)
+            self.assertEqual(page.count('resurrection_posts_from()'), page.count('resurrection_posts_shown()'), name)
+            self.assertGreater(page.count('resurrection_posts_shown()'), 0, name)
+        self.assertEqual(1, len(re.findall(r'\bresurrection_feed_open\(', function(self.code[PAGE], 'resurrection_page_condition'))), 'the public places')
+        self.assertIn('resurrection_feed_posts(', self.code[PAGE])
         # Every press is taken in addcommentary(), before anything else is.
         self.assertRegex(function(source, 'addcommentary'), r'(?s)resurrection_talk_press\(.*insertcommentary')
 

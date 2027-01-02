@@ -386,7 +386,7 @@ The PHP error log has one line for a web install that failed: `Resurrection: web
 
 Sign in as the administrator and open Settings (`configuration.php`). Every staff page has the staff navigation: a
 column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff Home (`superuser.php`,
-1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor Points, Bios, Message of the Day),
+1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor Points, Bios, Mottos and Links, Message of the Day),
 World (the content editors, Rude Words and the modules' editors), Game (Settings, Modules, Web Maintenance, Account
 Mail, Texts to Translate) and Records (Game Log, Numbers, Referring Sites, Moderation Record), each only for staff
 whose flags allow it; and last Back to the Game. An account's flags are on its page in Accounts, under Staff Powers, each
@@ -596,7 +596,7 @@ on), by an administrator in Accounts, or by character expiration. All three take
 transaction:
 
 - **Deleted:** the account and what exists only about the player: its saved page, comments with every answer to them, its
-  likes, reports, follows and blocks, which replies they had seen, mail sent and received,
+  likes, reports, follows and blocks, which replies they had seen, what the player put on their page and the reports of it, mail sent and received,
   news lines, module preferences, account mail links, debug log lines, poll votes, its petitions with the staff's
   discussion of them, and its account mail log rows older than a day. The rows from the last day lose the account but
   still count toward the sign-up and account mail limits, and daily maintenance deletes them at 30 days.
@@ -1139,6 +1139,8 @@ days), shows no privacy notice and has no export of a player's data.
 | Who follows whom, and since when | `account_follows` | until the player stops, either blocks the other, or either character is deleted | the player; deleting either character |
 | Who blocks whom, and since when | `account_blocks` | until the player stops, or either character is deleted | the player; deleting either character |
 | The last reply to their posts a player has seen in the feed (a comment's number, no date) | `account_feed` | until the character is deleted | deleting the character; daily maintenance, once the account is gone |
+| What a player puts on their page for others to read: a motto, up to five links, a banner and a pinned comment, and when the motto or a link last changed (the few words there are the bio, above) | `account_pages` | as the account | the player, on Edit Your Page; staff, on Mottos and Links; deleting the character |
+| Whose page a player reported, the reason typed, the date, and the staff member who closed the report | `account_page_reports` | until either character is deleted | deleting either character; daily maintenance, once an account is gone |
 | Comments staff deleted, kept so staff can see and restore them, and comments their author took down while they were reported, kept so staff can see them, with the author's name and sign-in name | `moderatedcomments` | 180 days (`expirecontent`) | daily maintenance; restoring the comment; deleting the character replaces the author with "Deleted character" |
 | Player mail, sent and received | `mail` | 14 days (`oldmail`) | daily maintenance; deleting the character deletes what it sent and received |
 | Petitions: the text, the name and email typed into the form, the account, the network address, the page the player was on, and the staff's discussion | `petitions`, and `commentary` for the discussion | an open petition until staff close it; a closed one 7 days | daily maintenance (closed for 7 days); deleting the character deletes the petitions it filed |
@@ -1193,6 +1195,7 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Players | Crier's Board Reports (`runmodule.php?module=criersboard&op=staff`), a row on Moderation, while the board is on | the same | Take It Down: a row in the board's record, with the text, the reason and who did it. Take It Down and Keep It: a debug log line |
 | Players | Contributor Points (`donators.php`) | Contributor Points | A debug log line each time points are given or taken, with the reason; the player gets a letter |
 | Players | Bios (`bios.php`) | Moderation and bios and rude words; delete any comment | Nothing |
+| Players | Mottos and Links (`bios.php?op=mottos`) | the same | Debug log: each motto blocked or unblocked and each set of links cleared |
 | Players | Message of the Day (`motd.php`) | Message of the Day | The item itself, with its author and date |
 | World | Creatures, Masters, Taunts | Creatures and masters and taunts | Nothing |
 | World | Weapons, Armor | Weapons and armor | Nothing |

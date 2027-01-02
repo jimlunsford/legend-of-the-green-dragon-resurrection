@@ -17,7 +17,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const open = async (login, id, password, size) => {
     const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: size[0] <= 600, isMobile: size[0] <= 600 });
     const page = await context.newPage();
-    page.on('console', (m) => { if (m.type() === 'error' || /Content Security|Refused to/i.test(m.text())) messages.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' || /Content Security|Refused to/i.test(m.text())) messages.push(`${page.url().replace(base, '')}: ${m.text()} ${m.location().url}`); });
     page.on('pageerror', (e) => messages.push(String(e)));
     await page.goto(base + 'home.php');
     await page.fill('input[name=name]', login);
@@ -61,8 +61,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     const [width] = size;
     const me = await open('CrawlPlayer', 2, PASSWORD, size);
     const dead = await open('CrawlDead', 3, PASSWORD, size);
-    for (const [page, address, lands] of [[me, 'village.php', 'village.php'], [me, 'bank.php', 'village.php'], [me, 'inn.php', 'village.php'], [me, 'forest.php', 'village.php'],
-      [me, 'runmodule.php?module=gallery&op=wall', 'runmodule.php?module=gallery'], [dead, 'shades.php', 'shades.php']]) {
+    for (const [page, address] of [[me, 'village.php'], [me, 'bank.php'], [me, 'inn.php'], [me, 'forest.php'], [me, 'runmodule.php?module=gallery&op=wall'], [me, 'feed.php'], [dead, 'shades.php']]) {
       const label = `${width} ${address}`;
       await visit(page, address);
       check(`${label}: fits`, await fits(page), [true, true]);
@@ -74,16 +73,13 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
       if (address === 'inn.php') await picture(page, `${width}-inn`);
       for (const which of ['a.rz-me:not(.rz-me-portrait)', 'a.rz-me-portrait']) {
         await visit(page, address);
+        const left = await page.locator('h1.rz-title').textContent();
         await press(page, page.locator(`${scope[place(width)]} ${which}`).first());
         check(`${label} ${which.includes('not') ? 'name' : 'portrait'}: their own page`, [here(page).split('&')[0], await page.locator('h1.rz-title').textContent(), (await links(page)).length], [`bio.php?char=${page.rz}`, NAME, 0]);
         if (address === 'village.php' && width !== 800) await picture(page, `${width}-own-page`);
-        if (width <= 900) {
-          check(`${label}: the way back is gold`, await gold(page), [true, true, '700', true]);
-          await press(page, page.locator('.rz-main .rz-wayout').first());
-        } else {
-          await press(page, page.locator('.rz-nav a:has-text("Return whence you came"), .rz-main .rz-wayout:visible').first());
-        }
-        check(`${label}: and back`, here(page).startsWith(lands.split('?')[0]) && here(page).includes(lands.split('?')[1] || ''), true);
+        check(`${label}: the way back is gold`, await gold(page), [true, true, '700', true]);
+        await press(page, page.locator('.rz-main .rz-wayout:visible').first());
+        check(`${label}: and back to the page that was left`, [here(page), await page.locator('h1.rz-title').textContent()], [address === 'feed.php' ? address : 'badnav.php', left]);
       }
     }
     // The name keeps its colors, and is underlined on hover and on focus.

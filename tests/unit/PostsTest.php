@@ -16,7 +16,7 @@ use Resurrection\Security\Csrf;
  */
 final class PostsTest extends TestCase
 {
-    private const array TABLES = ['commentary_likes', 'commentary_reports', 'commentary_taken', 'account_follows', 'account_blocks', 'account_feed'];
+    private const array TABLES = ['commentary_likes', 'commentary_reports', 'commentary_taken', 'account_follows', 'account_blocks', 'account_feed', 'account_pages', 'account_page_reports'];
     /** The game's own closed places; the Shades' section is the gypsy's tent's too. */
     private const array CLOSED = ['clan-3', 'veterans', 'hunterlodge', 'shade', 'superuser', 'pet-5'];
     private const array VILLAGES = ['village-Human', 'village-Elf', 'village-Dwarf', 'village-Troll'];
@@ -811,13 +811,18 @@ final class PostsTest extends TestCase
         [$me, $other, $locked, $blocked, $blocks] = [$this->account('PostsMe'), $this->account('PostsOther'), $this->account('PostsLocked', ['locked' => 1]), $this->account('PostsBlocked'), $this->account('PostsBlocks')];
         self::blocks($me, $blocked);
         self::blocks($blocks, $me);
+        self::line($blocks, 'x');
         self::signIn($me);
         self::assertSame(['result' => 'followed', 'status' => 200, 'name' => 'Farmboy PostsOther', 'already' => false], resurrection_follow($other, true));
         self::assertSame(['result' => 'followed', 'status' => 200, 'name' => 'Farmboy PostsOther', 'already' => true], resurrection_follow($other, true));
         self::assertSame([[$me, $other]], self::pairs('account_follows', 'follower', 'followed'));
         self::assertSame([['following' => 1, 'followers' => 0], ['following' => 0, 'followers' => 1]], [resurrection_follow_counts($me), resurrection_follow_counts($other)]);
         $this->refused(409, 'self', static fn (): array => resurrection_follow($me, true));
-        foreach (['the game' => 0, 'nobody' => 4294967000, 'locked' => $locked, 'blocked' => $blocked, 'blocks' => $blocks] as $why => $id) $this->refused(404, 'gone', static fn (): array => resurrection_follow($id, true), (string)$why);
+        foreach (['the game' => 0, 'nobody' => 4294967000, 'locked' => $locked, 'blocked' => $blocked] as $why => $id) $this->refused(404, 'gone', static fn (): array => resurrection_follow($id, true), (string)$why);
+        // One who blocks them is followed as anybody is: the button is on that player's page, and another answer would tell (maintenance task 98; 'gone' until then).
+        self::assertSame(['result' => 'followed', 'status' => 200, 'name' => 'Farmboy PostsBlocks', 'already' => false], resurrection_follow($blocks, true));
+        self::assertSame([[$me, $other], [$me, $blocks]], self::pairs('account_follows', 'follower', 'followed'));
+        self::assertSame([2, 1, 0], [resurrection_follow_counts($me)['following'], resurrection_follow_counts($blocks)['followers'], count(resurrection_posts_read('c.author=?', [$blocks]))]);
         // To stop is answered alike, whoever it is: a lock and a block look the same.
         foreach ([$locked, $blocked, $blocks] as $id) self::assertSame(['result', 'status', 'name'], array_keys(resurrection_follow($id, false)));
         $this->refused(404, 'gone', static fn (): array => resurrection_follow(4294967000, false));
@@ -850,10 +855,12 @@ final class PostsTest extends TestCase
         self::assertSame([[$me, $other]], self::pairs('account_blocks', 'blocker', 'blocked'));
         self::assertSame([[$other, $locked]], self::pairs('account_follows', 'follower', 'followed'));
         self::assertNull(resurrection_post_seen($post));
-        // What the other gets is what they would get of a player who isn't there, or is locked; and stopping to follow is as for anybody.
+        // What I said is gone for the other, as if I were locked; to follow me and to stop are answered as with anybody, so that neither tells (to follow was refused as with the
+        // locked until maintenance task 98, when the button came to a player's page).
         self::signIn($other);
         self::assertNull(resurrection_post_seen($mine));
-        $this->refused(404, 'gone', static fn (): array => resurrection_follow($me, true));
+        self::assertSame(['result' => 'followed', 'status' => 200, 'name' => 'Farmboy PostsMe', 'already' => false], resurrection_follow($me, true));
+        self::assertNull(resurrection_post_seen($mine));
         $this->refused(404, 'gone', static fn (): array => resurrection_follow($locked, true));
         self::assertSame(array_diff_key(resurrection_follow($locked, false), ['name' => '']), array_diff_key(resurrection_follow($me, false), ['name' => '']));
         // Their own block of me is their own, and stays when mine goes.
@@ -894,11 +901,12 @@ final class PostsTest extends TestCase
             $about = new \ReflectionFunction($function);
             if ($about->getFileName() !== (string)realpath('lib/posts.php')) continue;
             $code = implode('', array_slice((array)file($about->getFileName()), $about->getStartLine() - 1, $about->getEndLine() - $about->getStartLine() + 1));
-            if (!preg_match("/db_prefix\\('(?:account_follows|account_blocks|commentary_reports)'\\)/", $code)) continue;
+            if (!preg_match("/db_prefix\\('(?:account_follows|account_blocks|commentary_reports|account_page_reports)'\\)/", $code)) continue;
             $takes[$about->getName()] = array_map(static fn (\ReflectionParameter $parameter): string => $parameter->getName(), $about->getParameters());
         }
         ksort($takes);
-        self::assertSame(['resurrection_block' => ['id', 'block'], 'resurrection_blocks' => ['id'], 'resurrection_follow' => ['id', 'follow'], 'resurrection_follow_counts' => ['acctid'], 'resurrection_post_report' => ['id', 'reason'], 'resurrection_post_take_down' => ['id'], 'resurrection_post_unreportable' => ['line', 'uid'],
+        self::assertSame(['resurrection_block' => ['id', 'block'], 'resurrection_blocks' => ['id'], 'resurrection_follow' => ['id', 'follow'], 'resurrection_follow_counts' => ['acctid'], 'resurrection_follows' => ['id'],
+            'resurrection_page_report' => ['id', 'reason'], 'resurrection_page_unreportable' => ['id', 'uid'], 'resurrection_post_report' => ['id', 'reason'], 'resurrection_post_take_down' => ['id'], 'resurrection_post_unreportable' => ['line', 'uid'],
             'resurrection_posts_of_deleted' => ['acctid'], 'resurrection_posts_remove' => ['ids'], 'resurrection_posts_shown' => [], 'resurrection_replies_new' => []], $takes);
     }
 
@@ -1127,6 +1135,118 @@ final class PostsTest extends TestCase
         self::assertSame(0, resurrection_replies_new());
     }
 
+    /**
+     * Maintenance task 98: a player pins one post of their own, said in the open, and another takes its place; a reply, a post of a closed place, somebody else's and one that is hidden are
+     * refused. What goes is pinned no more, by its author's hand, staff's or a deletion of the post above it, and what staff put back stays unpinned.
+     */
+    public function testThePinIsOneOfOnesOwnSaidInTheOpenAndGoesWithIt(): void
+    {
+        [$me, $other] = [$this->account('PostsMe'), $this->account('PostsOther')];
+        $pin = static fn (): array => self::pairs('account_pages', 'acctid', 'pinned');
+        [$first, $second] = [self::line($me, 'x'), self::line($me, 'x', 0, 'at-forest')];
+        $theirs = self::line($other, 'x');
+        self::signIn($me);
+        foreach ([[$first, true, 'pinned', false, $first], [$first, true, 'pinned', true, $first], [$second, true, 'pinned', false, $second], [$first, false, 'unpinned', true, $second], [$second, false, 'unpinned', false, 0], [$second, false, 'unpinned', true, 0]] as [$post, $on, $result, $already, $now]) {
+            self::assertSame(['result' => $result, 'status' => 200, 'already' => $already], resurrection_post_pin($post, $on));
+            self::assertSame([[$me, $now]], $pin());
+        }
+        $reply = self::line($me, 'x', $theirs);
+        $this->refused(403, 'not-theirs', static fn (): array => resurrection_post_pin($theirs, true));
+        $this->refused(409, 'not-a-post', static fn (): array => resurrection_post_pin($reply, true));
+        $this->refused(404, 'gone', static fn (): array => resurrection_post_pin(4294967000, true));
+        foreach (self::CLOSED as $section) {
+            // A place where the player may not act has nothing to pin, and where they may it is no post of their page.
+            $answer = resurrection_post_pin(self::line($me, 'x', 0, $section), true);
+            self::assertContains([$answer['result'], $answer['status']], [['place', 409], ['gone', 404], ['not-here', 403]], $section);
+        }
+        self::assertSame([[$me, 0]], $pin());
+        // Taken down by its author.
+        resurrection_post_pin($first, true);
+        self::assertSame('taken', resurrection_post_take_down($first)['result']);
+        self::assertSame([[$me, 0]], $pin());
+        // By staff; and put back it is a post like any other. Another's pin to the same number, which only a hand in the database makes, is no business of theirs.
+        resurrection_post_pin($second, true);
+        $keeper = $this->account('PostsKeeper', ['superuser' => SU_EDIT_COMMENTS]);
+        db_query('INSERT INTO account_pages (acctid,pinned) VALUES (?,?)', true, [$other, $theirs]);
+        $connection = $GLOBALS['dbinfo']['connection'];
+        $connection->beginTransaction();
+        resurrection_posts_remove([$second]);
+        $connection->rollBack();
+        self::assertSame([[$me, $second], [$other, $theirs]], $pin(), 'a deletion undone leaves the pin');
+        self::signIn($keeper);
+        $connection->beginTransaction();
+        resurrection_posts_remove([$second]);
+        $connection->commit();
+        self::assertSame([[$me, 0], [$other, $theirs]], $pin());
+    }
+
+    /**
+     * Maintenance task 98: a player's page is reported with a reason or none, once until staff closed it, and with the reports of posts it counts against the twenty.
+     */
+    public function testAPageIsReportedOnceUntilStaffCloseIt(): void
+    {
+        [$me, $other, $locked] = [$this->account('PostsMe'), $this->account('PostsOther'), $this->account('PostsLocked', ['locked' => 1])];
+        self::signIn($me);
+        self::assertSame(['result' => 'may', 'status' => 200], resurrection_page_reportable($other));
+        self::assertSame(['result' => 'reported', 'status' => 200], resurrection_page_report($other, '  ' . str_repeat('é', 100) . ' '));
+        self::assertSame([[$other, $me, str_repeat('é', 100), 0]], array_map(static fn (array $row): array => [(int)$row['acctid'], (int)$row['reporter'], $row['reason'], (int)$row['closed']], db_query('SELECT * FROM account_page_reports')));
+        foreach ([static fn (): array => resurrection_page_report($other, ''), static fn (): array => resurrection_page_reportable($other)] as $ask) $this->refused(409, 'already', $ask);
+        db_query('UPDATE account_page_reports SET closed=5');
+        self::assertSame('reported', resurrection_page_report($other, '')['result'], 'a page changes: closed, it can be reported again');
+        $this->refused(409, 'self', static fn (): array => resurrection_page_report($me, ''));
+        $this->refused(404, 'gone', static fn (): array => resurrection_page_report(4294967000, ''));
+        $this->refused(400, 'long', static fn (): array => resurrection_page_report($locked, str_repeat('é', 101)));
+        foreach (["a\nb", "\xff"] as $bad) $this->refused(400, 'unreadable', static fn (): array => resurrection_page_report($locked, $bad));
+        // A block either way and a lock change nothing of it.
+        self::blocks($locked, $me);
+        self::assertSame('reported', resurrection_page_report($locked, '')['result']);
+        // Twenty open ones, of posts and of pages together, and no other until one is closed.
+        for ($n = 0; $n < 18; $n++) self::report(1000000 + $n, $me);
+        $third = $this->account('PostsThird');
+        $this->refused(409, 'full', static fn (): array => resurrection_page_report($third, ''));
+        $post = self::line($third, 'x');
+        $this->refused(409, 'full', static fn (): array => resurrection_post_report($post, ''));
+        db_query('UPDATE account_page_reports SET closed=5 WHERE acctid=?', true, [$locked]);
+        self::assertSame('reported', resurrection_page_report($third, '')['result']);
+    }
+
+    /**
+     * Maintenance task 98: the count of a player's posts and the list say the same for every reader, by the one rule and the list of public places; where the player blocks the
+     * reader, nobody's lines are looked for, so that the answer takes no longer for one with many.
+     */
+    public function testAPlayersPageCountsWhatItShows(): void
+    {
+        require_once 'lib/player_page.php';
+        [$me, $author] = [$this->account('PostsMe'), $this->account('PostsAuthor')];
+        $open = [];
+        foreach (['village', 'inn', 'gardens', 'darkhorse', 'motd', 'waiting', 'at-forest', 'at-bank'] as $section) $open[] = self::line($author, 'x', 0, $section);
+        foreach ([...self::CLOSED, 'nowhere'] as $section) self::line($author, 'x', 0, $section);
+        $under = self::line($author, 'x', self::line($me, 'x'));
+        $count = static function () use ($author): array {
+            $voice = resurrection_page_voice($author);
+            $pinned = resurrection_page_pinned($author, $voice);
+            $count = resurrection_page_count($voice);
+            return [$voice, $count, array_map('intval', array_column(resurrection_page_list($voice, $pinned, 1, $count)['rows'], 'commentid'))];
+        };
+        self::signIn($me);
+        self::assertSame([$author, count($open), array_reverse($open)], $count());
+        self::assertSame([$under => true], [$under => resurrection_page_there($author, [$under]) === []], 'a reply is not among them');
+        // Pinned, it stands first, once.
+        db_query('INSERT INTO account_pages (acctid,pinned) VALUES (?,?)', true, [$author, $open[1]]);
+        self::assertSame([$author, count($open), [$open[1], ...array_values(array_diff(array_reverse($open), [$open[1]]))]], $count());
+        self::blocks($me, $author);
+        self::assertSame([$author, 0, []], $count(), 'one the reader blocks');
+        db_query('DELETE FROM account_blocks');
+        self::blocks($author, $me);
+        self::assertSame([RESURRECTION_PAGE_NOBODY, 0, []], $count(), 'one who blocks the reader');
+        self::assertSame([], resurrection_page_there($author, $open));
+        db_query('DELETE FROM account_blocks');
+        self::set($author, 'locked', 1);
+        self::assertSame([$author, 0, []], $count(), 'a locked one');
+        self::signIn($author);
+        self::assertSame(0, $count()[1]);
+    }
+
     public function testADeletedCharacterTakesWhatTheySaidAndDidInTheDeletionsTransaction(): void
     {
         [$gone, $other, $third] = [$this->account('PostsGone'), $this->account('PostsOther'), $this->account('PostsThird')];
@@ -1140,7 +1260,9 @@ final class PostsTest extends TestCase
         foreach ([$gone, $other] as $who) {
             db_query('INSERT INTO commentary_taken (author,postdate) VALUES (?,NOW())', true, [$who]);
             db_query('INSERT INTO account_feed (acctid,repliesseen) VALUES (?,7)', true, [$who]);
+            db_query("INSERT INTO account_pages (acctid,motto,pinned) VALUES (?,'x',?)", true, [$who, $who === $gone ? $post : $otherPost]);
         }
+        foreach ([[$gone, $other], [$other, $gone], [$other, $third]] as [$page, $who]) db_query('INSERT INTO account_page_reports (acctid,reporter,reportdate) VALUES (?,?,NOW())', true, [$page, $who]);
         $record = $this->kept(['commentid' => 77, 'author' => $gone]);
         $was = $this->everything();
         $connection = $GLOBALS['dbinfo']['connection'];
@@ -1158,6 +1280,8 @@ final class PostsTest extends TestCase
         self::assertSame([[$other, $third]], self::pairs('account_blocks', 'blocker', 'blocked'));
         self::assertSame([(string)$other], array_map('strval', array_column(db_query('SELECT author FROM commentary_taken'), 'author')));
         self::assertSame([[$other, 7]], self::pairs('account_feed', 'acctid', 'repliesseen'));
+        // What stood on their page, and the reports of it and theirs (Maintenance task 98).
+        self::assertSame([[[$other, $otherPost]], [[$other, $third]]], [self::pairs('account_pages', 'acctid', 'pinned'), self::pairs('account_page_reports', 'acctid', 'reporter')]);
         $kept = db_query('SELECT commentid,author,comment FROM moderatedcomments WHERE modid=?', true, [$record])[0];
         self::assertSame([77, $gone, 'Deleted character'], [(int)$kept['commentid'], (int)$kept['author'], CommentSnapshot::read($kept['comment'])['name']]);
     }
@@ -1179,6 +1303,9 @@ final class PostsTest extends TestCase
         self::report($post, $nobody);
         foreach ([[$one, $two], [$one, $nobody], [$nobody, $one]] as [$a, $b]) { self::follows($a, $b); self::blocks($a, $b); }
         foreach ([$one, $nobody] as $who) db_query('INSERT INTO account_feed (acctid,repliesseen) VALUES (?,7)', true, [$who]);
+        // Pages of one who is there, pinned to what is, of one whose pin is to nothing, and of one who is gone; and reports either way.
+        foreach ([[$one, $post], [$two, $base + 9], [$nobody, 0]] as [$who, $pin]) db_query("INSERT INTO account_pages (acctid,motto,pinned) VALUES (?,'x',?)", true, [$who, $pin]);
+        foreach ([[$one, $two], [$one, $nobody], [$nobody, $one]] as [$a, $b]) db_query('INSERT INTO account_page_reports (acctid,reporter,reportdate) VALUES (?,?,NOW())', true, [$a, $b]);
         foreach ([0, 3599, 3600, 7200] as $ago) db_query('INSERT INTO commentary_taken (author,postdate) VALUES (?,?)', true, [$ago + 1, date('Y-m-d H:i:s', $now - $ago)]);
         $logs = array_slice($this->everything(), -3);
         foreach (['once', 'twice'] as $time) {
@@ -1189,6 +1316,7 @@ final class PostsTest extends TestCase
             self::assertSame([[$one, $two]], self::pairs('account_follows', 'follower', 'followed'), $time);
             self::assertSame([[$one, $two]], self::pairs('account_blocks', 'blocker', 'blocked'), $time);
             self::assertSame([[$one, 7]], self::pairs('account_feed', 'acctid', 'repliesseen'), $time);
+            self::assertSame([[[$one, $post], [$two, 0]], [[$one, $two]]], [self::pairs('account_pages', 'acctid', 'pinned'), self::pairs('account_page_reports', 'acctid', 'reporter')], $time);
             self::assertSame([1, 3600], array_map('intval', array_column(db_query('SELECT author FROM commentary_taken ORDER BY author'), 'author')), $time);
         }
         self::assertSame($logs, array_slice($this->everything(), -3), 'no line in any log');

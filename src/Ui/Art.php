@@ -81,6 +81,20 @@ final class Art
         'board' => "The Crier's Board", 'hats' => "Deimos' Haberdashery",
     ];
 
+    /**
+     * The banners of a player's page (maintenance task 98, lib/player_page.php): every scene but the fallback, in the order they are offered, each with its English
+     * name there and how it is earned: '' for everybody, 'dragon' with a dragon kill, 'lodge' for the Hunter's Lodge's members. The first is the one of
+     * a player who never chose.
+     */
+    public const array BANNERS = [
+        'village' => ['The Village', ''], 'forest' => ['The Forest', ''], 'inn' => ['The Inn', ''], 'gardens' => ['The Gardens', ''], 'road' => ['The Road', ''],
+        'fields' => ['The Fields', ''], 'stables' => ['The Stables', ''], 'train' => ['The Training Yard', ''], 'board' => ["The Crier's Board", ''], 'bank' => ['Ye Olde Bank', ''],
+        'weapons' => ["MightyE's Weaponry", ''], 'armor' => ['Pegasus Armor', ''], 'healer' => ["The Healer's Hut", ''], 'mercenarycamp' => ['The Mercenary Camp', ''],
+        'gypsy' => ["The Gypsy's Tent", ''], 'clan' => ['The Clan Halls', ''], 'gallery' => ["Thornquill's Gallery", ''], 'hats' => ["Deimos' Haberdashery", ''],
+        'travel' => ['The Castle Gate', ''], 'graveyard' => ['The Graveyard', ''], 'shades' => ['The Shades', ''],
+        'dragon' => ["The Dragon's Cave", 'dragon'], 'rock' => ['The Curious Looking Rock', 'dragon'], 'lodge' => ["The Hunter's Lodge", 'lodge'],
+    ];
+
     /** The scenes a game setting names: scene => setting. */
     public const array NAME_SETTINGS = ['village' => 'villagename', 'inn' => 'innname'];
 
@@ -176,6 +190,16 @@ final class Art
         $src = self::file('scenes', $scene);
         if ($src === null || trim($alt) === '') { return null; }
         return ['src' => $src, 'alt' => $alt, 'width' => self::SCENE_SIZE[0], 'height' => self::SCENE_SIZE[1]];
+    }
+
+    /**
+     * A banner's picture (BANNERS), the first one's for a name that is none; null when the file is missing. It is decoration, so it has no alt text here.
+     * @return array{src: string, width: int, height: int}|null
+     */
+    public static function banner(string $name): ?array
+    {
+        $src = self::file('scenes', isset(self::BANNERS[$name]) ? $name : (string)array_key_first(self::BANNERS));
+        return $src === null ? null : ['src' => $src, 'width' => self::SCENE_SIZE[0], 'height' => self::SCENE_SIZE[1]];
     }
 
     /**

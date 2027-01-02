@@ -17,12 +17,25 @@ check_su_access(SU_EDIT_COMMENTS);
 superusernav();
 
 try {
-	$op = \Resurrection\Http\Input::choice($_GET, 'op', ['', 'block', 'unblock'], '');
+	$op = \Resurrection\Http\Input::choice($_GET, 'op', ['', 'block', 'unblock', 'mottos', 'blockmotto', 'unblockmotto', 'clearlinks'], '');
 	$userid = \Resurrection\Http\Input::integer($_GET, 'userid', 0, 1);
-	if ($userid > RESURRECTION_ADMIN_MAX_ID || ($op !== '' && $userid === 0)) throw new InvalidArgumentException('Invalid account.');
+	if ($userid > RESURRECTION_ADMIN_MAX_ID || (!in_array($op, ['', 'mottos'], true) && $userid === 0)) throw new InvalidArgumentException('Invalid account.');
 } catch (InvalidArgumentException $error) {
+	// Mottos and Links has its own (maintenance task 98).
+	if (is_string($_GET['op'] ?? null) && isset(RESURRECTION_MOTTO_ACTS[$_GET['op']])) resurrection_refuse_page(400, 'Invalid profile request.', 'Not Now', "That isn't a profile this page can change. Nothing was changed.", RESURRECTION_MOTTOS_WAY);
 	// In the game's frame with the way back to the bios (Phase 6 task 27, no dead ends).
 	resurrection_refuse_page(400, 'Invalid bio request.', 'Not Now', "That isn't a bio this page can change. Nothing was changed.", ['Back to Bios', 'bios.php']);
+}
+// Mottos and Links, what players put on their page beside their own words: the gallery's until maintenance task 98, with the same rows, questions and letters.
+if (isset(RESURRECTION_MOTTO_ACTS[$op])) {
+	resurrection_done_note_keep(resurrection_motto_moderate($op, $userid));
+	resurrection_done_go(RESURRECTION_MOTTOS_WAY[1]);
+}
+if ($op === 'mottos') {
+	page_header("Mottos and Links");
+	resurrection_staff_way_out('bios.php', (string)translate_inline('Bios'));
+	rawoutput(resurrection_mottos_page());
+	page_footer();
 }
 // 1.1.2 blocked and unblocked on these GET links, mailing before an unchecked UPDATE. Only the protected
 // POST forms below act; the notice and the account write now commit together. The answer is this page again, by a 303, with

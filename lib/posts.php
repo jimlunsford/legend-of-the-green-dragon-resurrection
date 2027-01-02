@@ -39,6 +39,9 @@ const RESURRECTION_REPORT_REASON = 100;
 /** The feed itself (lib/feed.php), where a place's section stands for a place: the name of its form, its grants and its tokens. No line is said there. */
 const RESURRECTION_FEED = '__feed__';
 
+/** And a player's page (lib/player_page.php, maintenance task 98), whose posts are the feed's too. */
+const RESURRECTION_PLAYER_PAGE = '__page__';
+
 /** Where a block hides lines, a condition on a line (c): everywhere but in Staff Chat and a petition's notes, where the staff work together. */
 const RESURRECTION_POST_BLOCKS = "c.section<>'superuser' AND c.section NOT REGEXP '^pet-[0-9]+$'";
 
@@ -143,11 +146,11 @@ const RESURRECTION_PUBLIC_MODULE_PLACES = ['darkhorse', 'village-Human', 'villag
 
 /**
  * Whether a section is one of the game's closed places, which no module can open: Staff Chat, the Shades, the Rock, the Hunter's Lodge, a
- * clan's and a petition's; and the feed's own name, which is no place. Read as the database compares a section, in capitals or not; what a module calls by a clan's or a petition's name
+ * clan's and a petition's; and the feed's own name and a player's page's, which are no places. Read as the database compares a section, in capitals or not; what a module calls by a clan's or a petition's name
  * is that one's too, as Moderation has it (resurrection_comment_theirs()).
  */
 function resurrection_closed_place(string $section): bool {
-    return preg_match('/\A(?:superuser|shade|veterans|hunterlodge|__feed__|(?:clan|pet)-.*)\z/is', $section) === 1;
+    return preg_match('/\A(?:superuser|shade|veterans|hunterlodge|__feed__|__page__|(?:clan|pet)-.*)\z/is', $section) === 1;
 }
 
 /**
@@ -495,8 +498,13 @@ function resurrection_post_unreportable(array $line, int $uid): ?array {
     if ((int)$line['author'] === $uid) return resurrection_post_refusal(409, 'own');
     if ((int)$line['author'] === 0) return resurrection_post_refusal(409, 'game');
     if (db_query('SELECT commentid FROM ' . db_prefix('commentary_reports') . ' WHERE commentid=? AND reporter=?', true, [(int)$line['commentid'], $uid]) !== []) return resurrection_post_refusal(409, 'already');
-    if ((int)db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('commentary_reports') . ' WHERE reporter=? AND closed=0', true, [$uid])[0]['n'] >= RESURRECTION_REPORTS) return resurrection_post_refusal(409, 'full');
-    return null;
+    return resurrection_reports_waiting($uid) >= RESURRECTION_REPORTS ? resurrection_post_refusal(409, 'full') : null;
+}
+
+/** How many open reports a player holds, of lines and of players' pages together. */
+function resurrection_reports_waiting(int $uid): int {
+    $open = static fn (string $table): int => (int)db_query('SELECT COUNT(*) AS n FROM ' . db_prefix($table) . ' WHERE reporter=? AND closed=0', true, [$uid])[0]['n'];
+    return $open('commentary_reports') + $open('account_page_reports');
 }
 
 /**
@@ -517,6 +525,78 @@ function resurrection_post_reportable(int $id): array {
  */
 function resurrection_post_takable(int $id): array {
     return resurrection_post_act($id, static fn (array $line, array $user): array => (int)$line['author'] === (int)$user['acctid'] ? ['result' => 'may', 'status' => 200, 'line' => $line] : resurrection_post_refusal(403, 'not-theirs'), true);
+}
+
+/**
+ * The signed-in player pins a post of their own to their page, or takes it off there (maintenance task 98, lib/player_page.php): one is pinned at a time, and
+ * another takes its place. Only a post said at a public place can be, and one that goes is pinned no more (resurrection_posts_unpin()).
+ *
+ * ['result' => 'pinned' or 'unpinned', 'already'], or, with nothing changed: 'gone' (404), 'not-theirs' (403), 'not-a-post', a reply, and 'place', one said at a
+ * closed place (409).
+ *
+ * @return array<string, mixed>
+ */
+function resurrection_post_pin(int $id, bool $pin): array {
+    return resurrection_post_act($id, static function (array $line, array $user, bool $public) use ($id, $pin): array {
+        $uid = (int)$user['acctid'];
+        if ((int)$line['author'] !== $uid) return resurrection_post_refusal(403, 'not-theirs');
+        if ((int)$line['parent'] !== 0) return resurrection_post_refusal(409, 'not-a-post');
+        if (!$public) return resurrection_post_refusal(409, 'place');
+        $pinned = (int)(db_query('SELECT pinned FROM ' . db_prefix('account_pages') . ' WHERE acctid=?', true, [$uid])[0]['pinned'] ?? 0) === $id;
+        if ($pin && !$pinned) db_query('INSERT INTO ' . db_prefix('account_pages') . ' (acctid,pinned) VALUES (?,?) ON DUPLICATE KEY UPDATE pinned=VALUES(pinned)', true, [$uid, $id]);
+        if (!$pin && $pinned) db_query('UPDATE ' . db_prefix('account_pages') . ' SET pinned=0 WHERE acctid=?', true, [$uid]);
+        return ['result' => $pin ? 'pinned' : 'unpinned', 'status' => 200, 'already' => $pin === $pinned];
+    });
+}
+
+/**
+ * These lines go, by whoever's hand, so none of them is pinned any more: before they are deleted, in the same transaction.
+ *
+ * @param list<int> $ids
+ */
+function resurrection_posts_unpin(array $ids): void {
+    resurrection_posts_by_number('UPDATE ' . db_prefix('account_pages') . ' AS p JOIN ' . db_prefix('commentary') . ' AS c ON c.author=p.acctid AND c.commentid=p.pinned SET p.pinned=0', 'c.commentid', $ids);
+}
+
+/**
+ * The signed-in player reports another's page, with a reason or none (maintenance task 98). One open report to a reporter and a page; once staff closed it the page can be
+ * reported again, since it changes. It is the same for a player who blocks them and for a locked one, whose pages they see too.
+ *
+ * ['result' => 'reported'], or, with nothing changed: 'unreadable' and 'long' (400), 'gone', no such player (404), 'self', 'already' and 'full', past their 20th
+ * open report (409).
+ *
+ * @return array<string, mixed>
+ */
+function resurrection_page_report(int $id, string $reason): array {
+    $reason = trim($reason);
+    $refused = resurrection_post_unreadable($reason);
+    if ($refused !== null) return $refused;
+    if (mb_strlen($reason, 'UTF-8') > RESURRECTION_REPORT_REASON) return resurrection_post_refusal(400, 'long');
+    return resurrection_account_act($id, static function (array $other, int $uid) use ($id, $reason): array {
+        $refused = resurrection_page_unreportable($id, $uid);
+        if ($refused !== null) return $refused;
+        db_query('INSERT INTO ' . db_prefix('account_page_reports') . ' (acctid,reporter,reason,reportdate,closed) VALUES (?,?,?,?,0)', true, [$id, $uid, $reason, date('Y-m-d H:i:s')]);
+        return ['result' => 'reported', 'status' => 200];
+    });
+}
+
+/**
+ * Why the player can't report this page, or null.
+ *
+ * @return array{result: string, status: int, wait?: int}|null
+ */
+function resurrection_page_unreportable(int $id, int $uid): ?array {
+    if (db_query('SELECT reportid FROM ' . db_prefix('account_page_reports') . ' WHERE acctid=? AND reporter=? AND closed=0', true, [$id, $uid]) !== []) return resurrection_post_refusal(409, 'already');
+    return resurrection_reports_waiting($uid) >= RESURRECTION_REPORTS ? resurrection_post_refusal(409, 'full') : null;
+}
+
+/**
+ * Whether the signed-in player can report a page, for the page that asks for the reason: ['result' => 'may'], or what resurrection_page_report() would refuse.
+ *
+ * @return array<string, mixed>
+ */
+function resurrection_page_reportable(int $id): array {
+    return resurrection_account_act($id, static fn (array $other, int $uid): array => resurrection_page_unreportable($id, $uid) ?? ['result' => 'may', 'status' => 200]);
 }
 
 /**
@@ -543,8 +623,8 @@ function resurrection_account_act(int $id, callable $work): array {
  * The signed-in player follows another, or stops. It is one-way and at once, and nobody is told.
  *
  * ['result' => 'followed', 'name', 'already'] or ['result' => 'unfollowed', 'name'], or, with nothing changed: 'self' (409), 'gone' (404), a
- * player who isn't there, or to follow one who is locked or in a block with them, either way, and 'full', past the 500th (409). To stop is
- * answered alike for every player there is, followed or not: a block took the follow away, and the answer doesn't tell it from a lock.
+ * player who isn't there, or to follow one who is locked or whom they block, and 'full', past the 500th (409). Where the other blocks them, both are answered as with
+ * anybody, and to stop is answered alike for every player there is, followed or not: a block took the follow away, and no answer tells.
  *
  * The board's is criersboard_follow().
  *
@@ -556,7 +636,9 @@ function resurrection_follow(int $id, bool $follow): array {
             db_query('DELETE FROM ' . db_prefix('account_follows') . ' WHERE follower=? AND followed=?', true, [$uid, $id]);
             return ['result' => 'unfollowed', 'status' => 200, 'name' => (string)$other['name']];
         }
-        if ((int)$other['locked'] !== 0 || db_query('SELECT blocker FROM ' . db_prefix('account_blocks') . ' WHERE (blocker=? AND blocked=?) OR (blocker=? AND blocked=?)', true, [$uid, $id, $id, $uid]) !== []) {
+        // Only the player's own block is in the way. Where the other blocks them it is as with anybody (maintenance task 98; refused as a locked account until then): the
+        // button stands on that player's page, and a refusal there would tell of the block. Nothing of theirs shows for it (RESURRECTION_POST_BLOCKS).
+        if ((int)$other['locked'] !== 0 || db_query('SELECT blocker FROM ' . db_prefix('account_blocks') . ' WHERE blocker=? AND blocked=?', true, [$uid, $id]) !== []) {
             return resurrection_post_refusal(404, 'gone');
         }
         $already = db_query('SELECT followed FROM ' . db_prefix('account_follows') . ' WHERE follower=? AND followed=?', true, [$uid, $id]) !== [];
@@ -600,6 +682,12 @@ function resurrection_blocks(int $id): bool {
     return !empty($session['loggedin']) && db_query('SELECT blocked FROM ' . db_prefix('account_blocks') . ' WHERE blocker=? AND blocked=?', true, [(int)$session['user']['acctid'], $id]) !== [];
 }
 
+/** Whether the signed-in player follows another: theirs alone to know (maintenance task 98, a player's page). */
+function resurrection_follows(int $id): bool {
+    global $session;
+    return !empty($session['loggedin']) && db_query('SELECT followed FROM ' . db_prefix('account_follows') . ' WHERE follower=? AND followed=?', true, [(int)$session['user']['acctid'], $id]) !== [];
+}
+
 /**
  * How many players one follows and how many follow them, without the locked: two numbers, all that anybody else ever sees of it. The board's
  * is criersboard_counts().
@@ -637,6 +725,8 @@ function resurrection_replies_read(int $reply): void {
     $uid = resurrection_posts_reader()[0];
     if ($uid < 1 || $reply < 1) return;
     db_query('INSERT INTO ' . db_prefix('account_feed') . ' (acctid,repliesseen) VALUES (?,?) ON DUPLICATE KEY UPDATE repliesseen=GREATEST(repliesseen,?)', true, [$uid, $reply, $reply]);
+    // This page asks again how many are new (resurrection_feed_new(), lib/pageparts.php).
+    unset($GLOBALS['resurrection_feed_new']);
 }
 
 /**
@@ -680,11 +770,12 @@ function resurrection_posts_by_number(string $statement, string $column, array $
 }
 
 /**
- * These lines go, each with its likes and its reports.
+ * These lines go, each with its likes and its reports, and with what pinned it.
  *
  * @param list<int> $ids
  */
 function resurrection_posts_remove(array $ids): void {
+    resurrection_posts_unpin($ids);
     resurrection_posts_by_number('DELETE FROM ' . db_prefix('commentary_likes'), 'commentid', $ids);
     resurrection_posts_by_number('DELETE FROM ' . db_prefix('commentary_reports'), 'commentid', $ids);
     resurrection_posts_by_number('DELETE FROM ' . db_prefix('commentary'), 'commentid', $ids);
@@ -693,7 +784,7 @@ function resurrection_posts_remove(array $ids): void {
 /**
  * What a deleted character said and did, in the deletion's transaction (char_cleanup(), lib/charcleanup.php): their lines, every reply to a
  * post of theirs, the likes and the reports on all of these, their own likes and reports, their follows and blocks both ways, the times
- * of what they took down, and the last reply they had seen. The record of deleted lines is the staff's and stays. The board's is criersboard_delete_author().
+ * of what they took down, the last reply they had seen, what they put on their page and the reports of it and by them (maintenance task 98). The record of deleted lines is the staff's and stays. The board's is criersboard_delete_author().
  */
 function resurrection_posts_of_deleted(int $acctid): void {
     if ($acctid < 1) return;
@@ -708,6 +799,9 @@ function resurrection_posts_of_deleted(int $acctid): void {
     db_query('DELETE FROM ' . db_prefix('commentary_reports') . ' WHERE reporter=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('commentary_taken') . ' WHERE author=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_feed') . ' WHERE acctid=?', true, [$acctid]);
+    db_query('DELETE FROM ' . db_prefix('account_pages') . ' WHERE acctid=?', true, [$acctid]);
+    db_query('DELETE FROM ' . db_prefix('account_page_reports') . ' WHERE acctid=?', true, [$acctid]);
+    db_query('DELETE FROM ' . db_prefix('account_page_reports') . ' WHERE reporter=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_follows') . ' WHERE follower=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_follows') . ' WHERE followed=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_blocks') . ' WHERE blocker=?', true, [$acctid]);
@@ -718,7 +812,8 @@ function resurrection_posts_of_deleted(int $acctid): void {
  * Daily maintenance (lib/newday/newday_runonce.php), once what is old has gone: what hangs on nothing goes.
  * - A reply whose post, and a like or a report whose line, is neither in the talk nor in the record (by its commentid): what staff deleted can
  *   still come back, and what hangs on it with it.
- * - A like, a report, a follow or a block of an account that is gone, and what one had seen of the replies to it.
+ * - A like, a report, a follow or a block of an account that is gone, what one had seen of the replies to it, and what stood on its page and was reported of it.
+ * - A pin to a post that isn't there: one deleted at a place whose talk isn't kept any more.
  * - The times of lines taken down that no window of the limit reaches (resurrection_bounded_settings()).
  * Each is found by a plain read and deleted by its number, so that the talk isn't locked while it is looked through. The board's is criersboard_sweep().
  */
@@ -730,9 +825,12 @@ function resurrection_posts_sweep(?int $now = null): void {
         resurrection_posts_by_number('DELETE FROM ' . db_prefix($table), 'commentid', $numbers('SELECT DISTINCT x.commentid AS n FROM ' . db_prefix($table) . ' AS x LEFT JOIN ' . db_prefix('commentary')
             . ' AS c ON c.commentid=x.commentid LEFT JOIN ' . db_prefix('moderatedcomments') . ' AS d ON d.commentid=x.commentid WHERE c.commentid IS NULL AND d.modid IS NULL ORDER BY n'));
     }
-    foreach ([['commentary_likes', 'acctid'], ['commentary_reports', 'reporter'], ['account_follows', 'follower'], ['account_follows', 'followed'], ['account_blocks', 'blocker'], ['account_blocks', 'blocked'], ['account_feed', 'acctid']] as [$table, $column]) {
+    foreach ([['commentary_likes', 'acctid'], ['commentary_reports', 'reporter'], ['account_follows', 'follower'], ['account_follows', 'followed'], ['account_blocks', 'blocker'], ['account_blocks', 'blocked'], ['account_feed', 'acctid'],
+        ['account_pages', 'acctid'], ['account_page_reports', 'acctid'], ['account_page_reports', 'reporter']] as [$table, $column]) {
         resurrection_posts_by_number('DELETE FROM ' . db_prefix($table), $column, $numbers('SELECT DISTINCT x.' . $column . ' AS n FROM ' . db_prefix($table) . ' AS x LEFT JOIN ' . db_prefix('accounts')
             . ' AS a ON a.acctid=x.' . $column . ' WHERE a.acctid IS NULL ORDER BY n'));
     }
+    resurrection_posts_by_number('UPDATE ' . db_prefix('account_pages') . ' AS x LEFT JOIN ' . db_prefix('commentary') . ' AS c ON c.commentid=x.pinned SET x.pinned=CASE WHEN c.commentid IS NULL THEN 0 ELSE x.pinned END', 'x.acctid', $numbers('SELECT x.acctid AS n FROM ' . db_prefix('account_pages') . ' AS x LEFT JOIN ' . db_prefix('commentary')
+        . ' AS c ON c.commentid=x.pinned WHERE x.pinned<>0 AND c.commentid IS NULL ORDER BY n'));
     db_query('DELETE FROM ' . db_prefix('commentary_taken') . ' WHERE postdate<=?', true, [date('Y-m-d H:i:s', ($now ?? time()) - resurrection_bounded_settings()['comment_post_window'][1])]);
 }
