@@ -369,8 +369,10 @@ class PublicHostingListsTests(unittest.TestCase):
     def test_the_staff_guide_names_each_page_with_its_section_and_flag(self):
         shell = read('lib/staff_shell.php')
         entries = {label: (head, address, flag) for head, label, address, flag in
-                   re.findall(r"^\s+'\w+' => \['(\w*)', '([^']+)', '([^']+)', (SU_\w+|0)\],", shell, re.M)}
+                   re.findall(r"^\s+'\w+' => \['(\w*)', '([^']+)', '([^']+)', (SU_\w+|0)(?: \| SU_\w+)?\],", shell, re.M)}
         self.assertIn('Accounts', entries)
+        # One entry opens for either of two flags since maintenance task 99: Moderation, by its first, and by the second its tab Record, a row of its own below.
+        self.assertEqual([('Moderation', 'SU_EDIT_COMMENTS', 'SU_AUDIT_MODERATION')], re.findall(r"'Players', '(\w+)', '[^']+', (SU_\w+) \| (SU_\w+)\],", shell))
         editor = read('lib/user_editor.php')
         labels = {flag: label.replace("\\'", "'") for flag, label in
                   re.findall(r"(SU_\w+) => '((?:[^'\\]|\\.)*)'", editor)}
@@ -382,7 +384,7 @@ class PublicHostingListsTests(unittest.TestCase):
             flag = previous if flag == 'the same' else flag
             previous = flag
             bare = re.sub(r'\s*\([^)]*\)', '', pages)
-            # An entry with "and" in its own name (Mottos and Links, maintenance task 98) is one entry.
+            # An entry with "and" in its own name (Mottos and Links, from maintenance task 98 to 99) is one entry.
             joined = [name for name in entries if ' and ' in name and name in bare]
             for name in joined:
                 bare = bare.replace(name, '')
@@ -397,6 +399,7 @@ class PublicHostingListsTests(unittest.TestCase):
                     if f'(`{address}`)' not in pages:
                         self.assertNotIn(f'{name} (`', pages)
                     seen.add(name)
+        self.assertEqual([['Players', 'Record (`moderate.php?op=audit`), a tab of Moderation', labels['SU_AUDIT_MODERATION']]], [row[:3] for row in table_rows(guide) if 'op=audit`' in row[1]])
         # Every entry with a page is in the guide, except Loot (no loot editor ships) and the two ends.
         self.assertEqual(sorted(set(entries) - {'Staff Home', 'Back to the Game', 'Loot'}), sorted(seen))
         # The labels the guide names for flags beyond a page are the flag editor's own.
@@ -424,7 +427,7 @@ class PublicHostingListsTests(unittest.TestCase):
         for table in ['accounts', 'accounts_output', 'commentary', 'moderatedcomments', 'mail', 'petitions', 'debuglog',
                       'gamelog', 'faillog', 'account_mail_log', 'account_tokens', 'referers', 'news', 'bans',
                       'pollresults', 'module_userprefs', 'commentary_likes', 'commentary_reports', 'commentary_taken', 'account_follows',
-                      'account_blocks', 'account_feed', 'account_pages', 'account_page_reports']:
+                      'account_blocks', 'account_feed', 'account_pages', 'account_page_reports', 'moderatedpages']:
             self.assertIn(table, named)
         self.assertIn('section 7, "What deleting a character removes"', flat(data))
         self.assertIn('not legal advice', flat(data))

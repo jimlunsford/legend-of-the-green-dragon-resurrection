@@ -94,9 +94,9 @@ final class OutputBufferingTest extends TestCase
                 if (is_array($token) && $token[0] === T_INLINE_HTML) { $printing[] = $file . ':' . $token[2] . ' ' . json_encode($token[1]); }
             }
         }
-        // The line is 1524 since maintenance task 97 gave commentary one more column and its key, and account_feed its table (1517 from task 95, 1493 from Phase 6 task 3, which put the
+        // The line is 1531 since maintenance task 99 gave moderatedcomments two more columns (1524 since task 97 gave commentary one more column and its key, and account_feed its table, 1517 from task 95, 1493 from Phase 6 task 3, which put the
         // internal-file guard, S2, on line 2 of every file under lib/).
-        self::assertSame(['lib/all_tables.php:1524 "\n"'], $printing);
+        self::assertSame(['lib/all_tables.php:1531 "\n"'], $printing);
     }
 
     /**

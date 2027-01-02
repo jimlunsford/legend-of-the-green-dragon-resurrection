@@ -1,15 +1,16 @@
-"""Moderation, its record, the bios, the mottos and links, and the Crier's Board's two pages for staff over HTTP (maintenance task 76;
-docs/history/maintenance/MAINT76-20261228.md).
+"""Moderation, its record, what players put on their own page, and the Crier's Board's two pages for staff over HTTP (maintenance task 76;
+docs/history/maintenance/MAINT76-20261228.md). Moderation is one page with four tabs since maintenance task 99: the talk is Everything Said, and what were Bios and
+Mottos and Links are Players' Pages. What is new in it is in test_staffs_side_http.py.
 
 - The places: what each flag is offered under "Where", and that a place it is not offered is refused, whether the choice asks for it or an
   address does.
-- What a press does and says: deleting, with a ban and without, putting back, blocking and unblocking, taking down and keeping, each back
-  on the page it was made on by a 303, whatever is gone, changed or refused meanwhile.
+- What a press does and says: taking down, with a ban and without, putting back, stopping somebody's motto or words and letting them write again, and the board's own
+  taking down and keeping, each back on the page it was made on by a 303, whatever is gone, changed or refused meanwhile.
 - The ways back from a player's page, a paper since maintenance task 98: to the place and the page of it that was left, or to the account with its petition.
-- The hooks of the list; the lists of Moderation and of The Crier's Board byte for byte as they were at 1eab5f5 (tests/fixtures/rows-1eab5f5.json), and the talk
-  of every other page as maintenance task 96 drew it (tests/fixtures/talk-maintenance-96.json).
+- The hooks of the list; the lists of Everything Said and of The Crier's Board byte for byte as they were at 1eab5f5 (tests/fixtures/rows-1eab5f5.json), and the talk
+  of every other page as maintenance task 96 drew it (tests/fixtures/talk-maintenance-96.json), but for a moderator's press in a post's dots.
 - The pages in an older template and in the safe frame.
-- Deleting a line asks for the place it was said in, from Moderation and by a post's "Delete" on any page; the record opens for its own flag alone; and a
+- Taking a line down asks for the place it was said in, from Moderation and by a post's "Take It Down" on any page; the record opens for its own flag alone; and a
   ban by a staff member with a long name (maintenance task 89).
 
 The fixtures are test_fight_page_http.py's: its players, its pinned clock and its tree. A module of this file's adds a place, writes down the
@@ -51,7 +52,7 @@ function NAME_dohook($hook,$args){
 """
 MEGA, PETITIONS, COMMENTS, ACCOUNTS, CONFIG, CLANS, AUDIT, GAMEMASTER = 1, 8, 16, 64, 128, 16384, 131072, 67108864
 SIZE = 25
-REASON = "Banned for 3 days for comments that broke the game's rules."
+REASON = "It broke the game's rules."
 BLOCKED = '`iBlocked for inappropriate usage`i'
 FAR = '9999-12-31 23:59:59'
 GAME = [('village', 'Degolburg Square'), ('superuser', 'Staff Chat'), ('shade', 'Land of the Shades'), ('grassyfield', 'Grassy Field'), ('inn', "The Boar's Head Inn"), ('motd', 'MotD'),
@@ -61,6 +62,9 @@ GAME = [('village', 'Degolburg Square'), ('superuser', 'Staff Chat'), ('shade', 
         ('at-mercenaries', 'Mercenary Camp')]
 BOARD = 'runmodule.php?module=criersboard&op=staff'
 BOARD_RECORD = BOARD + 'audit'
+SAID = 'moderate.php?op=said'
+PAGES = 'moderate.php?op=pages'
+THE_RECORD = 'moderate.php?op=audit'
 MOTTOS = 'bios.php?op=mottos'
 LINE = 'New since you were here'
 NOT_YOURS = "That isn't one of the places you moderate. Nothing was changed."
@@ -133,6 +137,55 @@ def rows(body):
     return found
 
 
+def inner(markup, tag, start):
+    """What is between an opening tag at `start` and its own closing one, whatever of its kind is nested in it, and where that ends."""
+    begins = markup.index('>', start) + 1
+    depth = 1
+    for found in re.finditer(rf'<(/?){tag}\b[^>]*>', markup[begins:]):
+        depth += -1 if found[1] else 1
+        if depth == 0:
+            return markup[begins:begins + found.start()], begins + found.end()
+    raise AssertionError(f'<{tag}> is not closed')
+
+
+def items(body, under=None):
+    """The rows of Reported, Players' Pages and the Record, of every list of them or of the one under this heading, each as what it says and what can be done to it:
+    its head, the words said, the parts of a page, the lines under them, who reported it, its buttons and links by their words, its dots by theirs with their addresses, and
+    the box that opens under "Take It Down", open or not."""
+    markup, found, at = content(body), [], 0
+    # A full stop or a comma stands right after what a time or a colour's own element holds.
+    tidy = lambda line: None if line is None else re.sub(r' (?=[.,])', '', line)  # noqa: E731
+    if under is not None:
+        markup = markup[markup.index(f'<h2>{under}</h2>'):]
+        markup = markup[:markup.find('<h2>', 4) if markup.find('<h2>', 4) > 0 else None]
+    for the_list in re.finditer(r"<ul class='rz-modrows'>", markup):
+        inside, _ = inner(markup, 'ul', the_list.start())
+        at = 0
+        while (start := inside.find('<li', at)) >= 0:
+            part, at = inner(inside, 'li', start)
+            dots = re.search(r"<details class='rz-post-more rz-moddots'>.*?<ul class='rz-post-menu'>(.*?)</ul></details>", part, re.S)
+            opens = re.search(r"<details class='rz-modopen'( open)?><summary[^>]*aria-label=\"([^\"]*)\"[^>]*>(.*?)</summary>(.*?)</details>", part, re.S)
+            rest = part.replace(opens[0], '') if opens else part
+            rest = rest.replace(dots[0], '') if dots else rest
+            found.append({'name': one(r"<div class='rz-modhead'><b>(.*?)</b>", part), 'head': tidy(one(r"<div class='rz-modhead'>(.*?)</div><", part + '<')), 'words': tidy(one(r"<p class='rz-modsaid[^']*'>(.*?)</p>", part)),
+                          'parts': {words(name): tidy(words(said)) for name, said in re.findall(r'<dt>(.*?)</dt><dd>(.*?)</dd>', part, re.S)}, 'under': [tidy(words(line)) for line in re.findall(r"<p class='rz-modunder'>(.*?)</p>", part, re.S)],
+                          'why': [words(line) for line in re.findall(r'<li>(.*?)</li>', one_markup(r"<ul class='rz-modwhy'>(.*?)</ul>", part), re.S)], 'picture': '<img ' in part or 'rz-who-none' in part or 'rz-comment-portrait-none' in part,
+                          'acts': ([words(opens[3])] if opens else []) + [words(label) for label in re.findall(r'<button[^>]*>(.*?)</button>', rest, re.S)],
+                          'dots': [(words(label), html.unescape(href)) for href, label in re.findall(r'<a href="([^"]*)">(.*?)</a>', dots[1], re.S)] if dots else None,
+                          'new': "<span class='rz-state'>New</span>" in part, 'open': bool(opens and opens[1]), 'ask': opens[4] if opens else None, 'part': part})
+    return found
+
+
+def one_markup(pattern, markup):
+    found = re.search(pattern, markup, re.S)
+    return found[1] if found else ''
+
+
+def listed(area='', page=0):
+    """The address of a page of a place's talk in Everything Said, 0 the newest."""
+    return SAID + (f'&area={area}&comscroll={page}' if page else f'&area={area}' if area else '')
+
+
 def choice(body, name):
     """A find's choice: ([(group, value, words)], what is chosen)."""
     inside = re.search(rf'<select name="{name}" id="rz-find-{name}">(.*?)</select>', body, re.S)[1]
@@ -202,7 +255,8 @@ class ModerationPagesHttpTests(unittest.TestCase):
         fights.FightPageHttpTests.__dict__['tearDown'](self)
 
     def clear(self):
-        for table in ('commentary', 'moderatedcomments', 'bans', 'clans', 'petitions', 'criersboard', 'criersboard_audit', 'criersboard_blocks', 'criersboard_follows', 'criersboard_pins', 'criersboard_reports', 'account_pages'):
+        for table in ('commentary', 'moderatedcomments', 'bans', 'clans', 'petitions', 'criersboard', 'criersboard_audit', 'criersboard_blocks', 'criersboard_follows', 'criersboard_pins', 'criersboard_reports', 'account_pages', 'account_page_reports', 'commentary_reports',
+                      'moderatedpages'):
             self.query(f'DELETE FROM {table}')
         self.query("UPDATE accounts SET bio='',biotime=NULL WHERE bio>''")
 
@@ -254,7 +308,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
 
     def choose(self, client, area, to=None):
         """The place chosen under "Where" on a page that has just been shown."""
-        return self.go(client, 'moderate.php', {'area': area}, to or ('moderate.php' if area == '' else 'moderate.php?area=' + area), 'Moderation')
+        return self.go(client, SAID, {'area': area}, to or listed(area), 'Moderation')
 
     def assertSmall(self, answer, status, label, address):
         """The small page, in the staff's frame, with its way on: its words."""
@@ -270,7 +324,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
 
     def world(self, *without):
         """All a moderator's press could write, but for the time an account was last seen and what a page keeps of its own."""
-        found = self.stored('commentary', 'moderatedcomments', 'bans', 'debuglog', 'mail', 'accounts', 'module_userprefs', 'criersboard', 'criersboard_audit', 'criersboard_reports', 'clans')
+        found = self.stored('commentary', 'moderatedcomments', 'moderatedpages', 'commentary_reports', 'account_page_reports', 'account_pages', 'bans', 'debuglog', 'mail', 'accounts', 'module_userprefs', 'criersboard', 'criersboard_audit', 'criersboard_reports', 'clans')
         for row in found['accounts']:
             for column in ('laston', 'lasthit', 'gentime', 'gentimecount', 'gensize', 'allowednavs', 'restorepage', *without):
                 row.pop(column, None)
@@ -284,8 +338,8 @@ class ModerationPagesHttpTests(unittest.TestCase):
         return {**self.form(body, address), **{f'comment[{n}]': '1' for n in ids}, **more}
 
     def delete(self, client, area, page, *ids, to=None, **more):
-        """Lines deleted from a page of a place, from the page that shows it, back on it: the page after."""
-        shown = 'moderate.php' + (f'?area={area}&comscroll={page}' if page else f'?area={area}' if area else '')
+        """Lines taken down from a page of a place, from the page that shows it, back on it: the page after."""
+        shown = listed(area, page)
         address = f'moderate.php?op=commentdelete&area={area}&comscroll={page}'
         return self.go(client, address, self.ticks(self.show(client, shown, 'Moderation'), address, *ids, **more), to or shown, 'Moderation')
 
@@ -305,27 +359,28 @@ class ModerationPagesHttpTests(unittest.TestCase):
             with self.subTest(case=case):
                 keeper = self.staff(f'ModePlaces{n}', flags, **fields)
                 self.setting('officermoderate', officers)
-                body = self.show(keeper, 'moderate.php', 'Moderation')
+                body = self.show(keeper, SAID, 'Moderation')
                 self.assertEqual((game + wanted, ['']), choice(body, 'area'))
                 # Each of them opens, chosen, and stays chosen.
                 for _, area, _ in game + wanted:
                     body = self.choose(keeper, area)
                     self.assertEqual([area], choice(body, 'area')[1])
-                    self.show(keeper, 'moderate.php')
+                    self.show(keeper, SAID)
         # A module's place, while it is on; a name with markup is text, and one that could be no place is not offered.
         keeper = self.staff('ModePlacesModule', COMMENTS)
         self.does('places')
         self.query("UPDATE modules SET active=1 WHERE modulename='darkhorse'")
-        offered = choice(self.show(keeper, 'moderate.php'), 'area')[0]
+        offered = choice(self.show(keeper, SAID), 'area')[0]
         self.assertEqual([('Modules', 'darkhorse', 'Dark Horse Tavern'), ('Modules', 'rzfixture', 'The <b>Fixture</b> & Co')], sorted(place for place in offered if place[0] == 'Modules'))
         self.says('darkhorse', self.someone('ModeRider'), 'A horse neighs.')
         self.assertEqual(['A horse neighs.'], said(self.choose(keeper, 'darkhorse')))
         self.query("UPDATE modules SET active=0 WHERE modulename='darkhorse'")
-        body = self.show(keeper, 'moderate.php')
+        body = self.show(keeper, SAID)
         self.assertNotIn('darkhorse', [area for _, area, _ in choice(body, 'area')[0]])
         self.assertEqual(['darkhorse'], [line['place'] for line in lines(body)], 'its talk still stands among every place, by its key')
-        self.allow(keeper.acctid, 'moderate.php?area=darkhorse')
-        self.assertEqual(NOT_YOURS, self.assertSmall(keeper.request('moderate.php?area=darkhorse'), 403, 'Back to Moderation', 'moderate.php'))
+        for address in (listed('darkhorse'), 'moderate.php?area=darkhorse'):
+            self.allow(keeper.acctid, address)
+            self.assertEqual(NOT_YOURS, self.assertSmall(keeper.request(address), 403, 'Back to Moderation', SAID))
 
     def test_a_place_that_is_not_offered_is_refused(self):
         """By the form and by the address, with every flag that lacks it: the small page, 403, and nothing of the place on it."""
@@ -337,31 +392,35 @@ class ModerationPagesHttpTests(unittest.TestCase):
             self.setting('officermoderate', officers)
             for area in (f'clan-{hall}', f'clan-{hall + 5}', 'pet-7', 'darkhorse', 'village-Elf', 'nowhere', '__all__', '0'):
                 with self.subTest(flags=flags, officers=officers, area=area):
-                    for address, fields in ((f'moderate.php?area={area}', None), (f'moderate.php?area={area}&comscroll=1', None), ('moderate.php', {'area': area}), (f'moderate.php?op=commentdelete&area={area}&comscroll=0', {'comment[1]': '1'})):
+                    for address, fields in ((listed(area), None), (listed(area, 1), None), (SAID, {'area': area}), (f'moderate.php?op=commentdelete&area={area}&comscroll=0', {'comment[1]': '1'}),
+                                            # The addresses and the press of the page before maintenance task 99.
+                                            (f'moderate.php?area={area}', None), (f'moderate.php?area={area}&comscroll=1', None), ('moderate.php', {'area': area})):
                         self.allow(keeper.acctid, address)
                         answer = keeper.request(address, fields)
-                        self.assertEqual(NOT_YOURS, self.assertSmall(answer, 403, 'Back to Moderation', 'moderate.php'))
+                        self.assertEqual(NOT_YOURS, self.assertSmall(answer, 403, 'Back to Moderation', SAID))
                         self.assertNotIn('Only for the hall.', answer[2])
                         self.assertNotIn('A note on a petition.', answer[2])
         # The way on works, and what could be no place at all is refused as that.
         self.page(keeper.request(html.unescape(re.search(r'<div class="rz-next"><a href="([^"]+)"', answer[2])[1])), 200, 'Moderation')
-        for address in ('moderate.php?area=in%27n', 'moderate.php?area=' + 'a' * 21, 'moderate.php?area[]=inn', 'moderate.php?area=inn&comscroll=-1', 'moderate.php?area=inn&comscroll=x', 'moderate.php?area=inn%0A'):
-            with self.subTest(address=address):
-                self.allow(keeper.acctid, address)
-                self.assertEqual("That isn't a place this page can show. Nothing was changed.", self.assertSmall(keeper.request(address), 400, 'Back to Moderation', 'moderate.php'))
+        for asked in ('area=in%27n', 'area=' + 'a' * 21, 'area[]=inn', 'area=inn&comscroll=-1', 'area=inn&comscroll=x', 'area=inn%0A'):
+            for address in (SAID + '&' + asked, 'moderate.php?' + asked):
+                with self.subTest(address=address):
+                    self.allow(keeper.acctid, address)
+                    self.assertEqual("That isn't a place this page can show. Nothing was changed.", self.assertSmall(keeper.request(address), 400, 'Back to Moderation', SAID))
         # With the flag it opens, by either way; so does an officer's own, while the setting is on.
         warden = self.staff('ModeWarden', COMMENTS | CLANS)
-        self.show(warden, 'moderate.php')
+        self.show(warden, SAID)
         self.assertEqual(['Only for the hall.'], said(self.choose(warden, f'clan-{hall}')))
-        self.assertEqual(['Only for the hall.'], said(self.show(warden, f'moderate.php?area=clan-{hall}&comscroll=0')))
+        self.assertEqual(['Only for the hall.'], said(self.show(warden, f'{SAID}&area=clan-{hall}&comscroll=0')))
 
     def test_who_is_refused(self):
         """A player and a visitor as before: 403 in plain words from each page, and nobody without the record's flag reads it. Whoever has that
         flag alone reads it since maintenance task 89 (until then the moderation flag was asked for first), and no other page here."""
         player, keeper, reader = self.player('ModePlayer'), self.staff(flags=COMMENTS), self.staff('ModeReader', AUDIT)
         self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
-        for client, addresses in ((player, ('moderate.php', 'moderate.php?op=audit', 'bios.php', MOTTOS, BOARD, BOARD_RECORD)), (keeper, ('moderate.php?op=audit', BOARD_RECORD)),
-                                  (reader, ('moderate.php', 'moderate.php?area=inn', 'moderate.php?op=commentdelete&area=&comscroll=0', 'moderate.php?op=Audit', 'bios.php', MOTTOS, BOARD))):
+        presses = ('moderate.php?op=commentdelete&area=&comscroll=0', 'moderate.php?op=takedown', 'moderate.php?op=keep', 'moderate.php?op=write')
+        for client, addresses in ((player, ('moderate.php', SAID, PAGES, THE_RECORD, THE_RECORD + '&subop=undelete', *presses, 'bios.php', MOTTOS, BOARD, BOARD_RECORD)), (keeper, (THE_RECORD, THE_RECORD + '&subop=undelete', BOARD_RECORD)),
+                                  (reader, ('moderate.php', SAID, PAGES, 'moderate.php?area=inn', listed('inn'), *presses, 'moderate.php?op=Audit', 'bios.php', MOTTOS, BOARD))):
             for address in addresses:
                 for fields in (None, {'area': 'inn'}):
                     with self.subTest(login=client.acctid, address=address, posted=fields is not None):
@@ -369,29 +428,37 @@ class ModerationPagesHttpTests(unittest.TestCase):
                         status, _, body = client.request(address, fields)
                         self.assertEqual((403, 'This action is not authorized.'), (status, body))
         self.show(reader, BOARD_RECORD, "Crier's Board Record")
-        self.show(reader, 'moderate.php?op=audit', 'Moderation Record')
+        self.show(reader, THE_RECORD, 'Moderation')
         visitor = Browser(self.port)
-        for address in ('moderate.php', 'moderate.php?op=audit', 'bios.php'):
+        for address in ('moderate.php', SAID, PAGES, THE_RECORD, 'bios.php'):
             status, headers, body = visitor.request(address)
             self.assertIn(status, (302, 303))
             self.assertNotIn('rz-mrow', body)
+            self.assertNotIn('rz-modtabs', body)
 
     def test_the_choice_answers_with_the_places_address_and_a_reload_shows_it_again(self):
         keeper, author = self.staff(), self.someone('ModeSpeaker')
         self.says('inn', author, 'At the bar.')
         self.says('gardens', author, 'By the hedge.')
-        self.show(keeper, 'moderate.php')
+        self.show(keeper, SAID)
         body = self.choose(keeper, 'inn')
         self.assertEqual((['At the bar.'], [None]), (said(body), [line['place'] for line in lines(body)]), 'on its own page a place is not said again')
-        self.assertEqual({'area': 'inn'}, {name: value for name, value in self.form(body, 'moderate.php').items() if name != 'csrf_token'} or {'area': choice(body, 'area')[1][0]})
+        self.assertEqual({'area': 'inn'}, {name: value for name, value in self.form(body, SAID).items() if name != 'csrf_token'} or {'area': choice(body, 'area')[1][0]})
         # The reload is the browser's: the same GET, which the page allows.
-        self.allow(keeper.acctid, 'moderate.php?area=inn')
-        self.assertEqual(['At the bar.'], said(self.page(keeper.request('moderate.php?area=inn'), 200, 'Moderation')))
-        body = self.choose(self_shown(self, keeper, 'moderate.php'), '')
+        self.allow(keeper.acctid, listed('inn'))
+        self.assertEqual(['At the bar.'], said(self.page(keeper.request(listed('inn')), 200, 'Moderation')))
+        # An address from before maintenance task 99 leads to the same place, and to the same page of it; so does the choice pressed on a page from before.
+        for address, fields, to in (('moderate.php?area=inn', None, listed('inn')), ('moderate.php?area=inn&comscroll=0', None, listed('inn')), ('moderate.php?area=&comscroll=2', None, listed('', 2)), ('moderate.php?area=gardens&comscroll=3', None, listed('gardens', 3)),
+                                    ('moderate.php?area=', None, SAID), ('moderate.php', {'area': 'gardens'}, listed('gardens'))):
+            with self.subTest(address=address):
+                self.allow(keeper.acctid, address)
+                self.go(keeper, address, fields, to, 'Moderation')
+        body = self.choose(self_shown(self, keeper, SAID), '')
         self.assertEqual([('At the bar.', "The Boar's Head Inn"), ('By the hedge.', 'Gardens')], [(line['words'], line['place']) for line in lines(body)])
 
-    def test_the_modules_own_pages_stand_under_the_choice(self):
-        """A row for each page a module offers moderators: its name, how many wait, "Open"; right for none, one and many."""
+    def test_the_modules_own_pages_stand_under_what_was_reported(self):
+        """A row for each page a module offers moderators: its name, how many wait, "Open"; right for none, one and many. Under the list on Reported since maintenance task 99
+        (until then under the choice of the place), and counted in the tab; on no other tab."""
         keeper, author = self.staff(flags=COMMENTS), self.someone('ModePinner')
         self.assertEqual([], rows(self.show(keeper, 'moderate.php')))
         self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
@@ -402,11 +469,14 @@ class ModerationPagesHttpTests(unittest.TestCase):
                 for n in range(count):
                     self.query("INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,0,?,NOW())", [author, f'Pinned {n}'])
                     self.query("INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) SELECT MAX(noticeid),?,'',NOW(),0 FROM criersboard", [keeper.acctid])
-                for address in ('moderate.php', 'moderate.php?area=inn'):
-                    body = self.show(keeper, address)
-                    [row] = rows(body)
-                    self.assertEqual(("The Crier's Board", [line], str(count), ['Open']), (row['name'], row['lines'], row['number'], row['acts']))
-                    self.assertIn(f"<span class='rz-sr'>{count} waiting</span>", row['part'])
+                for address in (SAID, listed('inn'), PAGES):
+                    self.assertEqual([], rows(self.show(keeper, address)))
+                body = self.show(keeper, 'moderate.php')
+                [row] = rows(body)
+                self.assertEqual(("The Crier's Board", [line], str(count), ['Open']), (row['name'], row['lines'], row['number'], row['acts']))
+                self.assertIn(f"<span class='rz-sr'>{count} waiting</span>", row['part'])
+                self.assertEqual(['Nothing reported.'], notes(body), 'nothing of the game\'s own is')
+                self.assertIn('Reported' + (f' {count}' if count else '') + ' Everything Said', words(body))
         self.page(keeper.request(html.unescape(re.search(r'<a class="button" href="([^"]+)"', row['part'])[1])), 200, "Crier's Board Reports")
 
     # The list -------------------------------------------------------------------------------------------------------
@@ -422,7 +492,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
         self.says(f'clan-{hall}', author, 'In the hall.', 70)
         self.says('pet-3', author, 'On a petition.', 60)
         keeper = self.staff(laston=self.at(150))
-        body = self.show(keeper, 'moderate.php', 'Moderation')
+        body = self.show(keeper, SAID, 'Moderation')
         self.assertEqual([made[0], made[1], LINE, made[2], made[3]], [line if line == LINE else line['id'] for line in marked(body)])
         found = lines(body)
         self.assertEqual([('Page Corwin', 'sits by the hedge.', '5h', 'Gardens', 'Page Corwin: sits by the hedge.'), ('<i>Quiet</i> Q', '<b>Bold</b> & "loud"', '3h', "The Boar's Head Inn", '<i>Quiet</i> Q: <b>Bold</b> & "loud"'),
@@ -441,17 +511,20 @@ class ModerationPagesHttpTests(unittest.TestCase):
         self.assertEqual(["The clan halls' talk isn't in this list: each hall is under Where, for the staff who moderate it. A petition's talk is on the petition."], notes(body))
         self.assertEqual({}, pages(body))
         # The form to speak, with its own choice of place; what is said stands in the list.
-        body = self.page(keeper.request('moderate.php?comment=1', {**self.form(body, 'moderate.php?comment=1'), 'insertcommentary': 'The staff are here.', 'section': 'gardens'}), 200, 'Moderation')
+        body = self.page(keeper.request(SAID + '&comment=1', {**self.form(body, SAID + '&comment=1'), 'insertcommentary': 'The staff are here.', 'section': 'gardens'}), 200, 'Moderation')
         self.assertEqual(('The staff are here.', 'Gardens'), tuple(lines(body)[-1][key] for key in ('words', 'place')))
         self.assertIn('rz-comment-own', lines(body)[-1]['kind'])
-        # Without the Accounts flag: no Ban, no reason and one button.
+        # Without the Accounts flag: no Ban and one button; with it "Take Down and Ban" beside it. The box that asks why stands there for both since maintenance task 99.
+        buttons = lambda shown: re.findall(r"<button type='submit' class='button[^']*'(?: name=\"([a-z]+)\" value=\"1\")?[^>]*>(Take Down[^<]*)</button>", shown)
+        self.assertEqual([('', 'Take Down'), ('delnban', 'Take Down and Ban')], buttons(body))
         plain = self.staff('ModePlain', COMMENTS)
-        body = self.show(plain, 'moderate.php')
+        body = self.show(plain, SAID)
         self.assertEqual([None] * 5, [line['ban'] for line in lines(body)])
-        self.assertNotIn("name='reason'", body)
-        self.assertEqual([('', 'Delete')], re.findall(r"<button type='submit' class='button[^']*'(?: name=\"([a-z]+)\" value=\"1\")?[^>]*>(Delete[^<]*)</button>", body))
+        self.assertEqual((1, REASON), (body.count("name='why'"), self.form(body, 'moderate.php?op=commentdelete&area=&comscroll=0')['why']))
+        self.assertIn("<label for='rz-why'>Why? The player reads this.</label>", body)
+        self.assertEqual([('', 'Take Down')], buttons(body))
         # A place where nobody has said anything: that, no form for it, and the form to speak.
-        body = self.choose(self_shown(self, plain, 'moderate.php'), 'veterans')
+        body = self.choose(self_shown(self, plain, SAID), 'veterans')
         self.assertEqual(['Nobody has said anything here.'], notes(body))
         self.assertNotIn('op=commentdelete', body)
         self.assertIn("class='rz-talkform'", body)
@@ -465,20 +538,19 @@ class ModerationPagesHttpTests(unittest.TestCase):
                     self.query('DELETE FROM commentary')
                     made = [self.says('inn' if place else ('inn', 'gardens')[n % 2], author, f'Line {n}.', 500 - n) for n in range(count)]
                     seen = []
-                    body = self.show(keeper, 'moderate.php' + (f'?area={place}' if place else ''))
+                    body = self.show(keeper, listed(place))
                     for n, many in enumerate(wanted):
                         ids = [line['id'] for line in lines(body)]
                         self.assertEqual(many, len(ids))
                         seen = ids + seen
-                        links = {**({'Older': f'moderate.php?area={place}&comscroll={n + 1}'} if n + 1 < len(wanted) else {}),
-                                 **({'Newer': f'moderate.php?area={place}&comscroll={n - 1}' if n > 1 else 'moderate.php' + (f'?area={place}' if place else '')} if n else {})}
+                        links = {**({'Older': listed(place, n + 1)} if n + 1 < len(wanted) else {}), **({'Newer': listed(place, n - 1)} if n else {})}
                         self.assertEqual(links, pages(body))
                         if 'Older' in links:
                             body = self.page(keeper.request(links['Older']), 200, 'Moderation')
                     self.assertEqual(made, seen)
                     if 'Newer' in links:
                         self.assertEqual(25, len(lines(self.page(keeper.request(links['Newer']), 200))))
-                    last = [line['id'] for line in lines(self.show(keeper, f'moderate.php?area={place}&comscroll=999999999'))]
+                    last = [line['id'] for line in lines(self.show(keeper, listed(place, 999999999)))]
                     self.assertEqual(made[:wanted[-1]], last)
 
     def test_the_hooks_of_the_list_get_what_they_got(self):
@@ -488,9 +560,9 @@ class ModerationPagesHttpTests(unittest.TestCase):
         keeper, author = self.staff(), self.someone('ModeHooked')
         made = [self.says(place, author, f'In the {place}.') for place in ('inn', 'gardens', 'inn')]
         self.does('writes')
-        for address, section, places, count in (('moderate.php', '__all__', ['gardens', 'inn'], 3), ('moderate.php?area=inn', 'inn', ['inn'], 2), ('moderate.php?area=veterans', 'veterans', [], 0)):
+        for address, section, places, count in ((SAID, '__all__', ['gardens', 'inn'], 3), (listed('inn'), 'inn', ['inn'], 2), (listed('veterans'), 'veterans', [], 0)):
             with self.subTest(address=address):
-                self.show(keeper, 'moderate.php')
+                self.show(keeper, SAID)
                 self.hooks.write_text('')
                 self.show(keeper, address)
                 ran = [json.loads(line) for line in self.hooks.read_text().splitlines()]
@@ -505,70 +577,72 @@ class ModerationPagesHttpTests(unittest.TestCase):
                     self.assertRegex(args['commentline'], r"(?s)\A<img class='rz-comment-portrait' .*?><div class='rz-comment-body'><div class='rz-comment-head'>.*</div><div class='rz-comment-text'>.*</div></div>"
                                                           r"<span class='rz-comment-mod'><input type='checkbox' name='comment\[\d+\]'.*<a class='rz-comment-ban'.*</a></span>\Z")
         self.does('adds')
-        body = self.show(keeper, 'moderate.php')
+        body = self.show(keeper, SAID)
         self.assertEqual(3, body.count('<em class="fixture">and the fixture</em>'))
         self.assertEqual((1, 1), (body.count('<div class="fixture-com-gardens">'), body.count('<div class="fixture-com-inn">')))
         self.assertIn('The fixture on __all__.', words(content(body)))
         self.assertEqual(made, [line['id'] for line in lines(body)])
         self.setting('fixture_mode_closed', 'inn')
         self.does('closes')
-        body = self.show(keeper, 'moderate.php?area=inn')
+        body = self.show(keeper, listed('inn'))
         self.assertEqual([], lines(body))
         self.assertNotIn('op=commentdelete', body)
 
-    # Deleting -------------------------------------------------------------------------------------------------------
+    # Taking down -------------------------------------------------------------------------------------------------------
 
     def test_a_deletion_comes_back_to_the_same_page_of_the_same_place(self):
         keeper, author = self.staff(flags=COMMENTS), self.someone('ModeDeleted')
         made = [self.says('inn', author, f'Line {n}.', 500 - n) for n in range(60)]
         other = self.says('gardens', author, 'Elsewhere.', 1)
         # Every place's second page holds lines 11 to 35, one place's 10 to 34, each counted from the newest.
-        for area, page, ids, line in (('', 1, made[12:13], '1 line is deleted.'), ('', 1, made[13:16], '3 lines are deleted.'), ('inn', 1, made[16:17], '1 line is deleted.'), ('inn', 1, made[17:19], '2 lines are deleted.'),
-                                      ('', 0, [other], '1 line is deleted.'), ('inn', 0, made[59:], '1 line is deleted.')):
+        for area, page, ids, line in (('', 1, made[12:13], 'Taken down.'), ('', 1, made[13:16], '3 lines are taken down.'), ('inn', 1, made[16:17], 'Taken down.'), ('inn', 1, made[17:19], '2 lines are taken down.'),
+                                      ('', 0, [other], 'Taken down.'), ('inn', 0, made[59:], 'Taken down.')):
             with self.subTest(area=area, page=page, lines=len(ids)):
                 before = self.query('SELECT * FROM commentary ORDER BY commentid')
-                kept = self.deleted()
+                kept, letters = self.deleted(), self.letters(author)[0]
                 body = self.delete(keeper, area, page, *ids)
-                self.assertEqual([line], done(body))
+                self.assertEqual([line + ' A letter tells Page ModeDeleted why.'], done(body))
+                self.assertEqual(letters + 1, self.letters(author)[0], 'one for each press, however many lines')
                 self.assertEqual([row for row in before if int(row['commentid']) not in ids], self.query('SELECT * FROM commentary ORDER BY commentid'))
                 written = self.deleted()[len(kept):]
                 self.assertEqual([(keeper.acctid, n, str(author), 'Page ModeDeleted') for n in ids], [(who, int(row['commentid']), str(row['author']), row['name']) for who, row in written])
                 self.assertFalse(set(ids) & {entry['id'] for entry in lines(body)})
                 self.assertEqual({'Older', 'Newer'} if page else {'Older'}, set(pages(body)))
                 # The page again, by a reload: the same, and nothing said twice.
-                again = self.show(keeper, 'moderate.php' + (f'?area={area}&comscroll={page}' if page else f'?area={area}' if area else ''))
+                again = self.show(keeper, listed(area, page))
                 self.assertEqual((said(body), []), (said(again), done(again)))
         self.assertEqual([], self.query('SELECT * FROM bans'))
         # A page that has gone with its lines: the last there is.
         self.query('DELETE FROM commentary')
         made = [self.says('inn', author, f'Few {n}.', 100 - n) for n in range(27)]
         body = self.delete(keeper, 'inn', 1, *made[:2])
-        self.assertEqual((['2 lines are deleted.'], made[2:], {}), (done(body), [entry['id'] for entry in lines(body)], pages(body)))
+        self.assertEqual((['2 lines are taken down. A letter tells Page ModeDeleted why.'], made[2:], {}), (done(body), [entry['id'] for entry in lines(body)], pages(body)))
 
     def test_deleting_what_is_gone_nothing_and_too_much(self):
         keeper, author = self.staff(), self.someone('ModeMany')
         made = [self.says('inn', author, f'Line {n}.') for n in range(130)]
         gone = made[-1] + 50
-        for ids, line, left in (([made[0], gone], '1 line is deleted. 1 line was gone already.', 129), ([made[1], made[2], gone, gone + 1], '2 lines are deleted. 2 lines were gone already.', 127),
-                                ([gone], 'Nothing was deleted: that line was gone already.', 127), ([gone, gone + 1], 'Nothing was deleted: those 2 lines were gone already.', 127), ([], 'Nothing was ticked, so nothing was deleted.', 127)):
+        told = ' A letter tells Page ModeMany why.'
+        for ids, line, left in (([made[0], gone], f'Taken down.{told} 1 line was gone already.', 129), ([made[1], made[2], gone, gone + 1], f'2 lines are taken down.{told} 2 lines were gone already.', 127),
+                                ([gone], 'Nothing was taken down: that line was gone already.', 127), ([gone, gone + 1], 'Nothing was taken down: those 2 lines were gone already.', 127), ([], 'Nothing was ticked, so nothing was taken down.', 127)):
             with self.subTest(ticked=ids):
                 self.assertEqual([line], done(self.delete(keeper, 'inn', 0, *ids)))
                 self.assertEqual(left, len(self.query('SELECT commentid FROM commentary')))
-        self.assertEqual(['Nothing was ticked, so nothing was deleted.'], done(self.delete(keeper, 'inn', 0, delnban='1')), 'nor is anybody banned')
-        self.assertEqual(['Nothing was deleted: that line was gone already. Nobody was banned.'], done(self.delete(keeper, 'inn', 0, gone, delnban='1')))
+        self.assertEqual(['Nothing was ticked, so nothing was taken down.'], done(self.delete(keeper, 'inn', 0, delnban='1')), 'nor is anybody banned')
+        self.assertEqual(['Nothing was taken down: that line was gone already. Nobody was banned.'], done(self.delete(keeper, 'inn', 0, gone, delnban='1')))
         # A hundred at once and no more.
-        self.assertEqual(['100 lines are deleted.'], done(self.delete(keeper, 'inn', 0, *made[3:103])))
+        self.assertEqual(['100 lines are taken down.' + told], done(self.delete(keeper, 'inn', 0, *made[3:103])))
         address = 'moderate.php?op=commentdelete&area=inn&comscroll=0'
-        fields = self.ticks(self.show(keeper, 'moderate.php?area=inn'), address)
-        for more, status, line in (({f'comment[{n}]': '1' for n in range(1, 102)}, 400, 'That is more than 100 lines at once. Nothing was deleted.'), ({'comment[x]': '1'}, 400, 'That form holds something this page does not take. Nothing was deleted.'),
-                                   ({'comment[0]': '1'}, 400, 'That form holds something this page does not take. Nothing was deleted.'), ({'comment': str(made[-1])}, 400, 'That form holds something this page does not take. Nothing was deleted.'),
-                                   ({f'comment[{made[-1]}]': '1', 'from': 'x'}, 400, 'That form holds something this page does not take. Nothing was deleted.'),
-                                   ({f'comment[{made[-1]}]': '1', 'delnban': '1', 'reason[]': 'x', 'reason': None}, 400, 'That form holds something this page does not take. Nothing was deleted.')):
+        fields = self.ticks(self.show(keeper, listed('inn')), address)
+        for more, status, line in (({f'comment[{n}]': '1' for n in range(1, 102)}, 400, 'That is more than 100 lines at once. Nothing was taken down.'), ({'comment[x]': '1'}, 400, 'That form holds something this page does not take. Nothing was taken down.'),
+                                   ({'comment[0]': '1'}, 400, 'That form holds something this page does not take. Nothing was taken down.'), ({'comment': str(made[-1])}, 400, 'That form holds something this page does not take. Nothing was taken down.'),
+                                   ({f'comment[{made[-1]}]': '1', 'from': 'x'}, 400, 'That form holds something this page does not take. Nothing was taken down.'),
+                                   ({f'comment[{made[-1]}]': '1', 'delnban': '1', 'why[]': 'x', 'why': None}, 400, 'That form holds something this page does not take. Nothing was taken down.')):
             with self.subTest(refused=line, sent=sorted(more)[:2]):
                 self.allow(keeper.acctid, address)
                 sent = {name: value for name, value in {**fields, **more}.items() if value is not None}
                 before = self.world()
-                self.assertEqual(line, self.assertSmall(keeper.request(address, sent), status, 'Back to Moderation', 'moderate.php?area=inn'))
+                self.assertEqual(line, self.assertSmall(keeper.request(address, sent), status, 'Back to Moderation', listed('inn')))
                 self.assertEqual(before, self.world())
         # With no token, or by a link: refused, and nothing happens.
         for sent, status in (({f'comment[{made[-1]}]': '1'}, 403), ({f'comment[{made[-1]}]': '1', 'csrf_token': '0' * 64}, 403), (None, 403)):
@@ -579,21 +653,22 @@ class ModerationPagesHttpTests(unittest.TestCase):
             self.assertEqual(before, self.world())
         self.assertEqual(27, len(self.query('SELECT commentid FROM commentary')))
 
-    def test_deleting_with_a_ban_says_who_is_banned_and_who_is_not(self):
+    def test_taking_down_with_a_ban_says_who_is_banned_and_who_is_not(self):
         """Each author once, whatever their lines: banned for 3 days, not banned again where a ban as long or longer stands, not banned with no browser on
-        record; the game's own line is nobody's; and a line's words, the reason and the names are as they were written."""
+        record; the game's own line is nobody's; and a line's words, the reason and the names are as they were written. Everybody whose line went is told once (maintenance
+        task 99; until then nobody was)."""
         two, longer, forever, less, nobody = (self.someone(login) for login in ('ModeTwice', 'ModeLonger', 'ModeForever', 'ModeLess', 'ModeNobody'))
         self.put(nobody, uniqueid='')
         for login, until in (('ModeLonger', self.at(-60 * 24 * 9)), ('ModeForever', None), ('ModeLess', self.at(-60 * 24))):
             self.query("INSERT INTO bans (uniqueid,banexpire,banreason,banner) VALUES (?,?,'Before','Someone')", ['modebrowser' + login, until])
         ids = {n: self.says('inn', author, f'Rude {n}.') for n, author in enumerate((two, two, longer, forever, less, nobody, 0, 0))}
         keeper = self.staff(flags=COMMENTS | ACCOUNTS)
-        body = self.show(keeper, 'moderate.php')
-        self.assertEqual(REASON, self.form(body, 'moderate.php?op=commentdelete&area=&comscroll=0')['reason'])
-        self.assertIn("<label for='reason'>A ban lasts 3 days. The player reads this reason:</label>", body)
+        body = self.show(keeper, SAID)
+        self.assertEqual(REASON, self.form(body, 'moderate.php?op=commentdelete&area=&comscroll=0')['why'])
+        self.assertIn("<label for='rz-why'>Why? The player reads this.</label>", body)
         # One author with two lines, and one whose ban ends sooner.
-        body = self.delete(keeper, '', 0, ids[0], ids[1], ids[4], delnban='1', reason='Rude "words" & <b>more</b>')
-        self.assertEqual(['3 lines are deleted. Page ModeTwice and Page ModeLess are banned for 3 days.'], done(body))
+        body = self.delete(keeper, '', 0, ids[0], ids[1], ids[4], delnban='1', why='Rude "words" & <b>more</b>')
+        self.assertEqual(['3 lines are taken down. Letters tell Page ModeTwice and Page ModeLess why. Page ModeTwice and Page ModeLess are banned for 3 days.'], done(body))
         bans = self.query("SELECT uniqueid,banexpire,banreason,banner FROM bans WHERE banreason<>'Before' ORDER BY uniqueid")
         self.assertEqual([('modebrowserModeLess', 'Rude "words" & <b>more</b>', 'Knight ModeKeeper'), ('modebrowserModeTwice', 'Rude "words" & <b>more</b>', 'Knight ModeKeeper')], [(row['uniqueid'], row['banreason'], row['banner']) for row in bans])
         for row in bans:
@@ -603,73 +678,80 @@ class ModerationPagesHttpTests(unittest.TestCase):
         # Banned already for as long or longer, no browser on record, and the game's own.
         kept = self.query('SELECT * FROM bans ORDER BY uniqueid,banexpire')
         body = self.delete(keeper, '', 0, ids[2], ids[3], ids[5], ids[6], delnban='1')
-        self.assertEqual(["4 lines are deleted. Page ModeLonger and Page ModeForever aren't banned again: a ban as long or longer is there already. Page ModeNobody isn't banned: there is no browser on record for them. "
-                          "1 line was nobody's, so it bans nobody."], done(body))
+        self.assertEqual(["4 lines are taken down. Letters tell Page ModeLonger, Page ModeForever and Page ModeNobody why. Page ModeLonger and Page ModeForever aren't banned again: a ban as long or longer is there already. "
+                          "Page ModeNobody isn't banned: there is no browser on record for them. 1 line was nobody's, so it bans nobody."], done(body))
         self.assertEqual(kept, self.query('SELECT * FROM bans ORDER BY uniqueid,banexpire'))
         self.assertEqual([1, 1, 1], out(longer, forever, nobody))
+        # The record says which lines went with a ban, and why each did.
+        self.assertEqual([('Rude "words" & <b>more</b>', '1')] * 3 + [(REASON, '0')] * 4, [(row['reason'], str(row['banned'])) for row in self.query('SELECT reason,banned FROM moderatedcomments ORDER BY modid')])
         # The first one's ban by the press above, set a day further on: which second the next press falls in says nothing.
         self.query("UPDATE bans SET banexpire=? WHERE uniqueid='modebrowserModeTwice'", [self.at(-60 * 24 * 4)])
         for author, name, line in ((two, 'Page ModeTwice', "isn't banned again: a ban as long or longer is there already."), (nobody, 'Page ModeNobody', "isn't banned: there is no browser on record for them.")):
-            self.assertEqual([f'1 line is deleted. {name} {line}'], done(self.delete(keeper, '', 0, self.says('inn', author, 'Again.'), delnban='1')))
+            self.assertEqual([f'Taken down. A letter tells {name} why. {name} {line}'], done(self.delete(keeper, '', 0, self.says('inn', author, 'Again.'), delnban='1')))
         more = [self.says('inn', 0, '/gameOnce.'), self.says('inn', 0, '/gameTwice.')]
-        self.assertEqual(["2 lines are deleted. 2 lines were nobody's, so they ban nobody."], done(self.delete(keeper, '', 0, *more, delnban='1')))
-        # Three names in a sentence, a name with markup among them, and the reason nobody sent.
+        self.assertEqual(["2 lines are taken down. 2 lines were nobody's, so they ban nobody."], done(self.delete(keeper, '', 0, *more, delnban='1')))
+        # Three names in a sentence, a name with markup among them, and the reason nobody changed.
         crowd = [self.someone(f'ModeCrowd{n}', name=name) for n, name in enumerate(('`4<b>A</b>`0', 'B {title}', 'C 100%s'))]
-        self.assertEqual(['3 lines are deleted. <b>A</b>, B {title} and C 100%s are banned for 3 days.'], done(self.delete(keeper, '', 0, *[self.says('inn', author, 'Hm.') for author in crowd], delnban='1')))
+        self.assertEqual(['3 lines are taken down. Letters tell <b>A</b>, B {title} and C 100%s why. <b>A</b>, B {title} and C 100%s are banned for 3 days.'],
+                         done(self.delete(keeper, '', 0, *[self.says('inn', author, 'Hm.') for author in crowd], delnban='1')))
         self.assertEqual([REASON] * 3, [row['banreason'] for row in self.query("SELECT banreason FROM bans WHERE uniqueid LIKE 'modebrowserModeCrowd%'")])
-        self.assertEqual([], self.query('SELECT * FROM mail WHERE msgto IN (?,?)', [two, less]), 'nobody gets a letter, as before')
+        self.assertEqual([2, 1, 1, 1, 2, 1, 1, 1], self.letters(two, longer, forever, less, nobody, *crowd), 'one for each press that took something of theirs')
+        self.assertEqual([], self.query('SELECT * FROM mail WHERE msgto=0'))
 
     def test_a_staff_members_own_line_bans_them_too(self):
-        """As before: the ban and the sign-out are theirs as anybody's."""
+        """As before: the ban and the sign-out are theirs as anybody's. The one who pressed gets no letter."""
         keeper = self.staff('ModeSelf')
         line = self.says('inn', keeper.acctid, 'My own.')
         browser = self.query('SELECT uniqueid FROM accounts WHERE acctid=?', [keeper.acctid])[0]['uniqueid']
         self.assertRegex(browser, r'\A[0-9a-f]{32}\Z')
         address = 'moderate.php?op=commentdelete&area=&comscroll=0'
-        status, headers, _ = keeper.request(address, self.ticks(self.show(keeper, 'moderate.php'), address, line, delnban='1'))
-        self.assertEqual((303, 'moderate.php'), (status, headers.get('Location')))
+        status, headers, _ = keeper.request(address, self.ticks(self.show(keeper, SAID), address, line, delnban='1'))
+        self.assertEqual((303, SAID), (status, headers.get('Location')))
         self.assertEqual(('0', [(browser, REASON)]), (str(self.query('SELECT loggedin FROM accounts WHERE acctid=?', [keeper.acctid])[0]['loggedin']),
                                                                      [(row['uniqueid'], row['banreason']) for row in self.query('SELECT uniqueid,banreason FROM bans')]))
-        self.assertIn(keeper.request('moderate.php')[0], (302, 303), 'signed out')
+        self.assertIn(keeper.request(SAID)[0], (302, 303), 'signed out')
+        self.assertEqual([0], self.letters(keeper.acctid))
 
-    def test_a_ban_without_a_reason_deletes_nothing_and_keeps_the_ticks(self):
-        """400: the page again, the same lines ticked whatever was said since, and why beside the box; put right, it goes."""
+    def test_a_press_without_a_reason_takes_nothing_down_and_keeps_the_ticks(self):
+        """400: the page again, the same lines ticked whatever was said since, and why beside the box; put right, it goes. A ban alone asked for a reason until maintenance task 99;
+        every press does now, and a form from before, which has none for a line that goes without a ban, is asked for one too."""
         keeper, author = self.staff(), self.someone('ModeReasoned')
         made = [self.says('inn', author, f'Line {n}.', 200 - n) for n in range(40)]
         ticked = [made[0], made[14]]
         address = 'moderate.php?op=commentdelete&area=inn&comscroll=1'
-        for typed, why in ((' ', 'Write a reason. A ban needs one.'), ('', 'Write a reason. A ban needs one.'), ('é' * 128, 'Too long. Use fewer letters.')):
-            with self.subTest(typed=typed[:3]):
-                body = self.show(keeper, 'moderate.php?area=inn&comscroll=1')
+        empty, before99 = 'Say why. The player reads this.', {'reason': "Banned for 3 days for comments that broke the game's rules."}
+        for typed, why, more in ((' ', empty, {}), ('', empty, {}), ('é' * 256, 'Too long. Use 255 letters at most.', {}), ('', empty, {'delnban': '1'}), ('`4 `0', empty, {'delnban': '1'}), (None, empty, before99), (None, empty, {'delnban': '1', **before99})):
+            with self.subTest(typed=(typed or '')[:3], more=more):
+                body = self.show(keeper, listed('inn', 1))
                 shown = [line['id'] for line in lines(body)]
                 self.assertLessEqual(set(ticked), set(shown))
-                fields = self.ticks(body, address, *ticked, delnban='1', reason=typed)
+                fields = {name: value for name, value in self.ticks(body, address, *ticked, why=typed, **more).items() if value is not None}
                 self.says('inn', author, 'Said since.')
                 before = self.world()
                 body = self.page(keeper.request(address, fields), 400, 'Moderation')
                 self.assertEqual(before, self.world())
                 self.assertEqual([(n, n in ticked) for n in shown], [(line['id'], line['ticked']) for line in lines(body)], 'the lines the form was made of')
-                self.assertRegex(content(body), r"<p class='rz-form-refused rz-srefused' role='alert'>Nothing was deleted and nobody was banned\. Look at: <a href=\"#reason\"><span>Reason</span>\.</a></p>")
-                box = re.search(r"<div class='rz-field rz-mreason rz-badfield'>.*?</div>", body, re.S)[0]
-                self.assertIn("aria-invalid='true' aria-describedby='rz-reason-wrong'", box)
-                self.assertIn(f"<p id='rz-reason-wrong' class='rz-set-refused'>{why}</p>", box)
-                self.assertEqual(typed, self.form(body, address)['reason'])
+                self.assertRegex(content(body), r"<p class='rz-form-refused rz-srefused' role='alert'>Nothing was taken down and nobody was banned\. Look at: <a href=\"#rz-why\"><span>Why</span>\.</a></p>")
+                box = re.search(r"<div class='rz-field rz-mreason'>.*?</div>", body, re.S)[0]
+                self.assertIn("aria-invalid='true' aria-describedby='rz-why-wrong'", box)
+                self.assertIn(f"<p id='rz-why-wrong' class='rz-modwrong'>{why}</p>", box)
+                self.assertEqual(REASON if typed is None else typed, self.form(body, address)['why'])
                 self.assertEqual([], done(body))
-                self.assertEqual('moderate.php?area=inn&comscroll=1', self.query('SELECT restorepage FROM accounts WHERE acctid=?', [keeper.acctid])[0]['restorepage'])
+                self.assertEqual(listed('inn', 1), self.query('SELECT restorepage FROM accounts WHERE acctid=?', [keeper.acctid])[0]['restorepage'])
                 # The form to speak posts to the list's own address.
-                self.assertIn('moderate.php?area=inn&comment=1', [bare(action) for action in re.findall(r'<form action="([^"]+)"', body)])
-        body = self.go(keeper, address, self.ticks(body, address, *ticked, delnban='1', reason='Rude.'), 'moderate.php?area=inn&comscroll=1', 'Moderation')
-        self.assertEqual(['2 lines are deleted. Page ModeReasoned is banned for 3 days.'], done(body))
-        # A reason with nothing in it is no matter where nobody is banned.
-        self.assertEqual(['1 line is deleted.'], done(self.delete(keeper, 'inn', 0, made[30], reason='')))
+                self.assertIn(listed('inn') + '&comment=1', [bare(action) for action in re.findall(r'<form action="([^"]+)"', body)])
+        body = self.go(keeper, address, self.ticks(body, address, *ticked, delnban='1', why='Rude.'), listed('inn', 1), 'Moderation')
+        self.assertEqual(['2 lines are taken down. A letter tells Page ModeReasoned why. Page ModeReasoned is banned for 3 days.'], done(body))
+        self.assertEqual(['Taken down. A letter tells Page ModeReasoned why.'], done(self.delete(keeper, 'inn', 0, made[30], why='é' * 255)))
 
-    def test_deleting_a_line_asks_for_the_place_it_was_said_in(self):
-        """Whose a clan hall's line and a petition's are, for "Delete" and "Delete and Ban" on Moderation, which keeps to the places it offers, and for
-        the "Delete" in a post's dots on any page ("Del" until maintenance task 96). A press with one line that isn't theirs changes nothing and bans nobody."""
+    def test_taking_a_line_down_asks_for_the_place_it_was_said_in(self):
+        """Whose a clan hall's line and a petition's are, for "Take Down" and "Take Down and Ban" on Everything Said, which keeps to the places it offers, and for
+        the "Take It Down" in a post's dots on any page ("Del" until maintenance task 96, "Delete" until task 99), which asks for the place before it asks why. A press with one line
+        that isn't theirs changes nothing and bans nobody."""
         author, rude = self.someone('ModeHallSays'), self.someone('ModeRude')
         one, two = self.clan(), self.clan('The Other Order', 'OTHR')
         halls, petitions = COMMENTS | ACCOUNTS | CLANS, COMMENTS | ACCOUNTS | PETITIONS
-        # Who, the setting for officers, then: Moderation deletes a line of the hall, "Del" one of the hall, and "Del" one of a petition.
+        # Who, the setting for officers, then: Moderation takes down a line of the hall, the dots one of the hall, and the dots one of a petition.
         cases = [('no flag', COMMENTS | ACCOUNTS, {}, 1, False, False, False), ('the halls', halls, {}, 0, True, True, False), ('a member', COMMENTS | ACCOUNTS, {'clanid': one, 'clanrank': 10}, 1, False, True, False),
                  ('an officer', COMMENTS | ACCOUNTS, {'clanid': one, 'clanrank': 20}, 1, True, True, False), ('an officer, the setting off', COMMENTS | ACCOUNTS, {'clanid': one, 'clanrank': 20}, 0, False, True, False),
                  ('a founder of the other', COMMENTS | ACCOUNTS, {'clanid': two, 'clanrank': 31}, 1, False, False, False), ('an applicant', COMMENTS | ACCOUNTS, {'clanid': one, 'clanrank': 0}, 1, False, False, False),
@@ -679,57 +761,73 @@ class ModerationPagesHttpTests(unittest.TestCase):
             keeper = self.staff(f'ModeWhose{n}', flags, **fields)
             self.setting('officermoderate', officers)
             for place, moderated, may in ((f'clan-{one}', batch, hall), (f'CLAN-{one}', False, hall), ('pet-7', False, petition), ('inn', True, True), ('waiting', True, True)):
-                for press in ('Delete', 'Delete and Ban', 'Del'):
+                for press in ('Take Down', 'Take Down and Ban', 'the dots', 'the dots, without asking why', 'the dots, with a ban'):
                     with self.subTest(case=case, place=place, press=press):
                         self.query('DELETE FROM commentary')
                         self.query('DELETE FROM bans')
                         shown, line = self.says('gardens', author, 'By the hedge.'), self.says(place, rude, 'Said there.')
-                        if press == 'Del':
+                        if press.startswith('the dots'):
                             # The same press for each of them.
                             body = self.show(keeper, 'gardens.php', 'The Gardens')
                             action, sent = self.dots(body, shown)
                             sent['removecomment'] = str(line)
+                            if 'without' not in press:
+                                sent['why'] = 'Rude.'
+                            if 'ban' in press:
+                                sent['ban'] = '1'
                             wanted, ids = may, {line}
                         else:
                             action = address
-                            sent = self.ticks(self.show(keeper, 'moderate.php'), address, shown, line, **({'delnban': '1', 'reason': 'Rude.'} if press == 'Delete and Ban' else {}))
+                            sent = self.ticks(self.show(keeper, SAID), address, shown, line, **({'delnban': '1', 'why': 'Rude.'} if press == 'Take Down and Ban' else {}))
                             wanted, ids = moderated, {shown, line}
                         before = self.world()
                         status, headers, body = keeper.request(html.unescape(action), sent)
                         left = {int(row['commentid']) for row in self.query('SELECT commentid FROM commentary')}
-                        if wanted:
+                        if wanted and 'without' in press:
+                            self.page((status, headers, body), 200, 'Take Down a Post')
+                            self.assertIn('Said there.', words(content(body)))
+                            self.assertEqual(before, self.world())
+                        elif wanted:
                             self.assertEqual(303, status, words(body)[:900])
                             self.assertEqual({shown, line} - ids, left)
-                            self.assertEqual(2 if press == 'Delete and Ban' else 0, len(self.query('SELECT uniqueid FROM bans')))
+                            self.assertEqual({'Take Down and Ban': 2, 'the dots, with a ban': 1}.get(press, 0), len(self.query('SELECT uniqueid FROM bans')))
                         else:
-                            self.assertEqual(NOT_YOURS, self.assertSmall((status, headers, body), 403, *(('Return to the page', 'gardens.php') if press == 'Del' else ('Back to Moderation', 'moderate.php'))))
+                            self.assertEqual(NOT_YOURS, self.assertSmall((status, headers, body), 403, *(('Return to the page', 'gardens.php') if press.startswith('the dots') else ('Back to Moderation', listed()))))
                             self.assertEqual(before, self.world())
                             self.assertNotIn('Said there.', body)
 
     def dots(self, body, line):
-        """The "Delete" in a post's dots: where the page's one form of a talk's buttons goes, and what it sends with that one pressed."""
-        button = re.search(rf"<button type='submit' form='(rz-press-[A-Za-z0-9_-]+)' name='removecomment' value='{line}'>Delete</button>", body)
-        self.assertIsNotNone(button, 'the line has no Delete')
+        """The "Take It Down" in a post's dots: where the page's one form of a talk's buttons goes, and what it sends with that one pressed."""
+        button = re.search(rf"<button type='submit' form='(rz-press-[A-Za-z0-9_-]+)' name='removecomment' value='{line}'>Take It Down</button>", body)
+        self.assertIsNotNone(button, 'the line has no Take It Down')
         action, inside = re.search(rf"(?s)<form id='{button[1]}' class='rz-press' method='POST' action='([^']*)' hidden>(.*?)</form>", body).groups()
         return action, {**dict(re.findall(r"""<input type=['"]hidden['"] name=['"]([^'"]+)['"] value=['"]([^'"]*)['"]""", inside)), 'removecomment': str(line)}
 
-    def test_a_line_is_deleted_where_it_stands(self):
-        """From the hall by one of its own and from a petition by who handles them, each on the page that shows the line."""
+    def test_a_line_is_taken_down_where_it_stands(self):
+        """From the hall by one of its own and from a petition by who handles them, each on the page that shows the line: a page asks why, and its answer leads back there."""
         hall, author = self.clan(), self.someone('ModeAtHome')
         self.query("INSERT INTO petitions (author,date,status,body,pageinfo,ip,id) VALUES (?,?,0,'[description] = Help.','','192.0.2.9','')", [author, self.at(9)])
         petition = int(self.query('SELECT MAX(petitionid) AS n FROM petitions')[0]['n'])
         member = self.staff('ModeOfTheHall', COMMENTS, clanid=hall, clanrank=10)
         helper = self.staff('ModeOfPetitions', COMMENTS | PETITIONS)
-        for keeper, place, address in ((member, f'clan-{hall}', 'clan.php'), (helper, f'pet-{petition}', f'viewpetition.php?op=view&id={petition}')):
+        for keeper, place, address, named in ((member, f'clan-{hall}', 'clan.php', 'Clan hall: Order of the Mode'), (helper, f'pet-{petition}', f'viewpetition.php?op=view&id={petition}', f'The notes on petition {petition}')):
             with self.subTest(place=place):
                 line, other = self.says(place, author, 'Not here.'), self.says(place, author, 'This stays.')
                 body = self.show(keeper, address)
                 action, fields = self.dots(body, line)
-                status, headers, _ = keeper.request(html.unescape(action), fields)
+                before = self.world()
+                asked = self.page(keeper.request(html.unescape(action), fields), 200, 'Take Down a Post')
+                self.assertEqual(before, self.world(), 'nothing is taken down by one press')
+                self.assertIn('Not here.', words(content(asked)))
+                self.assertIn(named, words(content(asked)))
+                answer = self.form(asked, bare(action))
+                self.assertEqual((str(line), REASON), (answer['removecomment'], answer['why']))
+                status, headers, _ = keeper.request(html.unescape(action), {**answer, 'why': 'Take it `4elsewhere`0.'})
                 self.assertEqual(303, status)
                 self.assertNotIn('Not here.', self.page(keeper.request(headers['Location'].split('#')[0])))
                 self.assertEqual([other], [int(row['commentid']) for row in self.query('SELECT commentid FROM commentary WHERE section=?', [place])])
                 self.assertEqual([(keeper.acctid, line, place)], [(who, int(row['commentid']), row['section']) for who, row in self.deleted() if int(row['commentid']) == line])
+                self.assertEqual('Take it `4elsewhere`0.', self.query('SELECT reason FROM moderatedcomments WHERE commentid=?', [line])[0]['reason'])
 
     def test_a_ban_by_a_staff_member_with_a_long_name(self):
         """Maintenance task 89: a name over the 50 letters a ban holds is signed as the ban form signs it (until then nothing was deleted and the page
@@ -741,14 +839,14 @@ class ModerationPagesHttpTests(unittest.TestCase):
                 self.assertLessEqual(len(name), 60)
                 keeper = self.staff(f'ModeLongName{n}')
                 self.put(keeper.acctid, name=name, title='', ctitle='')
-                self.assertEqual(['1 line is deleted. Page ModeLongBan is banned for 3 days.'], done(self.delete(keeper, 'inn', 0, self.says('inn', author, 'Rude.'), delnban='1')))
+                self.assertEqual(['Taken down. A letter tells Page ModeLongBan why. Page ModeLongBan is banned for 3 days.'], done(self.delete(keeper, 'inn', 0, self.says('inn', author, 'Rude.'), delnban='1')))
                 self.assertEqual([('modebrowserModeLongBan', signed)], [(row['uniqueid'], row['banner']) for row in self.query('SELECT uniqueid,banner FROM bans')])
 
     def test_a_ban_needs_the_accounts_flag(self):
         keeper, author = self.staff(flags=COMMENTS | CLANS | AUDIT), self.someone('ModeSpared')
         line = self.says('inn', author, 'Rude.')
         address = 'moderate.php?op=commentdelete&area=&comscroll=0'
-        fields = self.ticks(self.show(keeper, 'moderate.php'), address, line, delnban='1', reason='Rude.')
+        fields = self.ticks(self.show(keeper, SAID), address, line, delnban='1', why='Rude.')
         before = self.world()
         status, _, body = keeper.request(address, fields)
         self.assertEqual((403, 'This action is not authorized.'), (status, body))
@@ -757,105 +855,114 @@ class ModerationPagesHttpTests(unittest.TestCase):
     # The record -----------------------------------------------------------------------------------------------------
 
     def record(self, moderator, author, comment, section='inn', minutes=60, number=None, **more):
-        """A line in the record, as a deletion keeps it: its number there."""
+        """A line in the record, as one taken down before maintenance task 99 is kept, with no reason: its number there."""
         self.kept = getattr(self, 'kept', 900000) + 1
         row = {'commentid': number or self.kept, 'section': section, 'author': str(author), 'comment': comment, 'postdate': '2026-12-01 10:00:00', 'name': 'System' if author == 0 else 'Page Recorded', 'login': 'Recorded', 'clanrank': '0', 'clanshort': None, **more}
         self.query('INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (?,?,?)', [moderator, self.at(minutes), self.serialized(row)])
         return int(self.query('SELECT MAX(modid) AS n FROM moderatedcomments')[0]['n'])
 
-    def back(self, client, *ids, moderator=0):
-        """Lines put back from the record, from the page that shows them, back on it."""
-        shown = 'moderate.php?op=audit' + (f'&moderator={moderator}' if moderator else '')
-        address = 'moderate.php?op=audit&subop=undelete' + (f'&moderator={moderator}' if moderator else '')
-        return self.go(client, address, {**self.form(self.show(client, shown, 'Moderation Record'), address), **{f'mod[{n}]': '1' for n in ids}}, shown, 'Moderation Record')
+    def back(self, client, *ids, moderator=0, kind='line'):
+        """Put back from the record, one press each, from the page that shows them, back on it: the page after the last."""
+        shown = THE_RECORD + (f'&moderator={moderator}' if moderator else '')
+        address = THE_RECORD + '&subop=undelete' + (f'&moderator={moderator}' if moderator else '')
+        for n in ids:
+            body = self.show(client, shown, 'Moderation')
+            body = self.go(client, address, {**self.form(body, address), 'what': f'{kind}:{n}'}, shown, 'Moderation')
+        return body
 
-    def test_the_record_shows_who_deleted_what_and_when(self):
+    def test_the_record_shows_who_took_what_down_and_when(self):
         keeper, author = self.staff(flags=COMMENTS | AUDIT), self.someone('ModeRecorded', race='Troll')
         hall = self.clan()
-        self.assertEqual((['No deleted talk is kept.'], []), (notes(self.show(keeper, 'moderate.php?op=audit', 'Moderation Record')), lines(self.show(keeper, 'moderate.php?op=audit'))))
+        self.assertEqual((['Nothing that was taken down is kept.'], []), (notes(self.show(keeper, THE_RECORD, 'Moderation')), items(self.show(keeper, THE_RECORD))))
         other = self.someone('ModeOther')
         made = [self.record(keeper.acctid, author, ':waves a <b>purse</b>', f'clan-{hall}', 60 * 24 * 3), self.record(other, author, 'Gold!', 'inn', 130), self.record(99999999, 0, '/gameA bell.', 'nowhere', 61), self.record(keeper.acctid, 99999998, 'Gone.', 'gardens', 2)]
         self.query("INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (?,?,'broken')", [other, self.at(65)])
-        body = self.show(keeper, 'moderate.php?op=audit', 'Moderation Record')
-        found = lines(body)
-        self.assertEqual([('Page Recorded', 'Gone.', 'Gardens. Deleted by Knight ModeKeeper, 2m', 'Page Recorded: Gone.', made[3]), ('', 'A bell.', 'nowhere. Deleted by a deleted character, 1h', 'The game: A bell.', made[2]),
-                          ('', "This line can't be read, so it can't be put back.", None, None, None), ('Page Recorded', 'Gold!', "The Boar's Head Inn. Deleted by Page ModeOther, 2h", 'Page Recorded: Gold!', made[1]),
-                          ('Page Recorded', 'waves a <b>purse</b>', 'Clan hall: Order of the Mode. Deleted by Knight ModeKeeper, 3d', 'Page Recorded: waves a <b>purse</b>', made[0])],
-                         [(line['name'], line['words'], line['place'], line['label'], line['id']) for line in found])
-        self.assertIn('Deleted by Page ModeOther, 1h', words(found[2]['part']))
-        self.assertEqual([0, 0, 0, 1, 1], [line['part'].count('assets/portraits/race/troll.svg') for line in found])
-        self.assertEqual([None] * 5, [line['bio'] for line in found])
+        body = self.show(keeper, THE_RECORD, 'Moderation')
+        found = items(body)
+        self.assertEqual([('Page Recorded', 'Gone.', 'Gardens', ['Taken down by Knight ModeKeeper, 2m ago.'], f'line:{made[3]}'), ('The game', 'A bell.', 'nowhere', ['Taken down by a deleted character, 1h ago.'], f'line:{made[2]}'),
+                          ('Something', "This can't be read, so it can't be put back.", None, ['Taken down by Page ModeOther, 1h ago.'], None), ('Page Recorded', 'Gold!', "The Boar's Head Inn", ['Taken down by Page ModeOther, 2h ago.'], f'line:{made[1]}'),
+                          ('Page Recorded', 'waves a <b>purse</b>', 'Clan hall: Order of the Mode', ['Taken down by Knight ModeKeeper, 3d ago.'], f'line:{made[0]}')],
+                         [(row['name'], row['words'], one(r"<span class='rz-comment-section'>(.*?)</span>", row['part']), row['under'], one(r"name='what' value='([^']*)'", row['part'])) for row in found])
+        self.assertEqual([['Put It Back'], ['Put It Back'], [], ['Put It Back'], ['Put It Back']], [row['acts'] for row in found])
+        self.assertEqual([0, 0, 0, 1, 1], [row['part'].count('assets/portraits/race/troll.svg') for row in found])
+        self.assertEqual([None] * 5, [row['dots'] for row in found])
+        self.assertNotIn('bio.php', content(body))
         self.assertNotIn('<b>purse', body)
         self.assertNotIn('rz-pagenav', body)
         # "Show": the last 75, each moderator with something there, and each module's own record, which leads to its page.
         options, chosen = choice(body, 'show')
-        self.assertEqual([(None, 'moderate.php?op=audit', 'Deleted Talk, Last 75'), ('By Moderator', f'moderate.php?op=audit&moderator={keeper.acctid}', 'Knight ModeKeeper'), ('By Moderator', f'moderate.php?op=audit&moderator={other}', 'Page ModeOther')], options)
-        self.assertEqual(['moderate.php?op=audit'], chosen)
-        body = self.go(keeper, 'moderate.php?op=audit', {'show': f'moderate.php?op=audit&moderator={other}'}, f'moderate.php?op=audit&moderator={other}', 'Moderation Record')
-        self.assertEqual((["This line can't be read, so it can't be put back.", 'Gold!'], [f'moderate.php?op=audit&moderator={other}']), (said(body), choice(body, 'show')[1]))
+        self.assertEqual([(None, THE_RECORD, 'Everything, Last 75'), ('By Moderator', f'{THE_RECORD}&moderator={keeper.acctid}', 'Knight ModeKeeper'), ('By Moderator', f'{THE_RECORD}&moderator={other}', 'Page ModeOther')], options)
+        self.assertEqual([THE_RECORD], chosen)
+        body = self.go(keeper, THE_RECORD, {'show': f'{THE_RECORD}&moderator={other}'}, f'{THE_RECORD}&moderator={other}', 'Moderation')
+        self.assertEqual((["This can't be read, so it can't be put back.", 'Gold!'], [f'{THE_RECORD}&moderator={other}']), ([row['words'] for row in items(body)], choice(body, 'show')[1]))
         self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
-        self.assertIn(('Modules', BOARD_RECORD, "The Crier's Board"), choice(self.show(keeper, 'moderate.php?op=audit'), 'show')[0])
-        self.go(keeper, 'moderate.php?op=audit', {'show': BOARD_RECORD}, BOARD_RECORD, "Crier's Board Record")
-        for sent in ('village.php', 'moderate.php?op=audit&moderator=7777777', 'https://example.org/', ''):
-            self.allow(keeper.acctid, 'moderate.php?op=audit')
-            self.assertEqual("That isn't a record this page has. Nothing was changed.", self.assertSmall(keeper.request('moderate.php?op=audit', {'show': sent}), 400, 'Back to the Record', 'moderate.php?op=audit'))
-        for address in ('moderate.php?op=audit&moderator=x', 'moderate.php?op=audit&moderator=-1', 'moderate.php?op=audit&moderator[]=1'):
+        self.assertIn(('Modules', BOARD_RECORD, "The Crier's Board"), choice(self.show(keeper, THE_RECORD), 'show')[0])
+        self.go(keeper, THE_RECORD, {'show': BOARD_RECORD}, BOARD_RECORD, "Crier's Board Record")
+        for sent in ('village.php', THE_RECORD + '&moderator=7777777', 'https://example.org/', ''):
+            self.allow(keeper.acctid, THE_RECORD)
+            self.assertEqual("That isn't a record this page has. Nothing was changed.", self.assertSmall(keeper.request(THE_RECORD, {'show': sent}), 400, 'Back to the Record', THE_RECORD))
+        for address in (THE_RECORD + '&moderator=x', THE_RECORD + '&moderator=-1', THE_RECORD + '&moderator[]=1'):
             self.allow(keeper.acctid, address)
-            self.assertSmall(keeper.request(address), 400, 'Back to the Record', 'moderate.php?op=audit')
+            self.assertSmall(keeper.request(address), 400, 'Back to the Record', THE_RECORD)
         # No more than the last 75.
         for n in range(80):
             self.record(keeper.acctid, author, f'Many {n}.', minutes=1)
-        body = self.show(keeper, 'moderate.php?op=audit')
-        self.assertEqual((75, 'Many 79.', 'Many 5.'), (len(lines(body)), said(body)[0], said(body)[-1]))
+        found = items(self.show(keeper, THE_RECORD))
+        self.assertEqual((75, 'Many 79.', 'Many 5.'), (len(found), found[0]['words'], found[-1]['words']))
 
     def test_the_record_for_its_own_flag_alone(self):
-        """Maintenance task 89: read, chosen and put back as with the moderation flag beside it, and every link on the page opens."""
+        """Maintenance task 89: read, chosen and put back as with the moderation flag beside it, and every link on the page opens. Since task 99 the menu's one entry, Moderation,
+        leads who has this flag alone to the Record, its one tab for them."""
         reader, author = self.staff('ModeRecordOnly', AUDIT), self.someone('ModeKeptLine')
         other = self.someone('ModeWhoDeleted')
         made = [self.record(other, author, f'Line {n}.', number=710000 + n) for n in range(3)]
-        body = self.show(reader, 'moderate.php?op=audit', 'Moderation Record')
-        self.assertEqual({f'Line {n}.' for n in range(3)}, set(said(body)))
+        body = self.show(reader, THE_RECORD, 'Moderation')
+        self.assertEqual({f'Line {n}.' for n in range(3)}, {row['words'] for row in items(body)})
         links = lambda shown: {bare(link): html.unescape(link) for link in re.findall(r'href=["\']((?:moderate|superuser|bios|runmodule|viewpetition|user)\.php[^"\']*)["\']', shown)}
-        self.assertIn('superuser.php', links(body))
+        self.assertEqual({'superuser.php', THE_RECORD}, set(links(body)))
         for address in links(body):
-            self.page(reader.request(links(self.show(reader, 'moderate.php?op=audit'))[address]), 200)
-        self.go(reader, 'moderate.php?op=audit', {'show': f'moderate.php?op=audit&moderator={other}'}, f'moderate.php?op=audit&moderator={other}', 'Moderation Record')
-        self.assertEqual(['2 lines are back in their places.'], done(self.back(reader, *made[:2])))
+            self.page(reader.request(links(self.show(reader, THE_RECORD))[address]), 200)
+        self.go(reader, THE_RECORD, {'show': f'{THE_RECORD}&moderator={other}'}, f'{THE_RECORD}&moderator={other}', 'Moderation')
+        self.assertEqual(['Back in its place. A letter tells Page ModeKeptLine.'], done(self.back(reader, *made[:2])))
         self.assertEqual({710000, 710001}, {int(row['commentid']) for row in self.query('SELECT commentid FROM commentary')})
-        # It is on the staff's menu for that flag, as it was; Moderation is not.
+        # It is on the staff's menu for that flag; the other tabs are not.
         home = self.show(reader, 'superuser.php')
-        self.assertIn('moderate.php?op=audit', html.unescape(home))
+        self.assertRegex(html.unescape(home), r'href=["\']moderate\.php\?op=audit[^"\']*["\'][^>]*>(?:<span[^>]*>[^<]*</span>)?<span class="rz-navlabel">Moderation</span>')
         self.assertNotRegex(html.unescape(home), r'href=["\']moderate\.php(?!\?op=audit)')
 
-    def test_putting_back_one_and_many_and_what_cannot_be(self):
-        """Each on its own: one that cannot be read, one already back and one whose place is taken stop nothing."""
+    def test_putting_back_one_after_another_and_what_cannot_be(self):
+        """Each by its own button, and one that cannot be read, one already back and one whose place is taken each says so and changes nothing."""
         keeper, author = self.staff(flags=COMMENTS | AUDIT), self.someone('ModeReturned')
         made = [self.record(keeper.acctid, author, f'Line {n}.', number=700000 + n) for n in range(8)]
         self.query("INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (?,?,'broken')", [keeper.acctid, self.at(5)])
         broken = int(self.query('SELECT MAX(modid) AS n FROM moderatedcomments')[0]['n'])
         there = lambda: [int(row['commentid']) for row in self.query('SELECT commentid FROM commentary ORDER BY commentid')]
-        self.assertEqual(['1 line is back in its place.'], done(self.back(keeper, made[0])))
+        back = ['Back in its place. A letter tells Page ModeReturned.']
+        self.assertEqual(back, done(self.back(keeper, made[0])))
         self.assertEqual([('700000', 'inn', str(author), 'Line 0.', '2026-12-01 10:00:00')], [tuple(str(row[column]) for column in ('commentid', 'section', 'author', 'comment', 'postdate')) for row in self.query('SELECT * FROM commentary')])
-        self.assertEqual(['2 lines are back in their places.'], done(self.back(keeper, made[1], made[2], moderator=keeper.acctid)))
-        self.assertEqual(["1 line is back in its place. 1 isn't in the record any more. 1 can't be read, so it can't be put back."], done(self.back(keeper, broken, made[0], made[3])))
+        self.assertEqual(back, done(self.back(keeper, made[1], made[2], moderator=keeper.acctid)))
+        self.assertEqual([3], self.letters(author), 'one for each')
+        self.assertEqual(back, done(self.back(keeper, made[3], made[5])))
         self.query("INSERT INTO commentary (commentid,section,author,comment,postdate) VALUES (700004,'inn',?,'Mine now.',NOW())", [author])
-        self.assertEqual(["1 line is back in its place. 1 can't be put back: another line has its number now."], done(self.back(keeper, made[4], made[5])))
+        for entry, line in ((made[4], "It can't be put back: another line has its number now."), (broken, "It can't be read, so it can't be put back."), (made[0], "It isn't in the record any more."), (made[7] + 50, "It isn't in the record any more.")):
+            with self.subTest(line=line):
+                before = self.world()
+                self.assertEqual(['Nothing was put back. ' + line], done(self.back(keeper, entry)))
+                self.assertEqual(before, self.world())
         self.assertEqual("Mine now.", self.query('SELECT comment FROM commentary WHERE commentid=700004')[0]['comment'])
         self.assertEqual([700000 + n for n in range(6)], there())
-        for ids, line in (([broken], "Nothing was put back. 1 can't be read, so it can't be put back."), ([made[0], made[1]], "Nothing was put back. 2 aren't in the record any more."), ([], 'Nothing was ticked, so nothing was put back.')):
-            before = self.world()
-            self.assertEqual([line], done(self.back(keeper, *ids)))
-            self.assertEqual(before, self.world())
         self.assertEqual({made[4], made[6], made[7], broken}, {int(row['modid']) for row in self.query('SELECT modid FROM moderatedcomments')})
         # No token, a form that holds something else, and no flag: nothing happens.
-        address = 'moderate.php?op=audit&subop=undelete'
-        fields = {**self.form(self.show(keeper, 'moderate.php?op=audit'), address), f'mod[{made[6]}]': '1'}
-        for sent, status, small in (({**fields, 'csrf_token': 'x'}, 403, None), (None, 403, None), ({**fields, 'mod[x]': '1'}, 400, 'That form holds something this page does not take. Nothing was put back.')):
+        address = THE_RECORD + '&subop=undelete'
+        fields = {**self.form(self.show(keeper, THE_RECORD), address), 'what': f'line:{made[6]}'}
+        refused = 'That form holds something this page does not take. Nothing was changed.'
+        for sent, status, small in (({**fields, 'csrf_token': 'x'}, 403, None), (None, 403, None), *(({**fields, 'what': what}, 400, refused) for what in ('line:x', 'line:0', 'motto:3', str(made[6]), '', f'line:{made[6]} ')),
+                                    ({name: value for name, value in fields.items() if name != 'what'}, 400, refused), ({**{name: value for name, value in fields.items() if name != 'what'}, f'mod[{made[6]}]': '1'}, 400, refused)):
             self.allow(keeper.acctid, address)
             before = self.world()
             answer = keeper.request(address, sent)
             if small:
-                self.assertEqual(small, self.assertSmall(answer, status, 'Back to the Record', 'moderate.php?op=audit'))
+                self.assertEqual(small, self.assertSmall(answer, status, 'Back to the Record', THE_RECORD))
             else:
                 self.assertIn(EXPIRED, words(content(self.page(answer, status, 'Not Now'))))
             self.assertEqual(before, self.world())
@@ -864,12 +971,14 @@ class ModerationPagesHttpTests(unittest.TestCase):
         before = self.world()
         self.assertEqual((403, 'This action is not authorized.'), keeper.request(address, fields)[::2])
         self.assertEqual(before, self.world())
-        # Only one that cannot be read: said, with no box and no button.
+        # Only one that cannot be read: said, with no button.
         self.query('DELETE FROM moderatedcomments WHERE modid<>?', [broken])
         self.put(keeper.acctid, superuser=COMMENTS | AUDIT)
-        self.assertNotIn('rz-ssave', self.show(keeper, 'moderate.php?op=audit'))
+        body = self.show(keeper, THE_RECORD)
+        self.assertEqual([[]], [row['acts'] for row in items(body)])
+        self.assertNotIn('undelete', body)
 
-    # The bios and the mottos ----------------------------------------------------------------------------------------
+    # Players' Pages --------------------------------------------------------------------------------------------
 
     def bio(self, acctid):
         return tuple(self.query('SELECT bio,biotime FROM accounts WHERE acctid=?', [acctid])[0].values())
@@ -877,131 +986,183 @@ class ModerationPagesHttpTests(unittest.TestCase):
     def letters(self, *accounts):
         return [int(self.query('SELECT COUNT(*) AS n FROM mail WHERE msgto=?', [account])[0]['n']) for account in accounts]
 
-    def sent(self, client, address, body, **more):
-        self.allow(client.acctid, address)
-        return client.request(address, {**self.form(body, address), **more})
+    def taking(self, body, acctid):
+        """What the box under "Take It Down" of a player's page sends, as it stands there."""
+        forms = Forms()
+        forms.feed(body)
+        [fields] = [dict(fields) for action, fields in forms.forms if bare(action) == 'moderate.php?op=takedown' and dict(fields).get('what') == f'page:{acctid}']
+        return {name: value for name, value in fields.items() if not name.startswith('part[') and name != 'ban'}
 
-    def test_blocking_a_bio_and_unblocking_it(self):
+    def letting(self, body, what):
+        """What "Let Them Write Again" of a row sends."""
+        forms = Forms()
+        forms.feed(body)
+        [fields] = [dict(fields) for action, fields in forms.forms if bare(action) == 'moderate.php?op=write' and dict(fields).get('what') == what]
+        return fields
+
+    def take(self, client, fields, *parts, **more):
+        """A press of "Take It Down" on Players' Pages, with these parts ticked."""
+        self.allow(client.acctid, 'moderate.php?op=takedown')
+        return client.request('moderate.php?op=takedown', {**fields, **{f'part[{part}]': '1' for part in parts}, **more})
+
+    def letter(self, acctid):
+        """The last letter to somebody: its subject and its words."""
+        last = self.query('SELECT subject,body FROM mail WHERE msgto=? ORDER BY messageid DESC LIMIT 1', [acctid])[0]
+
+        def plain(stored):
+            # A letter of the game's is stored as its words and what goes into them, in order.
+            held = self.read(stored) if stored.startswith('a:') else [stored]
+            whole, *more = held.values() if isinstance(held, dict) else held
+            for part in more:
+                whole = whole.replace('%s', str(part), 1)
+            return re.sub(r'\s+', ' ', whole).strip()
+        return plain(last['subject']), plain(last['body'])
+
+    def followed(self, client, answer):
+        """The 303 back to Players' Pages, followed: the page there."""
+        self.assertEqual((303, PAGES), (answer[0], answer[1].get('Location')), words(answer[2])[:900])
+        return self.page(client.request(PAGES), 200, 'Moderation')
+
+    def test_taking_somebodys_words_down_and_letting_them_write_again(self):
+        """What a player writes about themselves: until maintenance task 99 "Block" and "Unblock" on Bios. Taking it down stops a new one, as Block did, and asks why."""
         keeper = self.staff(flags=COMMENTS, laston=self.at(100))
-        body = self.show(keeper, 'bios.php', 'Bios')
-        self.assertEqual((['What players write about themselves, newest first. Block takes it off their page and stops a new one.', 'Nobody has written one.', 'Nobody.'], []), (notes(body), rows(body)))
+        body = self.show(keeper, PAGES, 'Moderation')
+        intro = 'What players put on their own page, newest first.'
+        self.assertEqual(([intro, 'Nobody has written anything there.', 'Nobody.'], []), (notes(body), items(body)))
         rowan, maren = self.someone('ModeRowan', race='Human'), self.someone('ModeMaren', name='`4<i>Maren</i>`0')
         long = 'w' * 200 + ' <b>bold</b> `2green`0 & more'
         self.put(rowan, bio=long, biotime=self.at(50))
         self.put(maren, bio='I hunt at dusk.', biotime=self.at(150))
-        body = self.show(keeper, 'bios.php')
+        body = self.show(keeper, PAGES)
         # The words whole; "New" on what was written since this staff member's last page before this sign-in.
-        self.assertEqual([('Page ModeRowan', ['w' * 200 + ' <b>bold</b> green & more'], 'New', True, ['Block']), ('<i>Maren</i>', ['I hunt at dusk.'], None, True, ['Block'])],
-                         [tuple(row[key] for key in ('name', 'lines', 'state', 'picture', 'acts')) for row in rows(body)])
+        self.assertEqual([('Page ModeRowan', {'Words': 'w' * 200 + ' <b>bold</b> green & more'}, True, True, ['Take It Down']), ('<i>Maren</i>', {'Words': 'I hunt at dusk.'}, False, True, ['Take It Down'])],
+                         [tuple(row[key] for key in ('name', 'parts', 'new', 'picture', 'acts')) for row in items(body)])
+        self.assertEqual([['Their Page']] * 2, [[label for label, _ in row['dots']] for row in items(body)])
         self.assertNotIn('<b>bold', body)
-        self.assertIn("<div class='rz-shead'><h2>Blocked</h2></div>", body)
+        self.assertNotIn('<i>Maren', body)
+        self.assertIn("<h2>Stopped by Staff</h2>", body)
         self.assertNotIn('rz-pagenav', body)
         # Not by recentcomments, the start of an earlier game day, as it was.
         self.put(keeper.acctid, recentcomments=self.at(1))
-        self.assertEqual(['New', None], [row['state'] for row in rows(self.show(keeper, 'bios.php'))])
-        # Block asks first and changes nothing; its answer does it, once.
-        block, unblock = f'bios.php?op=block&userid={rowan}', f'bios.php?op=unblock&userid={rowan}'
-        before = self.world()
-        question = self.page(self.sent(keeper, block, body), 200, 'Bios')
-        self.assertIn('Block This Bio?', words(content(question)))
-        self.assertIn('rz-staffnav', question, 'in the staff\'s frame')
-        self.assertEqual(before, self.world())
-        answer = self.form(question, block)
-        body = self.go(keeper, block, answer, 'bios.php', 'Bios')
-        self.assertEqual(["Page ModeRowan's bio is blocked. A letter tells them so."], done(body))
+        self.assertEqual([True, False], [row['new'] for row in items(self.show(keeper, PAGES))])
+        # "Take It Down" opens a box that asks why, closed until it is pressed; its answer does it, once.
+        row = items(body)[0]
+        self.assertFalse(row['open'])
+        self.assertIn('Why? The player reads this.', words(row['ask']))
+        self.assertIn('rz-staffnav', body, 'in the staff\'s frame')
+        fields = self.taking(body, rowan)
+        self.assertEqual(REASON, fields['why'])
+        body = self.followed(keeper, self.take(keeper, fields, 'words'))
+        self.assertEqual(['Taken down. A letter tells Page ModeRowan why.'], done(body))
         self.assertEqual(((BLOCKED, FAR), [1]), (self.bio(rowan), self.letters(rowan)))
-        self.assertEqual([('<i>Maren</i>', ['Block']), ('Page ModeRowan', ['Unblock'])], [(row['name'], row['acts']) for row in rows(body)])
-        for sent in (answer, {name: value for name, value in answer.items() if name != 'confirmed'}):
-            self.allow(keeper.acctid, block)
-            before = self.world()
-            self.assertEqual(EXPIRED, self.assertSmall(keeper.request(block, sent), 409, 'Back to Bios', 'bios.php'))
-            self.assertEqual(before, self.world())
-        # Unblock asks nothing.
-        fields = self.form(self.show(keeper, 'bios.php'), unblock)
-        body = self.go(keeper, unblock, fields, 'bios.php', 'Bios')
-        self.assertEqual(['Page ModeRowan can write a bio again. A letter tells them so.'], done(body))
+        self.assertEqual([('<i>Maren</i>', ['Take It Down']), ('Page ModeRowan', ['Let Them Write Again'])], [(row['name'], row['acts']) for row in items(body)])
+        [stopped] = items(body, 'Stopped by Staff')
+        self.assertEqual(("Page ModeRowan can't write words on their page", ['Knight ModeKeeper took them down just now.']), (stopped['head'], stopped['under']))
+        self.assertNotIn('Blocked for inappropriate usage', body)
+        before = self.world()
+        body = self.followed(keeper, self.take(keeper, fields, 'words'))
+        self.assertEqual((['Nothing was taken down: there is nothing on their page any more.'], before), (done(body), self.world()))
+        # "Let Them Write Again" asks nothing, and sends the letter that "Unblock" sent.
+        sent = self.letting(body, f'words:{rowan}')
+        self.allow(keeper.acctid, 'moderate.php?op=write')
+        body = self.followed(keeper, keeper.request('moderate.php?op=write', sent))
+        self.assertEqual(['Page ModeRowan can write words on their page again. A letter tells them so.'], done(body))
         self.assertEqual((('', None), [2]), (self.bio(rowan), self.letters(rowan)))
-        self.allow(keeper.acctid, unblock)
-        self.assertEqual(EXPIRED, self.assertSmall(keeper.request(unblock, fields), 409, 'Back to Bios', 'bios.php'))
-        # One that changed meanwhile, after the page and after the question; an account that is gone; another form; a link.
-        block = f'bios.php?op=block&userid={maren}'
-        body = self.show(keeper, 'bios.php')
+        self.assertEqual(('Your bio has been unblocked', 'The system administrators have decided to unblock your bio. You can once again enter a bio entry.'), self.letter(rowan))
+        before = self.world()
+        body = self.followed(keeper, self_allowed(self, keeper, 'moderate.php?op=write').request('moderate.php?op=write', sent))
+        self.assertEqual((['They can write there already: nothing stops Page ModeRowan.'], before), (done(body), self.world()))
+        # One that changed meanwhile: what was typed and ticked is kept, the new words are there, and nothing was done; pressed again, it goes.
+        fields = self.taking(self.show(keeper, PAGES), maren)
         self.put(maren, bio='I hunt at dawn.')
-        self.assertEqual(EXPIRED, self.assertSmall(self.sent(keeper, block, body), 409, 'Back to Bios', 'bios.php'))
-        question = self.page(self.sent(keeper, block, self.show(keeper, 'bios.php')), 200)
-        self.put(maren, bio='I hunt at noon.')
-        self.assertEqual(EXPIRED, self.assertSmall(self.sent(keeper, block, question), 409, 'Back to Bios', 'bios.php'))
-        self.assertEqual(('I hunt at noon.', [0]), (self.bio(maren)[0], self.letters(maren)))
-        fields = self.form(self.show(keeper, 'bios.php'), block)
-        for address, sent, status, line in ((block, {**fields, 'extra': '1'}, 400, 'That form holds something this page does not take. Nothing was changed.'), (block, {**fields, 'confirmed': '2'}, 400, 'That answer is not one the question offered. Nothing was changed.'),
-                                            ('bios.php?op=block&userid=99999999', fields, 404, "That account isn't here any more. Nothing was changed."), (block, None, 405, 'Use the buttons on the page. Nothing was changed.'),
-                                            ('bios.php?op=block', None, 400, "That isn't a bio this page can change. Nothing was changed."), ('bios.php?op=burn&userid=1', None, 400, "That isn't a bio this page can change. Nothing was changed.")):
-            with self.subTest(address=address, status=status):
+        before = self.world()
+        body = self.page(self.take(keeper, fields, 'words', why='Not `4this`0.'), 400, 'Moderation')
+        self.assertEqual(before, self.world())
+        [row] = [row for row in items(body) if row['name'] == '<i>Maren</i>']
+        self.assertEqual((True, {'Words': 'I hunt at dawn.'}), (row['open'], row['parts']))
+        self.assertIn('Their page changed since you opened this. Look at it again.', words(row['ask']))
+        self.assertRegex(row['ask'], r"name='part\[words\]' value='1' checked")
+        self.assertEqual('Not `4this`0.', self.taking(body, maren)['why'])
+        self.assertEqual(PAGES, self.query('SELECT restorepage FROM accounts WHERE acctid=?', [keeper.acctid])[0]['restorepage'])
+        # An account that is gone; another form; a link; and nothing ticked or said.
+        fields = self.taking(body, maren)
+        takes = 'moderate.php?op=takedown'
+        small = 'That form holds something this page does not take. Nothing was '
+        for address, sent, status, line in ((takes, {**fields, 'part[face]': '1'}, 400, small + 'taken down.'), (takes, {**fields, 'part': 'words'}, 400, small + 'taken down.'), (takes, {**fields, 'what': 'page:x', 'part[words]': '1'}, 400, small + 'changed.'),
+                                            (takes, {**fields, 'what': 'page:99999999', 'part[words]': '1'}, 404, "That account isn't here any more. Nothing was changed."), (takes, None, 403, EXPIRED),
+                                            ('moderate.php?op=write', {'csrf_token': fields['csrf_token'], 'what': 'words:99999999'}, 404, "That account isn't here any more. Nothing was changed."),
+                                            ('moderate.php?op=write', {'csrf_token': fields['csrf_token'], 'what': 'links:' + str(maren)}, 400, small + 'changed.'), ('moderate.php?op=write', None, 403, EXPIRED),
+                                            ('moderate.php?op=write', {'csrf_token': '0' * 64, 'what': f'words:{maren}'}, 403, EXPIRED)):
+            with self.subTest(address=address, status=status, sent=sent and sent.get('what')):
                 self.allow(keeper.acctid, address)
-                body = self.page(keeper.request(address, sent), status)
+                body = self.page(keeper.request(address, sent), status, 'Not Now')
                 self.assertIn(line, words(content(body)))
-                self.assertRegex(content(body), r'<div class="rz-next"><a href="bios\.php')
-        self.assertEqual(('I hunt at noon.', [0]), (self.bio(maren)[0], self.letters(maren)))
+        for parts, more, wrong in (((), {}, 'Tick what to take down.'), (('words',), {'why': ' '}, 'Say why. The player reads this.'), ((), {'why': ''}, 'Tick what to take down.')):
+            with self.subTest(parts=parts, more=more):
+                body = self.page(self.take(keeper, fields, *parts, **more), 400, 'Moderation')
+                self.assertIn(wrong, words([row for row in items(body) if row['name'] == '<i>Maren</i>'][0]['ask']))
+        self.assertEqual(before, self.world())
+        self.assertEqual(['Taken down. A letter tells <i>Maren</i> why.'], done(self.followed(keeper, self.take(keeper, fields, 'words'))))
 
-    def test_what_the_word_filter_says_of_a_bio_stands_in_its_row(self):
-        """The filter leaves a moderator the words whole and says what a player reads: under the bio it is about, where it stood before this task."""
+    def test_the_addresses_of_the_two_old_pages_lead_to_the_one(self):
+        """bios.php, with or without op=mottos and whatever else was asked of it, and its old presses: a 303 to Players' Pages, and nothing done."""
+        keeper, rowan = self.staff(flags=COMMENTS), self.someone('ModeRowan')
+        self.put(rowan, bio='Words.', biotime=self.at(50))
+        token = self.taking(self.show(keeper, PAGES), rowan)['csrf_token']
+        for address in ('bios.php', MOTTOS, *(f'bios.php?op={op}&userid={rowan}' for op in ('block', 'unblock', 'blockmotto', 'unblockmotto', 'clearlinks')), 'bios.php?op=burn'):
+            for fields in (None, {'csrf_token': token, 'confirmed': '1'}):
+                with self.subTest(address=address, posted=fields is not None):
+                    self.allow(keeper.acctid, address)
+                    before = self.world()
+                    status, headers, _ = keeper.request(address, fields)
+                    self.assertEqual((303, PAGES, before), (status, headers.get('Location'), self.world()))
+                    self.page(keeper.request(PAGES), 200, 'Moderation')
+
+    def test_what_the_word_filter_says_of_a_page_stands_in_its_row(self):
+        """The filter leaves a moderator the words whole and says what a player reads: in the row of the page it is about, of the words as it was and of the motto too."""
         keeper, rowan = self.staff(flags=COMMENTS), self.someone('ModeCoarse')
         self.put(rowan, bio='What a bastard of a <b>day</b>.', biotime=self.at(1))
+        self.query("INSERT INTO account_pages (acctid,motto,changed) VALUES (?,'You bastard.',NOW())", [rowan])
         self.setting('soap', 1)
-        [row] = rows(self.show(keeper, 'bios.php'))
-        self.assertEqual('What a bastard of a <b>day</b>.', row['lines'][0])
-        self.assertEqual(2, len(row['lines']))
-        self.assertRegex(row['lines'][1], r'\AThe filter would have tripped on "What a bastard of a <b>day</b>\."')
+        [row] = items(self.show(keeper, PAGES))
+        self.assertEqual({'Motto': 'You bastard.', 'Words': 'What a bastard of a <b>day</b>.'}, row['parts'])
+        self.assertEqual(2, len(row['under']))
+        self.assertRegex(row['under'][0], r'\AThe filter would have tripped on "You bastard\."')
+        self.assertRegex(row['under'][1], r'\AThe filter would have tripped on "What a bastard of a <b>day</b>\."')
 
-    def test_blocking_a_motto_clearing_links_and_unblocking(self):
+    def test_taking_a_motto_and_links_down_and_letting_them_write_again(self):
+        """Until maintenance task 99 "Block Motto", "Clear Links" and "Unblock Motto" on a page of their own, Mottos and Links."""
         keeper = self.staff(flags=COMMENTS)
-        body = self.show(keeper, MOTTOS, 'Mottos and Links')
-        self.assertEqual((('Bios', 'bios.php'), ['Nobody has written one.', 'Nobody.'], []), (wayout(body), notes(body)[1:], rows(body)))
-        self.assertRegex(body, r'aria-current="page"[^>]*>(?:<span[^>]*>[^<]*</span>)?<span class="rz-navlabel">Mottos and Links</span>')
-        self.assertNotIn('rz-pagenav', body)
+        body = self.show(keeper, PAGES, 'Moderation')
+        self.assertRegex(body, r'aria-current="page"[^>]*>(?:<span[^>]*>[^<]*</span>)?<span class="rz-navlabel">Moderation, 0 reported</span>')
         hespera, corwin = self.someone('ModeHespera'), self.someone('ModeCorwin')
         # The rows are the game's own since maintenance task 98 (account_pages; the gallery's preferences until then).
         def prefs(acctid, **values):
             self.query('INSERT INTO account_pages (acctid,' + ','.join(values) + ') VALUES (?' + ',?' * len(values) + ') ON DUPLICATE KEY UPDATE ' + ','.join(f'{name}=VALUES({name})' for name in values), [acctid, *values.values()])
-        held = lambda acctid: {name: value for name, value in self.query('SELECT motto,mottoblocked,link1,link2,link3,link4,link5 FROM account_pages WHERE acctid=?', [acctid])[0].items() if value not in ('', '0')}
+        held = lambda acctid: {name: value for name, value in self.query('SELECT motto,mottoblocked,link1,link2,link3,link4,link5 FROM account_pages WHERE acctid=?', [acctid])[0].items() if str(value) not in ('', '0')}
         prefs(hespera, motto='Slow to anger & <b>quick</b>', link1='https://example.com/a?b=1&c=2', link3='https://example.org/', changed=self.at(5))
         prefs(corwin, link2='https://example.net/', changed=self.at(9))
-        body = self.show(keeper, MOTTOS)
-        self.assertEqual([('Page ModeHespera', ['Slow to anger & <b>quick</b>', 'https://example.com/a?b=1&c=2', 'https://example.org/'], ['Block Motto', 'Clear Links']), ('Page ModeCorwin', ['https://example.net/'], ['Clear Links'])],
-                         [(row['name'], row['lines'], row['acts']) for row in rows(body)])
-        address = lambda op, acctid: f'bios.php?op={op}&userid={acctid}'
-        for op, acctid, question, line, left in (('blockmotto', hespera, 'Block This Motto?', "Page ModeHespera's motto is blocked. A letter tells them so.", {'motto': BLOCKED, 'mottoblocked': '1', 'link1': 'https://example.com/a?b=1&c=2', 'link3': 'https://example.org/'}),
-                                                 ('clearlinks', hespera, 'Clear These Links?', "Page ModeHespera's links are cleared. A letter tells them so.", {'motto': BLOCKED, 'mottoblocked': '1'}),
-                                                 ('unblockmotto', hespera, None, 'Page ModeHespera can set a motto again. A letter tells them so.', {})):
-            with self.subTest(op=op):
-                url = address(op, acctid)
-                page = self.show(keeper, MOTTOS)
-                sent = self.letters(acctid)[0]
-                if question:
-                    before = self.world()
-                    asked = self.page(self.sent(keeper, url, page), 200, 'Mottos and Links')
-                    self.assertIn(question, words(content(asked)))
-                    self.assertEqual((('Bios', 'bios.php'), before), (wayout(asked), self.world()))
-                    page = asked
-                fields = self.form(page, url)
-                body = self.go(keeper, url, fields, MOTTOS, 'Mottos and Links')
-                self.assertEqual(([line], left, sent + 1), (done(body), held(acctid), self.letters(acctid)[0]))
-                self.allow(keeper.acctid, url)
+        body = self.show(keeper, PAGES)
+        self.assertEqual([('Page ModeHespera', {'Motto': 'Slow to anger & <b>quick</b>', 'Links': 'example.com/a?b=1&c=2, example.org/'}), ('Page ModeCorwin', {'Links': 'example.net/'})], [(row['name'], row['parts']) for row in items(body)])
+        self.assertNotRegex(content(body), r'href="https?://')
+        for acctid, part, left in ((hespera, 'motto', {'motto': BLOCKED, 'mottoblocked': '1', 'link1': 'https://example.com/a?b=1&c=2', 'link3': 'https://example.org/'}), (hespera, 'links', {'motto': BLOCKED, 'mottoblocked': '1'})):
+            with self.subTest(part=part):
+                fields, letters = self.taking(self.show(keeper, PAGES), acctid), self.letters(acctid)[0]
+                body = self.followed(keeper, self.take(keeper, fields, part))
+                self.assertEqual((['Taken down. A letter tells Page ModeHespera why.'], left, letters + 1), (done(body), {name: str(value) for name, value in held(acctid).items()}, self.letters(acctid)[0]))
                 before = self.world()
-                self.assertEqual(EXPIRED, self.assertSmall(keeper.request(url, fields), 409, 'Back to Mottos and Links', MOTTOS))
+                self.assertEqual(400 if part == 'motto' else 303, self.take(keeper, fields, part)[0], 'the page is another one now, or has nothing more')
                 self.assertEqual(before, self.world())
-        # Changed meanwhile, an account that is gone, a form that holds something else, and a link.
-        url = address('clearlinks', corwin)
-        page = self.show(keeper, MOTTOS)
+        self.allow(keeper.acctid, 'moderate.php?op=write')
+        body = self.followed(keeper, keeper.request('moderate.php?op=write', self.letting(self.show(keeper, PAGES), f'motto:{hespera}')))
+        self.assertEqual((['Page ModeHespera can write a motto again. A letter tells them so.'], {}, [3]), (done(body), held(hespera), self.letters(hespera)))
+        self.assertEqual(('Your motto has been unblocked', 'The system administrators have decided to unblock your motto. You can once again enter a motto.'), self.letter(hespera))
+        # Changed meanwhile.
+        fields = self.taking(self.show(keeper, PAGES), corwin)
         prefs(corwin, link2='https://example.net/other')
-        self.assertEqual(EXPIRED, self.assertSmall(self.sent(keeper, url, page), 409, 'Back to Mottos and Links', MOTTOS))
-        fields = self.form(self.show(keeper, MOTTOS), url)
-        for where, sent, status, line in ((url, {**fields, 'x': '1'}, 400, 'That form holds something this page does not take. Nothing was changed.'), (address('clearlinks', 99999999), fields, 404, "That account isn't here any more. Nothing was changed."),
-                                          (url, None, 405, 'Use the buttons on the page. Nothing was changed.'), (address('blockmotto', 0), fields, 400, "That isn't a profile this page can change. Nothing was changed.")):
-            with self.subTest(refused=where, status=status):
-                self.allow(keeper.acctid, where)
-                self.assertEqual(line, self.assertSmall(keeper.request(where, sent), status, 'Back to Mottos and Links', MOTTOS))
-        self.assertEqual({'link2': 'https://example.net/other'}, held(corwin))
+        before = self.world()
+        self.assertIn('Their page changed since you opened this.', words(self.page(self.take(keeper, fields, 'links'), 400, 'Moderation')))
+        self.assertEqual(({'link2': 'https://example.net/other'}, before), (held(corwin), self.world()))
 
     # The board ------------------------------------------------------------------------------------------------------
 
@@ -1153,8 +1314,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
                 self.says(sections[n % len(sections)], author, f'Line {n}.', 100 - n)
             for page in (0, 1):
                 with self.subTest(place=place, page=page):
-                    shown = 'moderate.php' + (f'?area={place}&comscroll={page}' if page else f'?area={place}' if place else '')
-                    body = self.show(keeper, shown)
+                    body = self.show(keeper, listed(place, page))
                     wanted = said(body)
                     # The page is a paper: it changes nothing of the one that was left, which its way back opens as it was.
                     left = self.query('SELECT allowednavs,restorepage FROM accounts WHERE acctid=?', [keeper.acctid])
@@ -1167,7 +1327,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
                     self.assertEqual((wanted, [place]), (said(again), choice(again, 'area')[1]))
         # What an old address asked for with ret leads nowhere, whatever it is, and allows nothing: the way back is the page that was left.
         plain = self.staff('ModePlain', COMMENTS)
-        self.show(plain, 'moderate.php')
+        self.show(plain, SAID)
         left = self.query('SELECT allowednavs,restorepage FROM accounts WHERE acctid=?', [plain.acctid])
         for ret in (f'moderate.php?area=clan-{hall}&comscroll=0', 'moderate.php?area=inn&comscroll=0&op=audit', 'moderate.php?op=audit', 'configuration.php?area=inn&comscroll=0', 'javascript:alert(1)//moderate.php?area=inn&comscroll=0',
                     'https://example.org/moderate.php?area=inn&comscroll=0'):
@@ -1178,8 +1338,8 @@ class ModerationPagesHttpTests(unittest.TestCase):
                 self.assertNotIn('example.org', body)
                 self.assertEqual(left, self.query('SELECT allowednavs,restorepage FROM accounts WHERE acctid=?', [plain.acctid]))
         # The hall itself is refused by the page for a staff member it is not offered to.
-        self.allow(plain.acctid, f'moderate.php?area=clan-{hall}&comscroll=0')
-        self.assertEqual(NOT_YOURS, self.assertSmall(plain.request(f'moderate.php?area=clan-{hall}&comscroll=0'), 403, 'Back to Moderation', 'moderate.php'))
+        self.allow(plain.acctid, f'{SAID}&area=clan-{hall}&comscroll=0')
+        self.assertEqual(NOT_YOURS, self.assertSmall(plain.request(f'{SAID}&area=clan-{hall}&comscroll=0'), 403, 'Back to Moderation', SAID))
 
     def test_a_players_page_comes_back_to_the_account_with_its_petition(self):
         keeper, author = self.staff(flags=COMMENTS | ACCOUNTS | PETITIONS), self.someone('ModeAsking')
@@ -1220,6 +1380,9 @@ class ModerationPagesHttpTests(unittest.TestCase):
                                       # What the list tells its script since maintenance task 97: what to say when it stops, and what each post is like.
                                       (r" data-rz-feed-stopped='New messages have stopped coming in\.' data-rz-feed-told='(?:\d+:[0-9a-f]{12},?)*'", '')):
                     talk = re.sub(pattern, name, talk)
+                # A moderator's press was "Delete" until maintenance task 99. None of these lines is the moderator's own, which has it no more.
+                self.assertEqual(len(re.findall(r'''name=.removecomment.''', talk)), talk.count(">Take It Down</button>"), address)
+                talk = talk.replace(">Take It Down</button>", ">Delete</button>")
                 found[f'{who} {address}'] = self.before98(talk, '/' + address)
         return found
 
@@ -1240,7 +1403,8 @@ class ModerationPagesHttpTests(unittest.TestCase):
 
     def test_the_talk_of_every_other_page_is_byte_for_byte_as_it_was(self):
         """tests/fixtures/talk-maintenance-96.json has a hash of each, made by this test on the code of maintenance task 96, which drew the talk anew. Until
-        then it was talk-662c94e.json, from the code before task 76, which changed Moderation alone. Maintenance task 97 added two things to the list's own tag, and nothing else."""
+        then it was talk-662c94e.json, from the code before task 76, which changed Moderation alone. Maintenance task 97 added two things to the list's own tag, and nothing else, and
+        task 99 named a moderator's press "Take It Down"."""
         found = {page: {'length': len(talk), 'sha256': hashlib.sha256(talk.encode()).hexdigest()} for page, talk in self.talks().items()}
         self.assertEqual(json.loads(RECORD.read_text())['pages'], found)
         self.assertEqual(14, len(found))
@@ -1263,40 +1427,62 @@ class ModerationPagesHttpTests(unittest.TestCase):
                 self.pin((keeper.acctid, author)[reply % 2], f'Reply {reply}.', notice, long + 5 - reply)
         self.does('adds')
         found = {}
-        for address in ('moderate.php', 'moderate.php?area=gardens&comscroll=0', 'moderate.php?op=audit', BOARD.split('&')[0], BOARD.split('&')[0] + '&op=yours', f'{BOARD.split("&")[0]}&op=notices&id={author}'):
-            # The board's tabs are a page of the game's, and the record's lines are its own rows; each list ends where the page prints on.
+        # Everything Said has the addresses of maintenance task 99; the fixture has those the lists had.
+        for address, at in ((SAID, 'moderate.php'), (SAID + '&area=gardens&comscroll=0', 'moderate.php?area=gardens&comscroll=0'), *((own, own) for own in (BOARD.split('&')[0], BOARD.split('&')[0] + '&op=yours', f'{BOARD.split("&")[0]}&op=notices&id={author}'))):
+            # The board's tabs are a page of the game's; each list ends where the page prints on.
             lists = re.findall(r"(?s)<ul class='rz-comments rz-mrows'>.*?</ul>|<ul class='rz-comments rz-notices'>.*?</ul>\n", self.show(keeper, address))
             self.assertEqual(1, len(lists), address)
             markup = lists[0]
             for pattern, name in ((r"""name=(['"])(?:csrf|action)_token\1 value=(['"])[^'"]*\2""", 'TOKEN'), (r'(?<=[?&;])c=[0-9-]+', 'c=N'), (r'(char|userid|id)=\d+', r'\1=N'), (r'comment([-\[])\d+', r'comment\1N'),
                                   (r'mod([-\[])\d+', r'mod\1N'), (r"(?:datetime|title)='[0-9][^']*'", 'WHEN'), (r'\?v=[0-9a-f]{12}', ''), (r'(?<=value="|value=\')\d+(?=["\'])', 'N'), (r'(criersboard-reply-[a-z]+-)\d+', r'\1N')):
                 markup = re.sub(pattern, name, markup)
-            if 'op=audit' not in address:
-                board = address.startswith('runmodule.php')
-                markup = self.before98(markup, BOARD.split('&')[0] if board else address, amp='&amp;' if board else '&')
-            self.assertEqual('op=audit' in address, 'bio.php' not in markup)
-            found[re.sub(r'id=\d+', 'id=N', address)] = markup
+            board = address.startswith('runmodule.php')
+            markup = self.before98(markup, BOARD.split('&')[0] if board else at, amp='&amp;' if board else '&')
+            self.assertIn('bio.php', markup)
+            found[re.sub(r'id=\d+', 'id=N', at)] = markup
         return found
 
     def test_the_moderators_lists_and_the_boards_are_byte_for_byte_as_they_were(self):
         """A post is drawn by lib/post_view.php since maintenance task 96; these lists keep the chat's old row. tests/fixtures/rows-1eab5f5.json has a hash of each, made by this test on
         the code before that task."""
         found = {page: {'length': len(rows), 'sha256': hashlib.sha256(rows.encode()).hexdigest()} for page, rows in self.rows().items()}
-        self.assertEqual(json.loads(ROWS.read_text())['pages'], found)
-        self.assertEqual(6, len(found))
+        kept = json.loads(ROWS.read_text())['pages']
+        # The record has rows of its own since maintenance task 99, held below; the fixture's sixth is what it had.
+        self.assertEqual({page: kept[page] for page in kept if page != THE_RECORD}, found)
+        self.assertEqual((5, 6), (len(found), len(kept)))
+
+    def test_the_rows_of_the_record_as_they_are_drawn(self):
+        """The markup of a line's row in the Record, less its tokens, its numbers and its times: the words and the clan's tag as the talk draws them, whose it was, who took it down, and its button. Until
+        maintenance task 99 it was the chat's old row with a box, held byte for byte with the lists above."""
+        author = self.someone('ModeTalker', name='`2Page `&Talker`0', race='Elf')
+        keeper = self.staff('ModeRows', COMMENTS | AUDIT)
+        self.record(keeper.acctid, author, 'Out of `4one`0.', minutes=60 * 24 * 3, name='`2Page `&Talker`0', clanrank='20', clanshort='`#MODE`0')
+        self.record(keeper.acctid, 0, '/gameHush.', minutes=60 * 24 * 3)
+        [row] = re.findall(r"(?s)<ul class='rz-modrows'>(.*)</ul>", content(self.show(keeper, THE_RECORD)))
+        for pattern, name in ((r'name="csrf_token" value="[^"]*"', 'TOKEN'), (r'(?<=[?&;])c=[0-9-]+', 'c=N'), (r"datetime='[^']*' title='[^']*'", 'WHEN'), (r'\?v=[0-9a-f]{12}', ''), (r"(?<=value='line:)\d+", 'N')):
+            row = re.sub(pattern, name, row)
+        button = lambda whose: ("<div class='rz-modacts'><form method=\"POST\" action=\"moderate.php?op=audit&amp;subop=undelete\"><input type=\"hidden\" TOKEN><input type='hidden' name='what' value='line:N'>"
+                                f"<button type=\"submit\" class=\"button\" data-rz-once aria-label=\"Put It Back: {whose}\">Put It Back</button></form></div>")
+        by = "<p class='rz-modunder'>Taken down by Knight ModeRows, <time WHEN>3d</time> ago.</p>"
+        self.assertEqual("<li><span class='rz-comment-portrait rz-comment-portrait-none' aria-hidden='true'></span><div class='rz-modbody'><div class='rz-modhead'><b>The game</b> <span class='rz-comment-section'>The Boar&#039;s Head Inn</span></div>"
+                         f"<p class='rz-modsaid'>Hush.</p>{by}{button('The game')}</div></li>"
+                         "<li>PICTURE<div class='rz-modbody'><div class='rz-modhead'><b>Page Talker</b> <span class='rz-comment-clan colLtYellow'><span class='rz-comment-tag'><span class='colLtCyan'>MODE</span></span></span> "
+                         f"<span class='rz-comment-section'>The Boar&#039;s Head Inn</span></div><p class='rz-modsaid'>Out of <span class='colDkRed'>one</span>.</p>{by}{button('Page Talker')}</div></li>",
+                         re.sub(r'<img src="assets/portraits/race/elf\.svg" [^>]*>', 'PICTURE', row))
 
     # The frames -----------------------------------------------------------------------------------------------------
 
     def look(self):
-        """Each of the six pages with something on it, whole, with its credits."""
+        """Each of Moderation's four tabs and the board's two pages with something on it, whole, with its credits."""
         author, keeper = self.someone('ModeFramed'), self.staff('ModeFrames', COMMENTS | ACCOUNTS | AUDIT | CLANS)
-        self.says('inn', author, 'In a frame.')
+        line = self.says('inn', author, 'In a frame.')
+        self.query("INSERT INTO commentary_reports (commentid,reporter,reason,reportdate,closed) VALUES (?,?,'Framed.',NOW(),0)", [line, self.someone('ModeTells')])
         self.record(keeper.acctid, author, 'Out of one.')
         self.put(author, bio='A bio.', biotime=self.at(1))
         self.query("INSERT INTO account_pages (acctid,motto,changed) VALUES (?,'A motto.',NOW())", [author])
         self.reports(self.pin(author, 'A notice.'), (keeper.acctid, 'Why.'))
         self.query("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby) VALUES (9,?,0,'A record.',NOW(),0,?,'Why.',NOW(),0)", [author, keeper.acctid])
-        for address, title, there in (('moderate.php', 'Moderation', 'In a frame.'), ('moderate.php?op=audit', 'Moderation Record', 'Out of one.'), ('bios.php', 'Bios', 'A bio.'), (MOTTOS, 'Mottos and Links', 'A motto.'),
+        for address, title, there in (('moderate.php', 'Moderation', 'Framed.'), (SAID, 'Moderation', 'In a frame.'), (THE_RECORD, 'Moderation', 'Out of one.'), (PAGES, 'Moderation', 'A bio.'), (PAGES, 'Moderation', 'A motto.'),
                                       (BOARD, "Crier's Board Reports", 'A notice.'), (BOARD_RECORD, "Crier's Board Record", 'A record.')):
             with self.subTest(address=address):
                 body = self.show(keeper, address, title)
@@ -1307,7 +1493,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
     def test_in_an_older_template(self):
         self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
         with self.older_template('(?:wayout|staff|pagenav)', 1):
-            ways = {'bios.php': None, MOTTOS: 'bios.php', BOARD: 'moderate.php', BOARD_RECORD: 'moderate.php?op=audit'}
+            ways = {BOARD: 'moderate.php', BOARD_RECORD: 'moderate.php?op=audit'}
             for address, body in self.look():
                 if ways.get(address):
                     self.assertIn(f'href="{html.escape(ways[address])}"', re.sub(r'[?&](?:amp;)?c=[0-9-]+', '', body))
@@ -1315,7 +1501,13 @@ class ModerationPagesHttpTests(unittest.TestCase):
     def test_in_the_safe_frame(self):
         self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
         with self.safe_frame():
-            self.assertEqual(6, len(list(self.look())))
+            self.assertEqual(7, len(list(self.look())))
+
+
+def self_allowed(test, client, address):
+    """The client, allowed this address and no other: what it presses next is that."""
+    test.allow(client.acctid, address)
+    return client
 
 
 def self_shown(test, client, address):

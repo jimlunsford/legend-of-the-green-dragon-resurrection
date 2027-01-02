@@ -85,7 +85,7 @@ class FeedHttpTests(unittest.TestCase):
         locals()[_name] = fights.FightPageHttpTests.__dict__[_name]
     for _name in ('at', 'does', 'slayer', 'setUpClass', 'tearDownClass'):
         locals()[_name] = talk.TalkHttpTests.__dict__[_name]
-    for _name in ('reader', 'someone', 'clan', 'petition', 'stored', 'pairs', 'press', 'reply', 'server_log'):
+    for _name in ('reader', 'someone', 'clan', 'petition', 'stored', 'pairs', 'press', 'reply', 'why', 'server_log'):
         locals()[_name] = same.SamePostHttpTests.__dict__[_name]
     del _name
 
@@ -691,15 +691,18 @@ class FeedHttpTests(unittest.TestCase):
         body = self.open(client, address)
         return self.after(client, self.press(client, body, f'all:{post}')[0])[0] if f"value='all:{post}'" in body else body
 
-    def test_a_moderators_delete(self):
+    def test_a_moderators_take_it_down(self):
+        """"Delete" until maintenance task 99: a page asks why first, and its answer leads back to the feed."""
         keeper, you = self.player('DeleteKeeper', superuser=EDIT_COMMENTS), self.someone('DeleteMaren')
         post, older = self.says('inn', you, 'The post.', 5), self.says('village', you, 'Another.', 4)
         answer = self.says('inn', you, 'The answer.', 3, post)
         body = self.open(keeper)
         for number, left_ in ((answer, [older, post]), (older, [post]), (post, [])):
-            self.assertIn(('removecomment', str(number), 'Delete'), menu(body, number))
-            body, to = self.after(keeper, self.press(keeper, body, str(number), 'removecomment')[0])
-            self.assertEqual(('feed.php', left_), (to, numbers(body)))
+            self.assertIn(('removecomment', str(number), 'Take It Down'), menu(body, number))
+            asked = self.press(keeper, body, str(number), 'removecomment')[0]
+            self.assertEqual(sorted([*left_, number] if number != answer else [*left_, answer]), sorted(int(found['commentid']) for found in self.query('SELECT commentid FROM commentary')), 'nothing is down yet')
+            body, to = self.after(keeper, self.why(keeper, asked, 'Take Down a Reply' if number == answer else 'Take Down a Post', why='Not here.')[0])
+            self.assertEqual(('feed.php', left_, [('Taken down. A letter tells Page DeleteMaren why.', [])]), (to, numbers(body), said(body)))
         self.assertEqual(sorted([post, older, answer]), [int(found['commentid']) for found in self.query('SELECT commentid FROM moderatedcomments ORDER BY commentid')])
 
     def test_each_refusal_keeps_what_was_typed(self):
@@ -893,11 +896,11 @@ class FeedHttpTests(unittest.TestCase):
         self.assertEqual({section: re.sub(r'`.', '', name) for section, name in names.items()}, found)
         # Moderation has the eight by their names, in its choice and in its lists.
         keeper = self.player('NameKeeper', superuser=EDIT_COMMENTS)
-        body = self.show(keeper, 'moderate.php')
+        body = self.show(keeper, 'moderate.php?op=said')
         for section, name in names.items():
             if section.startswith('at-'):
                 self.assertIn(name, plain(body))
-                self.assertIn(f'At {section}.', plain(self.show(keeper, f'moderate.php?area={section}')))
+                self.assertIn(f'At {section}.', plain(self.show(keeper, f'moderate.php?op=said&area={section}')))
 
     def test_following_and_blocked_players(self):
         me = self.player('PeopleRowan')

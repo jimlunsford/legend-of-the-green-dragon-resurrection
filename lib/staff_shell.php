@@ -34,7 +34,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 /** The Grotto's links at b2780d0, in its order, by the shell entry each became: [entry, text as the Grotto added it]. */
 const RESURRECTION_STAFF_GROTTO = [
     ['back', 'M?Return to the Mundane'],
-    ['petitions', 'Petition Viewer'], ['moderation', 'C?Recent Commentary'], ['bios', 'B?Player Bios'],
+    ['petitions', 'Petition Viewer'], ['moderation', 'C?Recent Commentary'],
     ['donators', 'Contributor Points'], ['untranslated', 'U?Untranslated Texts'],
     ['accounts', 'User Editor'], ['titles', 'Title Editor'], ['creatures', 'E?Creature Editor'], ['mounts', 'Mount Editor'],
     ['companions', 'Companion Editor'], ['taunts', 'Taunt Editor'], ['masters', 'Master Editor'], ['loot', 'Loot Editor'],
@@ -47,16 +47,17 @@ const RESURRECTION_STAFF_GROTTO = [
  * [section, label, address, flag]. The label is also the title of the page the entry opens (a page's title matches its
  * entry). A flag of 0 is any account in the shell. The Grotto's Module Configurations links come at the end of World,
  * as "Module editors" (resurrection_staff_shell_module_links()).
+ *
+ * Moderation is one entry for the moderation flag and the record's (maintenance task 99; Bios, Mottos and Links and Moderation Record were entries of their own until
+ * then): who has the record's alone is led to it (resurrection_staff_shell_link()).
  */
 const RESURRECTION_STAFF_ENTRIES = [
     'home' => ['', 'Staff Home', 'superuser.php', 0],
     'accounts' => ['Players', 'Accounts', 'user.php', SU_EDIT_USERS],
     'bans' => ['Players', 'Bans', 'user.php?op=removeban', SU_EDIT_USERS],
     'petitions' => ['Players', 'Petitions', 'viewpetition.php', SU_EDIT_PETITIONS],
-    'moderation' => ['Players', 'Moderation', 'moderate.php', SU_EDIT_COMMENTS],
+    'moderation' => ['Players', 'Moderation', 'moderate.php', SU_EDIT_COMMENTS | SU_AUDIT_MODERATION],
     'donators' => ['Players', 'Contributor Points', 'donators.php', SU_EDIT_DONATIONS],
-    'bios' => ['Players', 'Bios', 'bios.php', SU_EDIT_COMMENTS],
-    'mottos' => ['Players', 'Mottos and Links', 'bios.php?op=mottos', SU_EDIT_COMMENTS],
     'motd' => ['Players', 'Message of the Day', 'motd.php', SU_POST_MOTD],
     'creatures' => ['World', 'Creatures', 'creatures.php', SU_EDIT_CREATURES],
     'masters' => ['World', 'Masters', 'masters.php', SU_EDIT_CREATURES],
@@ -76,7 +77,6 @@ const RESURRECTION_STAFF_ENTRIES = [
     'gamelog' => ['Records', 'Game Log', 'gamelog.php', SU_EDIT_CONFIG],
     'stats' => ['Records', 'Numbers', 'stats.php', SU_EDIT_CONFIG],
     'referers' => ['Records', 'Referring Sites', 'referers.php', SU_EDIT_CONFIG],
-    'audit' => ['Records', 'Moderation Record', 'moderate.php?op=audit', SU_AUDIT_MODERATION],
     'back' => ['', 'Back to the Game', 'village.php', 0],
 ];
 
@@ -84,7 +84,7 @@ const RESURRECTION_STAFF_ENTRIES = [
  * The entries the Grotto did not have, with the keys each would like, in order: they take their keys after the
  * Grotto's links and the module links. Staff home would like G (the folded Return to the Grotto's key), then H.
  */
-const RESURRECTION_STAFF_NEW_KEYS = ['home' => 'GH', 'bans' => '', 'mottos' => '', 'motd' => '', 'webcron' => '', 'accountmail' => '', 'audit' => ''];
+const RESURRECTION_STAFF_NEW_KEYS = ['home' => 'GH', 'bans' => '', 'motd' => '', 'webcron' => '', 'accountmail' => ''];
 
 /** The template parts the shell uses: a template that lacks one gets the safe frame's (src/Ui/SafeFrame.php). */
 const RESURRECTION_STAFF_PARTS = ['staffmark', 'staffnavstart', 'staffnavend', 'staffnavhead', 'staffnavsub', 'staffback', 'pagenav', 'wayout'];
@@ -147,6 +147,23 @@ function resurrection_staff_shell_allows(string $id): bool {
     return $flag === 0 || (((int)($session['user']['superuser'] ?? 0)) & $flag) !== 0;
 }
 
+/** Where an entry leads this account: Moderation to the record, where that is the one of its tabs they may open. */
+function resurrection_staff_shell_link(string $id): string {
+    global $session;
+    return $id === 'moderation' && ((int)($session['user']['superuser'] ?? 0) & SU_EDIT_COMMENTS) === 0 ? 'moderate.php?op=audit' : RESURRECTION_STAFF_ENTRIES[$id][2];
+}
+
+/**
+ * How many things wait for this staff member in Moderation (maintenance task 99): what players reported of what is theirs to moderate (resurrection_reported_waiting()), and the open
+ * reports on the modules' own pages, whose rows stand there too. 0 without the moderation flag.
+ */
+function resurrection_staff_reported(): int {
+    global $session;
+    if (((int)($session['user']['superuser'] ?? 0) & SU_EDIT_COMMENTS) === 0) return 0;
+    require_once __DIR__ . '/moderation_acts.php';
+    return resurrection_reported_waiting()['n'] + array_sum(array_column(resurrection_moderate_pages(), 'open'));
+}
+
 /**
  * The Grotto's Module Configurations links (the `superuser` hook, inactive modules included, as the Grotto runs it):
  * [text as the module added it, address, the module's translation schema, popup, popup size]. The hook runs once a
@@ -203,7 +220,7 @@ function resurrection_staff_shell_module_links(bool $keep = false): array {
  * address of the module's own staff page, its audit's address ('' for none) and how many reports are open. A module adds
  * its page under its own name, $args['mymodule'] = ['name' =>, 'link' =>, 'audit' =>, 'open' =>], and an address counts
  * only when it is that module's own, runmodule.php?module=mymodule&...: a page without a name or with another address is
- * left out, another audit address is dropped. moderate.php's navigation, the staff navigation (the count and the current
+ * left out, another audit address is dropped. Moderation, the staff navigation (the count and the current
  * entry) and Staff home use it.
  *
  * The hook runs once a page, and only its answer counts: what it prints and any nav it adds is dropped. A hook that
@@ -367,8 +384,8 @@ function resurrection_staff_shell_label(string $text, string $schema = 'nav'): s
 
 /**
  * The entry the current page belongs to: every staff page and op maps to exactly one (docs/history/maintenance/MAINT13-20261202.md, the
- * map). A module page is its module link's entry ("module:N"), or, for a page the moderatepages hook offers, Moderation,
- * and for its record Moderation Record (maintenance task 41); '' when none matches.
+ * map). A module page is its module link's entry ("module:N"), or, for a page the moderatepages hook offers and for its record, Moderation
+ * (maintenance task 41; the record's own entry until task 99); '' when none matches.
  *
  * @param array<string, mixed> $get
  */
@@ -382,8 +399,7 @@ function resurrection_staff_shell_current(string $script, array $get): string {
         'stats.php' => 'stats', 'gamelog.php' => 'gamelog', 'looteditor.php' => 'loot', 'motd.php' => 'motd'];
     if (isset($map[$script])) return $map[$script];
     if ($script === 'user.php') return resurrection_staff_shell_ban_op($op) ? 'bans' : 'accounts';
-    if ($script === 'bios.php') return in_array($op, ['mottos', 'blockmotto', 'unblockmotto', 'clearlinks'], true) ? 'mottos' : 'bios';
-    if ($script === 'moderate.php') return $op === 'audit' ? 'audit' : 'moderation';
+    if ($script === 'bios.php' || $script === 'moderate.php') return 'moderation';
     if ($script === 'configuration.php') {
         if (str_starts_with($op, 'webcron')) return 'webcron';
         if (str_starts_with($op, 'accountmail')) return 'accountmail';
@@ -393,8 +409,7 @@ function resurrection_staff_shell_current(string $script, array $get): string {
     }
     if ($script === 'runmodule.php' && is_string($get['module'] ?? null)) {
         foreach (resurrection_moderate_pages() as $page) {
-            if (resurrection_moderate_page_open($page['audit'], $get)) return 'audit';
-            if (resurrection_moderate_page_open($page['link'], $get)) return 'moderation';
+            if (resurrection_moderate_page_open($page['audit'], $get) || resurrection_moderate_page_open($page['link'], $get)) return 'moderation';
         }
         foreach (resurrection_staff_shell_module_links() as $n => [, $link]) {
             parse_str((string)parse_url($link, PHP_URL_QUERY), $query);
@@ -482,7 +497,7 @@ function resurrection_staff_shell_nav(): string {
     $modules = resurrection_staff_shell_module_links();
     $out = '';
     $section = null;
-    foreach (RESURRECTION_STAFF_ENTRIES as $id => [$heading, $label, $link]) {
+    foreach (RESURRECTION_STAFF_ENTRIES as $id => [$heading, $label]) {
         if ($id === 'settings' && $modules !== []) {
             $out .= resurrection_staff_shell_heading('World', $section);
             $title = resurrection_staff_shell_label('Module editors');
@@ -493,17 +508,17 @@ function resurrection_staff_shell_nav(): string {
             }
         }
         if (!resurrection_staff_shell_allows($id)) continue;
+        $link = resurrection_staff_shell_link($id);
         if ($id === 'back') {
             $item = resurrection_staff_shell_item(resurrection_staff_shell_label($label), $link, $keys['back'] ?? '', false);
             $out .= resurrection_staff_shell_part('staffback', ['item' => $item]);
             continue;
         }
         $out .= resurrection_staff_shell_heading($heading, $section);
-        // Maintenance task 41: how many reports wait on the pages the moderatepages hook offers, while there is one.
-        $reports = $id === 'moderation' ? array_column(resurrection_moderate_pages(), 'open') : [];
         $shown = match (true) {
             $id === 'petitions' => sprintf(resurrection_staff_shell_label('Petitions, %s waiting'), resurrection_staff_shell_waiting()),
-            $reports !== [] => sprintf(resurrection_staff_shell_label('Moderation, %s reported'), array_sum($reports)),
+            // How many reports wait, the modules' too (maintenance task 41), for who may open them.
+            $id === 'moderation' && $link === RESURRECTION_STAFF_ENTRIES['moderation'][2] => sprintf(resurrection_staff_shell_label('Moderation, %s reported'), resurrection_staff_reported()),
             default => resurrection_staff_shell_label($label),
         };
         $out .= resurrection_staff_shell_item($shown, $link, $keys[$id] ?? '', $current === $id);

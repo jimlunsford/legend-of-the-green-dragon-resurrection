@@ -44,7 +44,7 @@ import test_staff_shell_http as shell  # noqa: E402
 
 MEGA, EDITOR, PLAYER = 'PlayersMega', 'PlayersEditor', 'PlayersPlayer'
 MARKER = 'pl15-' + hashlib.sha256(os.urandom(16)).hexdigest()[:10]
-QUICK_BAN = "Banned for 3 days for comments that broke the game's rules."
+QUICK_BAN = "It broke the game's rules."
 
 # The flags the editor offers, each with its label (docs/history/maintenance/MAINT15-20261203.md, the flag table); * marks the flags that
 # keep an account out of the Hall of Fame.
@@ -708,6 +708,7 @@ class PlayersAdminHttpTests(unittest.TestCase):
         words = f"""Tom & Jerry <b>bold</b> > "q" 'single' `4red`0 end {MARKER}"""
         self.comment(words)
         browser, page = self.staff_page(MEGA, 'moderate.php')
+        path, status, page = self.press(browser, page, 'moderate.php?op=said')
         player = self.accounts[PLAYER]
         bans = [h for h, who in re.findall(r"<a class='rz-comment-ban' href='([^']*)' aria-label='Ban: ([^']*)'>Ban</a>", page) if h.startswith(f'user.php?op=setupban&amp;userid={player}&amp;') and who == f'Farmboy {PLAYER}']
         self.assertTrue(bans)
@@ -720,22 +721,26 @@ class PlayersAdminHttpTests(unittest.TestCase):
         self.assertNotIn('&amp;lt;', form)
 
     def test_the_quick_ban_gives_jims_reason_and_asks_a_plain_question(self):
-        """TESTS 8: "Delete and Ban" ("Delete checked and ban (3 days)", with two reason boxes, until maintenance task 76) shows
-        Jim's reason in the one reason box, which says what it is for; sent with no reason at all,
-        moderate.php's own fallback is the same reason. Maintenance task 20 (Jim's decision of 2026-12-04): it asks
+        """TESTS 8: "Take Down and Ban" ("Delete checked and ban (3 days)", with two reason boxes, until maintenance task 76, "Delete and Ban" until task 99) shows
+        Jim's reason in the one reason box, which says what it is for (both his words of 2027-01-01, task 99: the box is for "Take Down" too); sent with no reason at all,
+        as a form from before is, it takes nothing down and bans nobody, and the page has the same reason in the box (until task 99 it banned with that reason). Maintenance task 20 (Jim's decision of 2026-12-04): it asks
         nothing, as a ban can be lifted and the comments restored (5386b90 asked a plain question in the browser)."""
         cid = self.comment(f'Rude words {MARKER}')
         browser, page = self.staff_page(MEGA, 'moderate.php')
+        path, status, page = self.press(browser, page, 'moderate.php?op=said')
         action, fields = self.form(page, lambda a: a.startswith('moderate.php?op=commentdelete'))
-        self.assertEqual(QUICK_BAN, fields['reason'])
-        self.assertNotIn('reason0', fields)
-        self.assertEqual(['A ban lasts 3 days. The player reads this reason:'], re.findall(r"<label for='reason'>([^<]*)</label>", page))
-        self.assertEqual([('delnban', 'Delete and Ban')], re.findall(r"<button type='submit' class='button' name=\"([a-z]+)\" value=\"1\" data-rz-once>([^<]*)</button>", page))
+        self.assertEqual(QUICK_BAN, fields['why'])
+        self.assertFalse({'reason', 'reason0'} & set(fields))
+        self.assertEqual(['Why? The player reads this.'], re.findall(r"<label for='rz-why'>([^<]*)</label>", page))
+        self.assertEqual([('delnban', 'Take Down and Ban')], re.findall(r"<button type='submit' class='button' name=\"([a-z]+)\" value=\"1\" data-rz-once>([^<]*)</button>", page))
         self.assertNotIn('data-rz-confirm', page)
-        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), drop=('reason',),
+        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), drop=('why',),
                                          extra=[(f'comment[{cid}]', '1'), ('delnban', '1')])
-        self.assertEqual(200, status)
         uniqueid = self.query('SELECT uniqueid FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['uniqueid']
+        self.assertEqual((400, 1, []), (status, self.count('SELECT COUNT(*) AS n FROM commentary WHERE commentid=?', [cid]), self.query('SELECT banreason FROM bans WHERE uniqueid=?', [uniqueid])))
+        self.assertEqual(QUICK_BAN, self.form(page, lambda a: a.startswith('moderate.php?op=commentdelete'))[1]['why'])
+        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), extra=[(f'comment[{cid}]', '1'), ('delnban', '1')])
+        self.assertEqual(200, status)
         self.assertEqual([QUICK_BAN], [r['banreason'] for r in self.query('SELECT banreason FROM bans WHERE uniqueid=?', [uniqueid])])
         self.assertEqual(0, self.count('SELECT COUNT(*) AS n FROM commentary WHERE commentid=?', [cid]))
 
@@ -745,6 +750,7 @@ class PlayersAdminHttpTests(unittest.TestCase):
         shows the older ones; the choice of places names the staff's section "Staff Chat" (maintenance task 76; a link until then)."""
         made = [self.comment(f'Paged {n:02d} {MARKER}', when=-60 + n) for n in range(30)]
         browser, page = self.staff_page(MEGA, 'moderate.php')
+        path, status, page = self.press(browser, page, 'moderate.php?op=said')
         items = re.findall(r"<li class='rz-comment rz-mrow'>(.*?)</li>", content(page), re.S)
         self.assertEqual(25, len(items))
         # A section's comments read oldest first, as in the game.
@@ -763,27 +769,30 @@ class PlayersAdminHttpTests(unittest.TestCase):
 
     # TESTS 9: Bios --------------------------------------------------------------------------------------------------
 
-    def test_bios_say_when_a_list_is_empty(self):
-        """TESTS 9: Bios says in words when a list is empty (affade2 printed
+    def test_players_pages_say_when_a_list_is_empty(self):
+        """TESTS 9: Bios said in words when a list is empty (affade2 printed
         "Player Bios:" and "Blocked Bios:" over nothing); a bio and a blocked one show with named buttons, no brackets. As
-        maintenance task 76 has the page: a line on what it is, the rows, then "Blocked"."""
+        maintenance task 99 has the page, Players' Pages of Moderation: a line on what it is, the rows, then "Stopped by Staff"; and bios.php leads to it."""
         held = self.query("SELECT acctid,bio,biotime FROM accounts WHERE bio>''")
         try:
             self.query("UPDATE accounts SET bio='' WHERE bio>''")
-            browser, page = self.staff_page(MEGA, 'bios.php')
+            self.query("DELETE FROM account_pages")
+            browser, page = self.staff_page(MEGA, 'moderate.php')
+            path, status, page = self.press(browser, page, 'moderate.php?op=pages')
             words = text(content(page))
-            self.assertIn('What players write about themselves, newest first. Block takes it off their page and stops a new one. Nobody has written one. Blocked Nobody.', words)
+            self.assertIn('What players put on their own page, newest first. Nobody has written anything there. Stopped by Staff Nobody.', words)
             self.assertNotIn('Player Bios:', words)
             one, two = self.synthetic_accounts(2)
             self.query("UPDATE accounts SET bio=?, biotime=NOW() WHERE acctid=?", [f'My bio {MARKER}', one])
             self.query("UPDATE accounts SET bio=?, biotime='9999-12-31 23:59:59' WHERE acctid=?", [f'Blocked {MARKER}', two])
-            path, status, page = self.press(browser, page, 'bios.php')
+            path, status, page = self.press(browser, page, 'moderate.php?op=pages')
             words = text(content(page))
             self.assertNotIn('Nobody', words)
             self.assertNotIn('[', words)
-            for op, acctid, label in (('block', one, 'Block'), ('unblock', two, 'Unblock')):
-                self.assertRegex(page, r'<li class=\'rz-srow\'>(?:(?!</li>).)*<form method="POST" action="bios\.php\?op=' + op + r'&amp;userid=' + str(acctid)
-                                 + r'">(?:(?!</form>).)*<button type="submit" class="button" aria-label="' + label + r': [^"]+">' + label + r'</button></form></div></li>')
+            self.assertNotIn(f'Blocked {MARKER}', words)
+            self.assertRegex(page, r"<summary class='button' aria-label=\"Take It Down: [^\"]+\">Take It Down</summary><form class='rz-modask' method='POST' action=\"moderate\.php\?op=takedown\">(?:(?!</form>).)*<input type='hidden' name='what' value='page:" + str(one) + "'>")
+            self.assertRegex(page, r'<form method="POST" action="moderate\.php\?op=write">(?:(?!</form>).)*<input type=\'hidden\' name=\'what\' value=\'words:' + str(two)
+                             + r"'>(?:(?!</form>).)*<button type=\"submit\" class=\"button\" data-rz-once aria-label=\"Let Them Write Again: [^\"]+\">Let Them Write Again</button></form>")
         finally:
             for row in held:
                 self.query('UPDATE accounts SET bio=?, biotime=? WHERE acctid=?', [row['bio'], row['biotime'], row['acctid']])
@@ -810,14 +819,15 @@ class PlayersAdminHttpTests(unittest.TestCase):
                   ['user.php', ('search', login), f'user.php?op=debuglog&userid={target}'],
                   ['user.php?op=removeban'], ['user.php?op=removeban', 'user.php?op=setupban'],
                   ['viewpetition.php'], ['viewpetition.php', f'viewpetition.php?op=view&id={pid}'],
-                  ['moderate.php'], ['moderate.php', 'moderate.php?area=village'], ['moderate.php', 'moderate.php?op=audit'], ['bios.php']]
+                  ['moderate.php'], ['moderate.php', 'moderate.php?op=said'], ['moderate.php', 'moderate.php?op=said', 'moderate.php?op=said&area=village'], ['moderate.php', 'moderate.php?op=audit'],
+                  ['moderate.php', 'moderate.php?op=pages']]
         for route in routes:
             for step in route:
                 if isinstance(step, tuple):
                     path, status, page = self.submit(browser, page, lambda a: a.startswith('user.php?op=search'), {'q': step[1]})
-                elif step == 'moderate.php?area=village':
+                elif step == 'moderate.php?op=said&area=village':
                     # Chosen under "Where" since maintenance task 76.
-                    path, status, page = self.submit(browser, page, lambda a: a == 'moderate.php', {'area': 'village'})
+                    path, status, page = self.submit(browser, page, lambda a: a == 'moderate.php?op=said', {'area': 'village'})
                     self.assertEqual(step, path)
                 else:
                     path, status, page = self.press(browser, page, step)

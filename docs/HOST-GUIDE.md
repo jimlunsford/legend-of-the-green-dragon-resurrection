@@ -386,9 +386,9 @@ The PHP error log has one line for a web install that failed: `Resurrection: web
 
 Sign in as the administrator and open Settings (`configuration.php`). Every staff page has the staff navigation: a
 column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff Home (`superuser.php`,
-1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor Points, Bios, Mottos and Links, Message of the Day),
+1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor Points, Message of the Day),
 World (the content editors, Rude Words and the modules' editors), Game (Settings, Modules, Web Maintenance, Account
-Mail, Texts to Translate) and Records (Game Log, Numbers, Referring Sites, Moderation Record), each only for staff
+Mail, Texts to Translate) and Records (Game Log, Numbers, Referring Sites), each only for staff
 whose flags allow it; and last Back to the Game. An account's flags are on its page in Accounts, under Staff Powers, each
 named by what it opens (since 1.1.0: the Settings flag is 1.1.2's Edit Game Configurations, the Accounts flag its Edit
 Users, the Moderation flag its Moderate Comments; the full list, with the flags that open nothing and are not offered,
@@ -515,7 +515,8 @@ Among the cleanups: referers not seen for a month (or for `expirecontent` days, 
 Log) when it deleted something. Until 1.1.0 these three went only when someone opened their pages. Open petitions and
 permanent bans are kept.
 What players say at the closed places (the clan halls, the Rock, the Hunter's Lodge, the Shades, Staff Chat and the notes
-on petitions) goes after `expirecontent` days too; what they say anywhere else stays until its author or staff take it down.
+on petitions) goes after `expirecontent` days too; what they say anywhere else stays until its author or staff take it down. So does the record of what
+staff took down, lines and parts of players' pages: after that it can't be put back.
 
 Daily maintenance also runs the update check, at most once a day, while **Check for updates** is on (section 9, "The
 update check"). It is the only thing that runs it: no page a player or a staff member opens ever does.
@@ -596,7 +597,7 @@ on), by an administrator in Accounts, or by character expiration. All three take
 transaction:
 
 - **Deleted:** the account and what exists only about the player: its saved page, comments with every answer to them, its
-  likes, reports, follows and blocks, which replies they had seen, what the player put on their page and the reports of it, mail sent and received,
+  likes, reports, follows and blocks, which replies they had seen, what the player put on their page, the reports of it and the record of what staff took off it, mail sent and received,
   news lines, module preferences, account mail links, debug log lines, poll votes, its petitions with the staff's
   discussion of them, and its account mail log rows older than a day. The rows from the last day lose the account but
   still count toward the sign-up and account mail limits, and daily maintenance deletes them at 30 days.
@@ -1136,12 +1137,13 @@ days), shows no privacy notice and has no export of a player's data.
 | Who likes which comment, and since when | `commentary_likes` | as long as the comment, or the staff's record of it | the player taking the like back; daily maintenance, once the comment is gone; deleting the character |
 | Which comment a player reported, the reason typed, the date, and the staff member who closed the report | `commentary_reports` | as long as the comment, or the staff's record of it | daily maintenance, once the comment is gone; its author taking the comment down; deleting the character |
 | When a player posted a comment they took down since, for the limit on comments | `commentary_taken` | an hour, until the next daily maintenance | daily maintenance; deleting the character |
-| Who follows whom, and since when | `account_follows` | until the player stops, either blocks the other, or either character is deleted | the player; deleting either character |
+| Who follows whom, and since when | `account_follows` | until the player stops, blocks the other, or either character is deleted | the player; deleting either character |
 | Who blocks whom, and since when | `account_blocks` | until the player stops, or either character is deleted | the player; deleting either character |
 | The last reply to their posts a player has seen in the feed (a comment's number, no date) | `account_feed` | until the character is deleted | deleting the character; daily maintenance, once the account is gone |
-| What a player puts on their page for others to read: a motto, up to five links, a banner and a pinned comment, and when the motto or a link last changed (the few words there are the bio, above) | `account_pages` | as the account | the player, on Edit Your Page; staff, on Mottos and Links; deleting the character |
-| Whose page a player reported, the reason typed, the date, and the staff member who closed the report | `account_page_reports` | until either character is deleted | deleting either character; daily maintenance, once an account is gone |
-| Comments staff deleted, kept so staff can see and restore them, and comments their author took down while they were reported, kept so staff can see them, with the author's name and sign-in name | `moderatedcomments` | 180 days (`expirecontent`) | daily maintenance; restoring the comment; deleting the character replaces the author with "Deleted character" |
+| What a player puts on their page for others to read: a motto, up to five links, a banner and a pinned comment, and when the motto or a link last changed (the few words there are the bio, above) | `account_pages` | as the account | the player, on Edit Your Page; staff, in Moderation; deleting the character |
+| Whose page a player reported, the reason typed, the date, the staff member who closed the report, and the page's motto, words and links as they were | `account_page_reports` | until either character is deleted; the copy of the page until staff close the report | deleting either character; daily maintenance, once an account is gone; for the copy, Take It Down and Keep It in Moderation |
+| Comments staff took down, kept so staff can see them and put them back, and comments their author took down while they were reported, kept so staff can see them, with the author's name and sign-in name, the reason the staff member gave and whether the author was banned with it | `moderatedcomments` | 180 days (`expirecontent`) | daily maintenance; putting the comment back; deleting the character replaces the author with "Deleted character" |
+| What staff took off a player's page (the motto, the words, the links), kept so staff can put it back, with the staff member, the date and the reason | `moderatedpages` | 180 days (`expirecontent`) | daily maintenance; putting it back; deleting the character |
 | Player mail, sent and received | `mail` | 14 days (`oldmail`) | daily maintenance; deleting the character deletes what it sent and received |
 | Petitions: the text, the name and email typed into the form, the account, the network address, the page the player was on, and the staff's discussion | `petitions`, and `commentary` for the discussion | an open petition until staff close it; a closed one 7 days | daily maintenance (closed for 7 days); deleting the character deletes the petitions it filed |
 | The debug log: a player's gold, gems, gear, staff edits to the account and bans entered | `debuglog` | a tenth of `expirecontent`: 18 days by default | daily maintenance; deleting the character deletes its own lines |
@@ -1159,7 +1161,7 @@ days), shows no privacy notice and has no export of a player's data.
 | The browser ID cookie (`lgi`), set for every visitor, signed in or not | the visitor's browser, and `accounts` and `bans` | 365 days in the browser | the visitor |
 | The session cookie and the form cookie (`rzform`, 2 hours, for a visitor's forms before signing in); `setup.php`'s own session (`rzsetup`) while you install | the visitor's browser; a session file on your server for a signed-in player (section 1) | the session: until sign-out or time-out, and the file until the session folder's cleanup | sign-out; the session folder's cleanup |
 
-The cleanups of closed places' comments, deleted comments, the debug log and the game log run only while `expirecontent` is above 0;
+The cleanups of closed places' comments, what staff took down, the debug log and the game log run only while `expirecontent` is above 0;
 at 0 those are kept until someone deletes them. What hangs on a comment that is gone goes at either setting.
 A like, a report, a follow and a block are a player's own doing at any place to talk. Daily maintenance must run for any of these cleanups (section 7).
 
@@ -1191,11 +1193,11 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Players | Accounts (`user.php`) | Accounts and bans and titles; the ban from moderation; bounties and drinks | A debug log line for each change to an account: a new password, the flags, the name and every other field. Deleting an account: a Daily News line and a debug log line |
 | Players | Bans (`user.php?op=removeban`) | the same | Entering a ban: a debug log line with the address or ID, the end and the reason. Lifting a ban: nothing |
 | Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's notes are kept with it, and that it was answered by mail; a status change writes no log line. An answer is a letter in the player's mail |
-| Players | Moderation (`moderate.php`) | Moderation and bios and rude words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well. Deleting a line asks for the place it was said in |
+| Players | Moderation (`moderate.php`), its tabs Reported, Everything Said, Players' Pages | Moderation and bios and rude words; delete any comment | What is taken down, a comment or a part of a page, is kept with who took it down, when and why for 180 days, and its player gets a letter with the reason. Clan halls need "Moderate the clan halls' comments" as well, and a petition's notes "Petitions": only what somebody may moderate waits for them. Taking off a part of a page, and letting its player write again: a debug log line |
+| Players | Record (`moderate.php?op=audit`), a tab of Moderation | Moderation audit: see and restore deleted comments | Putting something back takes it out of the record and sends its player a letter; a part of a page also writes a debug log line. This flag alone opens the tab, and it lists what was taken down at every place |
 | Players | Crier's Board Reports (`runmodule.php?module=criersboard&op=staff`), a row on Moderation, while the board is on | the same | Take It Down: a row in the board's record, with the text, the reason and who did it. Take It Down and Keep It: a debug log line |
+| Players | Crier's Board Record (`runmodule.php?module=criersboard&op=staffaudit`), under Show on Moderation's Record, while the board is on | Moderation audit: see and restore deleted comments | Putting a line back: who and when, in its row, which stays, and a debug log line |
 | Players | Contributor Points (`donators.php`) | Contributor Points | A debug log line each time points are given or taken, with the reason; the player gets a letter |
-| Players | Bios (`bios.php`) | Moderation and bios and rude words; delete any comment | Nothing |
-| Players | Mottos and Links (`bios.php?op=mottos`) | the same | Debug log: each motto blocked or unblocked and each set of links cleared |
 | Players | Message of the Day (`motd.php`) | Message of the Day | The item itself, with its author and date |
 | World | Creatures, Masters, Taunts | Creatures and masters and taunts | Nothing |
 | World | Weapons, Armor | Weapons and armor | Nothing |
@@ -1209,8 +1211,6 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Game | Account Mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
 | Game | Texts to Translate (`untranslated.php`) | Texts to translate; a T beside every text while it is turned on | Each translation keeps its author; a game log line for turning collecting on or off |
 | Records | Game Log (`gamelog.php`), Numbers (`stats.php`), Referring Sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
-| Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record. This flag alone opens it |
-| Records | Crier's Board Record (`runmodule.php?module=criersboard&op=staffaudit`), under Show on the Moderation Record, while the board is on | the same | Putting a line back: who and when, in its row, which stays, and a debug log line |
 
 **Bounties.** One you set yourself is the Green Dragon's: it costs nobody anything and counts at once. Together with what is open on that player already it can't
 pass 1,000,000,000 gold, since nobody can win a fight that would pay more gold than a player can hold. "Clear" deletes the closed ones that are older than a tenth
@@ -1274,10 +1274,10 @@ same with JavaScript off. This covers every Delete (an account's, with the list 
 and keeps from section 7; a creature, master, weapon, piece of armor, mount, companion, title, taunt, drink, Message
 of the day item or news line), the three things under Help Them on an account's page (a new day, getting a player
 unstuck, letting them in without confirming), Lift on a ban, Block on
-a bio or a clan's description, Close and Clear on Bounties, Delete on a translation, Web Maintenance's "Make a New One" and "Turn Off",
+a clan's description, Close and Clear on Bounties, Delete on a translation, Web Maintenance's "Make a New One" and "Turn Off",
 and, as before, Modules' "Turn Off" and "Uninstall", sorting the referring addresses again, "Give" on Titles and the nine settings that ask you first, whose buttons are "Save It" and "Go Back".
-What can be set back asks nothing: a petition's Close (set its status again), deleting comments in Moderation, with
-or without a ban (put them back from the Moderation Record; lift the ban), entering a ban, Unblock, turning a module on or
+What can be set back asks nothing of the kind: a petition's Close (set its status again), taking something down in Moderation, with
+or without a ban (it asks why, and the player reads the answer; put it back from the Record; lift the ban), entering a ban, Let Them Write Again, turning a module on or
 reinstalling it (it keeps its settings and its players' data, and is off afterwards), every button on Account Mail, and turning web
 maintenance on. In Moderation and its record a clan hall's comments are named by the clan ("Clan hall: " and its name).
 Every Place leaves the clan halls' and the petitions' comments out, and says so: each clan hall is one of the places

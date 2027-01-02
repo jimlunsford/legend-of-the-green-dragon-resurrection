@@ -1649,7 +1649,8 @@ final class ModuleCriersBoardTest extends TestCase
             self::assertSame($expected, criersboard_open_items());
             self::assertSame($offered($expected), resurrection_moderate_pages());
             $home = array_column(resurrection_staff_home_queue(time()), null, 'name');
-            self::assertSame(["The Crier's Board", 'Said Today', 'Staff Chat'], array_keys($home));
+            // What is reported of what players say everywhere stands over the board's own row (maintenance task 99).
+            self::assertSame(['Reported by Players', "The Crier's Board", 'Said Today', 'Staff Chat'], array_keys($home));
             self::assertSame(['name' => "The Crier's Board", 'line' => $expected > 0 ? 'Reported by players.' : 'Nothing reported.', 'number' => $expected,
                 'act' => ['Open', 'runmodule.php?module=criersboard&op=staff']], $home["The Crier's Board"]);
         };
@@ -1695,7 +1696,7 @@ final class ModuleCriersBoardTest extends TestCase
         try {
             self::assertSame([], resurrection_moderate_pages());
             self::assertSame('before', $GLOBALS['output']);
-            self::assertSame(['Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
+            self::assertSame(['Reported by Players', 'Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
         } finally {
             db_query('RENAME TABLE criersboard_reports_away TO criersboard_reports');
             ini_set('error_log', (string)$before);
@@ -1736,7 +1737,7 @@ final class ModuleCriersBoardTest extends TestCase
         try {
             $GLOBALS['session']['user']['superuser'] = SU_EDIT_COMMENTS;
             self::assertSame([], resurrection_moderate_pages());
-            self::assertSame(['Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
+            self::assertSame(['Reported by Players', 'Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
         } finally { self::manager(); self::assertTrue(activate_module('criersboard')); }
     }
 

@@ -268,9 +268,9 @@ class TalkHttpTests(unittest.TestCase):
         self.says('inn', (you, 'i1', 20))
         self.says('veterans', (you, 'v1', 40), (staff.acctid, 'v2', 30), (you, 'v3', 10))
         self.says('village', (you, 'w1', 90))
-        body = self.show(staff, 'moderate.php')
+        body = self.show(staff, 'moderate.php?op=said')
         self.assertEqual([['g1', 'g2', 'i1', 'v1', 'v2', NEW, 'v3', 'w1']], [[words for words in items if words == NEW or re.fullmatch('[givw][123]', words)] for items in lists(body)])
-        self.assertEqual(['g1', NEW, 'g2'], self.talk(staff, 'moderate.php?area=gardens'))
+        self.assertEqual(['g1', NEW, 'g2'], self.talk(staff, 'moderate.php?op=said&area=gardens'))
 
     def test_a_new_character_has_no_line_over_what_was_said_before(self):
         you = self.account('LineOldHand')
@@ -491,13 +491,17 @@ class TalkHttpTests(unittest.TestCase):
                 # What the player posted is their own; to the other it is new.
                 body = self.show(staff, address, title)
                 self.assertEqual([["It's <b>I</b>, all of me & you.", LINE, 'Well met.']], lists(body))
-                # Delete is in each one's dots, a button of the page's one form, and the page it leads back to sends nothing when it is loaded again.
-                deletes = re.findall(rf"<button type='submit' form='rz-press-{section}' name='removecomment' value='(\d+)'>Delete</button>", body)
-                self.assertEqual(2, len(deletes))
+                # A moderator's "Take It Down" is in everybody else's dots, a button of the page's one form ("Delete", and in their own too, until maintenance task 99): it asks why on a page of its own, whose answer
+                # leads back to a page that sends nothing when it is loaded again.
+                deletes = re.findall(rf"<button type='submit' form='rz-press-{section}' name='removecomment' value='(\d+)'>Take It Down</button>", body)
+                self.assertEqual([str(row['commentid']) for row in self.query('SELECT commentid FROM commentary WHERE author=?', [me.acctid])], deletes)
                 to, fields = re.search(rf"(?s)<form id='rz-press-{section}' class='rz-press' method='POST' action='([^']*)' hidden>(.*?)</form>", body).groups()
                 fields = dict(re.findall(r"""<input type=['"]hidden['"] name=['"]([^'"]+)['"] value=['"]([^'"]*)['"]""", fields))
                 self.assertEqual(action, html.unescape(to))
-                status, headers, _ = staff.request(action, {**fields, 'removecomment': deletes[0]})
+                asked = self.page(staff.request(action, {**fields, 'removecomment': deletes[0]}), 200, 'Take Down a Post')
+                self.assertIn("It's &lt;b&gt;I&lt;/b&gt;, <span class='colLtMagenta'>all</span> of me &amp; you.", asked)
+                self.assertEqual(2, len(self.query('SELECT commentid FROM commentary')))
+                status, headers, _ = staff.request(action, {**fields, 'removecomment': deletes[0], 'why': 'Not here.'})
                 back, _, at = headers['Location'].partition('#')
                 self.assertEqual((303, address + ('&' if '?' in address else '?') + 'refresh=1', 'rz-talk'), (status, re.sub(r'&c=[0-9-]+\Z', '', back), at))
                 body = self.page(staff.request(back), 200, title)

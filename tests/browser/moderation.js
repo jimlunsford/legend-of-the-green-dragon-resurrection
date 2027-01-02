@@ -1,0 +1,180 @@
+// Maintenance task 99: Moderation in Chromium, pressed as a staff member presses it. Run by moderation.py, which installs the game, prepares the accounts and serves it
+// (tap_targets.py's harness); CI has no browser, so this is a local check (CLAUDE.md, "No test may skip in CI").
+// node moderation.js BASE OUT.json
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const [base, out] = process.argv.slice(2);
+const SHOTS = process.env.RZ_SHOTS || '';
+const WIDTHS = [320, 390, 768, 1366];
+// The parts to run: the widths, "keys" and "bare"; all of them unless RZ_PARTS names some. Each can have a game of its own, so they can run at the same time.
+const parts = process.env.RZ_PARTS ? process.env.RZ_PARTS.split(',') : [...WIDTHS.map(String), 'keys', 'bare'];
+const TABS = { reported: 'moderate.php', said: 'moderate.php?op=said', pages: 'moderate.php?op=pages', record: 'moderate.php?op=audit' };
+const steps = [];
+const check = (step, found, wanted) => { steps.push({ step, ok: JSON.stringify(found) === JSON.stringify(wanted), found }); if (process.env.RZ_LOUD) { const { ok } = steps[steps.length - 1]; console.error(ok ? 'ok  ' : 'FAIL', Math.round(process.uptime()), step, ok ? '' : JSON.stringify(found)); } };
+const holds = (step, found) => check(step, found, true);
+
+(async () => {
+  const browser = await chromium.launch();
+  const messages = [];
+  const go = async (page, selector) => Promise.all([page.waitForNavigation(), typeof selector === 'string' ? page.click(selector) : selector()]);
+  const open = async (width, options = {}) => {
+    const context = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 900 }, deviceScaleFactor: 2, ...options });
+    const page = await context.newPage();
+    // A refused press answers with its status, which Chromium writes there itself.
+    page.on('console', (m) => { if (!/status of 400/.test(m.text())) messages.push(`${page.url().replace(base, '')}: ${m.text()}`); });
+    page.on('pageerror', (e) => messages.push(`${page.url().replace(base, '')}: ${e}`));
+    await page.goto(base + 'home.php');
+    await page.fill('input[name=name]', 'CrawlAdmin');
+    await page.fill('input[name=password]', 'Synthetic crawl admin password');
+    await Promise.all([page.waitForNavigation(), page.press('input[name=password]', 'Enter')]);
+    if ((await page.textContent('h1')).includes('Corrupted')) await go(page, '.rz-main a');
+    // From here on every address is one the page before it allowed.
+    await context.setExtraHTTPHeaders({ 'X-Crawl-Acct': '1' });
+    return page;
+  };
+  const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true }); };
+  const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && ![...document.querySelectorAll('.rz-content *')].some((e) => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.rz-sr, [hidden]') && getComputedStyle(e).position !== 'absolute' && r.right > document.querySelector('.rz-content').getBoundingClientRect().right + 1; }));
+  // Each control of the page's own part that is smaller than a finger; a name in a line of the talk is the text's own, and a box that ticks is its label.
+  const small = (page) => page.$$eval('.rz-main a, .rz-main button, .rz-main summary, .rz-main input:not([type=hidden]):not([type=checkbox]), .rz-main select, .rz-main label:has(input[type=checkbox])', (all) => all.filter((e) => {
+    const r = e.getBoundingClientRect();
+    return r.width && !e.closest('[aria-hidden=true]') && !e.matches('.rz-comment-name, .rz-skip, .rz-poweredby a') && (r.width < 43.5 || r.height < 43.5);
+  }).map((e) => `${e.textContent.trim().slice(0, 30) || e.className} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
+  const words = (page, selector) => page.$$eval(selector, (all) => all.filter((e) => e.getBoundingClientRect().width).map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+  const here = (page) => page.url().replace(base, '').split('#')[0];
+  const focused = (page) => page.evaluate(() => document.activeElement.value || document.activeElement.textContent.trim() || document.activeElement.name || '');
+  const row = (name) => `.rz-modrows > li:has(.rz-modhead > b:text-is("${name}"))`;
+
+  for (const width of WIDTHS.filter((w) => parts.includes(String(w)))) {
+    const page = await open(width), phone = width <= 600, n = (step) => `${width}: ${step}`;
+    await page.goto(base + 'superuser.php');
+    await shot(page, `home-${width}`);
+    holds(n('Staff Home: nothing is wider than the page'), await fits(page));
+    check(n('Staff Home: what was reported, and its way'), await page.$eval('.rz-srow:has(b:text-is("Reported by Players"))', (r) => [r.querySelector('small').textContent.replace(/\d+ (hour|minute)s?( \d+ minutes?)?/, 'T'), r.querySelector('.rz-count').textContent, r.querySelector('a.button').getAttribute('href').split('?')[0]]).catch(String), ['The oldest came T ago.', '3', 'moderate.php']);
+    for (const [tab, address] of Object.entries(TABS)) {
+      await page.goto(base + address);
+      await shot(page, `${tab}-${width}`);
+      check(n(`${tab}: the title, the tabs, the one that is open`), [await words(page, 'h1'), await words(page, '.rz-modtabs a'), (await page.$$eval('.rz-modtabs a[aria-current]', (all) => all.map((a) => a.querySelector('span').textContent)))], [['Moderation'], ['Reported 3', 'Everything Said', "Players' Pages", 'Record'], [{ reported: 'Reported', said: 'Everything Said', pages: "Players' Pages", record: 'Record' }[tab]]]);
+      holds(n(`${tab}: nothing is wider than the page`), await fits(page));
+      if (phone) check(n(`${tab}: every control is a target of 44px`), await small(page), []);
+    }
+    check(n('the tabs: two and two on a phone, in a line on a desktop'), await page.$$eval('.rz-modtabs a', (all) => new Set(all.map((a) => Math.round(a.getBoundingClientRect().top))).size), phone ? 2 : 1);
+    // What opens in a row, a line's and a page's, both at once.
+    await page.goto(base + TABS.reported);
+    for (const name of ['Knight Wystan', 'Duke Garrick']) await page.click(`${row(name)} .rz-modopen > summary`);
+    await shot(page, `takedown-${width}`);
+    check(n('"Take It Down" opens in place of the other buttons'), await words(page, `${row('Knight Wystan')} .rz-modacts :is(summary, button, a)`), ['Take It Down', 'Cancel']);
+    check(n('the box as wide as its row, filled in'), await page.$eval(`${row('Duke Garrick')}`, (r) => { const body = r.querySelector('.rz-modbody').getBoundingClientRect(), box = r.querySelector('.rz-modask').getBoundingClientRect(); return [Math.abs(body.width - box.width) < 2, r.querySelector('input[name=why]').value, [...r.querySelectorAll('.rz-modtick')].map((l) => l.textContent.trim())]; }), [true, "It broke the game's rules.", ['The motto', 'The words', 'The links']]);
+    holds(n('nothing is wider than the page with both open'), await fits(page));
+    if (phone) check(n('what opened: every control is a target of 44px'), await small(page), []);
+    // The dots of a row.
+    await page.goto(base + TABS.pages);
+    for (const name of ['Duke Garrick', 'Yeoman Rowan']) {
+      await page.click(`${row(name)} .rz-moddots > summary`);
+      check(n(`the dots of ${name}`), await words(page, `${row(name)} .rz-post-menu a`), ['Their Page', 'Their Account', 'Ban']);
+      holds(n(`their menu stands on the page`), await page.$eval(`${row(name)} .rz-post-menu`, (m) => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; }));
+    }
+    await shot(page, `dots-${width}`);
+    if (phone) check(n('the dots: every control is a target of 44px'), await small(page), []);
+    // From a post's dots, at a place and on the feed: a page of its own.
+    for (const [where, address, says] of [['a place', 'village.php', 'Buy my swords'], ['the feed', 'feed.php', 'How do I get past']]) {
+      await page.goto(base + address);
+      const post = `ul.rz-posts > li:has-text("${says}")`;
+      await page.click(`${post} .rz-post-top .rz-post-more > summary`);
+      await go(page, () => page.click(`${post} > .rz-comment-body > .rz-post-top button[name=removecomment]`));
+      await shot(page, `ask-${where.split(' ').pop()}-${width}`);
+      check(n(`from ${where}: a page of its own, the box and the way back`), [await words(page, 'h1'), await words(page, '.rz-modask :is(label, button, a)')], [['Take Down a Post'], ['Why? The player reads this.', 'Ban them for 3 days too', 'Take It Down', 'Cancel']]);
+      holds(n(`from ${where}: nothing is wider than the page`), await fits(page));
+      if (phone) check(n(`from ${where}: every control is a target of 44px`), (await small(page)).filter((e) => !/^(Skip|Story)/.test(e)), []);
+      await go(page, '.rz-modask a:text-is("Cancel")');
+      check(n(`from ${where}: Cancel leads back, and nothing was changed`), [here(page).split('?')[0], await page.$$eval(post, (all) => all.length)], [address, 1]);
+    }
+    await page.context().close();
+  }
+
+  if (parts.includes('keys')) {
+    const page = await open(1366);
+    await page.goto(base + TABS.reported);
+    const wystan = row('Knight Wystan'), garrick = row('Duke Garrick');
+    await page.focus(`${wystan} .rz-modopen > summary`);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(50);
+    check('keys: Enter opens the box, which has the focus', await focused(page), "It broke the game's rules.");
+    const through = [];
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('Tab'); through.push(await page.evaluate(() => document.activeElement.name || document.activeElement.textContent.trim())); }
+    check('keys: then the ban, "Take It Down" and Cancel', through, ['ban', 'Take It Down', 'Cancel']);
+    await page.keyboard.press('Enter');
+    check('keys: Cancel closes it where it stands, and the focus is back', [await page.$eval(`${wystan} .rz-modopen`, (d) => d.open), await page.evaluate(() => document.activeElement.matches('.rz-modopen > summary')), here(page)], [false, true, 'moderate.php']);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    check('keys: the dots open with Enter and are gone through with Tab', await focused(page), 'Their Page');
+    await page.keyboard.press('Escape');
+    check('keys: Escape closes them, and the focus is on them', [await page.$eval(`${wystan} .rz-moddots`, (d) => d.open), await page.evaluate(() => document.activeElement.matches('.rz-moddots > summary'))], [false, true]);
+    // A part has to be ticked; what was typed is kept, and the page opens at it.
+    await page.click(`${garrick} .rz-modopen > summary`);
+    await page.waitForTimeout(50);
+    check('keys: a page\'s box has the focus at its first part', await page.evaluate(() => document.activeElement.name), 'part[motto]');
+    await page.fill(`${garrick} input[name=why]`, '  ');
+    await go(page, `${garrick} .rz-modask button`);
+    check('a refusal keeps what was typed, says what is wrong under each box, and stands open', [await page.$eval(`${garrick} .rz-modopen`, (d) => d.open), await page.$eval(`${garrick} input[name=why]`, (i) => i.value), await words(page, `${garrick} .rz-modwrong`), await words(page, '.rz-srefused a')], [true, '  ', ['Tick what to take down.', 'Say why. The player reads this.'], ['What to take down,', 'Why.']]);
+    await shot(page, 'refused-1366');
+    await page.check(`${garrick} input[name="part[links]"]`);
+    await page.fill(`${garrick} input[name=why]`, 'No lists of names.');
+    await go(page, `${garrick} .rz-modask button`);
+    check('a part taken down: what the page says, and the row that is gone', [await words(page, '.rz-donenote'), await page.$$eval(garrick, (all) => all.length), await words(page, '.rz-modtabs .rz-badge')], [['Taken down. A letter tells Duke Garrick why.'], 0, ['2']]);
+    await go(page, `${row('Yeoman Corwin')} button:text-is("Keep It")`);
+    check('"Keep It"', [await words(page, '.rz-donenote'), await words(page, '.rz-modtabs .rz-badge')], [['Kept. Its reports are closed.'], ['1']]);
+    // Everything Said: how many are ticked, on the button.
+    await page.goto(base + TABS.said);
+    await page.click('.rz-mrow:has-text("WWW dot cheap") .rz-comment-text');
+    await page.click('.rz-mrow:has-text("Ask me.") input');
+    check('the button says how many are ticked', await words(page, '.rz-ssave button'), ['Take Down 2', 'Take Down and Ban']);
+    await shot(page, 'said-ticked-1366');
+    await go(page, '.rz-ssave button:text-is("Take Down and Ban")');
+    check('two lines and a ban, in one line', await words(page, '.rz-donenote'), ['2 lines are taken down. A letter tells Knight Wystan why. Knight Wystan is banned for 3 days.']);
+    await page.goto(base + TABS.pages);
+    await go(page, `${row('Farmboy Oswin')} button`);
+    check('"Let Them Write Again"', [await words(page, '.rz-donenote'), await page.$$eval(row('Farmboy Oswin'), (all) => all.length)], [['Farmboy Oswin can write a motto again. A letter tells them so.'], 0]);
+    await page.goto(base + TABS.record);
+    await shot(page, 'record-after-1366');
+    await go(page, `${row('Knight Wystan')} >> nth=0 >> button`);
+    check('"Put It Back"', await words(page, '.rz-donenote'), ['Back in its place. A letter tells Knight Wystan.']);
+    await page.context().close();
+  }
+
+  if (parts.includes('bare')) {
+    const page = await open(390, { javaScriptEnabled: false });
+    await page.goto(base + TABS.reported);
+    const garrick = row('Duke Garrick');
+    await page.click(`${garrick} .rz-modopen > summary`);
+    await shot(page, 'bare-390');
+    check('without scripts: "Take It Down" opens its box', await words(page, `${garrick} .rz-modacts :is(summary, button, a)`), ['Take It Down', 'Cancel']);
+    await go(page, `${garrick} .rz-modask a`);
+    check('without scripts: Cancel leads to the page as it was', [here(page).replace(/\?c=[0-9-]+$/, ''), await page.$eval(`${garrick} .rz-modopen`, (d) => d.open), await page.isVisible(`${garrick} button:text-is("Keep It")`)], ['moderate.php', false, true]);
+    await page.click(`${garrick} .rz-moddots > summary`);
+    check('without scripts: the dots', await words(page, `${garrick} .rz-post-menu a`), ['Their Page', 'Their Account', 'Ban']);
+    await page.goto(base + TABS.reported);
+    await page.click(`${garrick} .rz-modopen > summary`);
+    await page.check(`${garrick} input[name="part[motto]"]`);
+    await go(page, `${garrick} .rz-modask button`);
+    check('without scripts: a part is taken down', await words(page, '.rz-donenote'), ['Taken down. A letter tells Duke Garrick why.']);
+    await page.goto(base + TABS.said);
+    await page.check('.rz-mrow:has-text("WWW dot cheap") input');
+    await go(page, '.rz-ssave button:text-is("Take Down")');
+    check('without scripts: a line is taken down', await words(page, '.rz-donenote'), ['Taken down. A letter tells Knight Wystan why.']);
+    await page.goto(base + 'feed.php');
+    const post = 'ul.rz-posts > li:has-text("How do I get past")';
+    // The bar at the bottom of a phone lies over what stands at the edge.
+    await page.$eval(post, (li) => li.scrollIntoView({ block: 'center' }));
+    await page.click(`${post} > .rz-comment-body > .rz-post-top .rz-post-more > summary`);
+    await go(page, () => page.click(`${post} > .rz-comment-body > .rz-post-top button[name=removecomment]`));
+    await go(page, '.rz-modask button');
+    check('without scripts: from the feed, and back there', [here(page).split('?')[0], await words(page, '.rz-boardline'), await page.$$eval(post, (all) => all.length)], ['feed.php', ['Taken down. A letter tells Farmboy Oswin why.'], 0]);
+    await page.context().close();
+  }
+  check('no message in the console', messages, []);
+  fs.writeFileSync(out, JSON.stringify(steps));
+  await browser.close();
+})().catch((error) => { console.error(error); process.exit(1); });

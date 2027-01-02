@@ -1042,15 +1042,19 @@ class GalleryPagesHttpTests(unittest.TestCase):
                 self.assertNotIn(EDIT, page)
 
     def test_the_staffs_link_whether_the_gallery_is_on_or_off(self):
-        """Mottos and Links is the game's own page beside Bios since maintenance task 98, for the same staff, and there with the gallery off; the gallery's own link is gone."""
+        """What players put on their page is the game's own to moderate since maintenance task 98, for the same staff, and there with the gallery off; the gallery's own link is gone. It is a tab of Moderation since task 99 (Mottos and
+        Links, a page beside Bios, until then)."""
         staff = self.hero('Warden', superuser=SU_EDIT_COMMENTS | SU_MANAGE_MODULES)
         others = self.hero('NoWarden', superuser=SU_MANAGE_MODULES)
         for active in (1, 0):
             self.query("UPDATE modules SET active=? WHERE modulename='gallery'", [active])
             page = self.get(staff, 'superuser.php')
-            self.assertRegex(page, r'<a [^>]*href="bios\.php\?op=mottos(?:&amp;c=[0-9-]+)?"[^>]*>(?:(?!</a>).)*Mottos and Links')
+            self.assertRegex(page, r'<a [^>]*href="moderate\.php(?:\?c=[0-9-]+)?"[^>]*>(?:(?!</a>).)*Moderation, [0-9]+ reported')
             self.assertNotIn('op=profiles', page)
-            self.assertNotIn('Mottos and Links', self.get(others, 'superuser.php'))
+            self.assertNotIn('Mottos and Links', page)
+            self.assertRegex(self.get(staff, 'moderate.php'), r'<a class="button" href="moderate\.php\?op=pages(?:&amp;c=[0-9-]+)?"><span>Players&#039; Pages</span></a>')
+            self.assertIn('What players put on their own page, newest first.', self.get(staff, 'moderate.php?op=pages'))
+            self.assertNotIn('moderate.php', self.get(others, 'superuser.php'))
 
     # A host's own template, and the safe frame ------------------------------------------------------------------------
 

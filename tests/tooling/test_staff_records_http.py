@@ -52,7 +52,7 @@ PAGES = {'superuser.php': 'Staff Home', 'superuser.php?op=chat': 'Staff Chat', '
          'referers.php': 'Referring Sites', 'referers.php?site=one.example': 'Referring Sites', 'referers.php?op=rebuild': 'Referring Sites'}
 # A setting's own place.
 SETTING = 'configuration.php?group={0}&set={1}#rz-row-{1}'
-WHERE = {'petitions': 'viewpetition.php', 'bans': 'user.php?op=removeban&duration=1+week', 'said': 'moderate.php', 'wall': f'runmodule.php?module={HOST}&op=wall'}
+WHERE = {'petitions': 'viewpetition.php', 'bans': 'user.php?op=removeban&duration=1+week', 'said': 'moderate.php?op=said', 'reported': 'moderate.php', 'wall': f'runmodule.php?module={HOST}&op=wall'}
 
 
 class StaffRecordsHttpTests(unittest.TestCase):
@@ -166,7 +166,7 @@ class StaffRecordsHttpTests(unittest.TestCase):
         self.setting('update_check', '0')
         self.log('An entry')
         # A megauser edits accounts too, as common.php has it.
-        sees = {'SU_MEGAUSER': ['Bans Ending This Week'], 'SU_EDIT_PETITIONS': ['Petitions'], 'SU_EDIT_USERS': ['Bans Ending This Week'], 'SU_EDIT_COMMENTS': ['The Host <Wall>', 'Said Today']}
+        sees = {'SU_MEGAUSER': ['Bans Ending This Week'], 'SU_EDIT_PETITIONS': ['Petitions'], 'SU_EDIT_USERS': ['Bans Ending This Week'], 'SU_EDIT_COMMENTS': ['Reported by Players', 'The Host <Wall>', 'Said Today']}
         client = self.player('RecordsFlags')
         flags = [name for name, value in self.flags.items() if value & (value - 1) == 0 and value & ~self.flags['SU_DOESNT_GIVE_GROTTO']]
         self.assertGreater(len(flags), 15)
@@ -177,7 +177,7 @@ class StaffRecordsHttpTests(unittest.TestCase):
                 body = self.get(client, 'superuser.php', 'Staff Home')
                 found = home.parts(body)
                 config = flag in (None, 'SU_EDIT_CONFIG')
-                every = ['Petitions', 'The Host <Wall>', 'Bans Ending This Week', 'Said Today']
+                every = ['Petitions', 'Reported by Players', 'The Host <Wall>', 'Bans Ending This Week', 'Said Today']
                 rows = every if flag is None else sees.get(flag, [])
                 self.assertEqual(rows + ['Staff Chat'], self.names(found['Waiting for You'][1]))
                 self.assertEqual(['', 'Waiting for You'] + (['The Server Needs These', 'Changed Lately'] if config else []) + (['Translation'] if flag == 'SU_IS_TRANSLATOR' else []), list(found))
@@ -188,12 +188,12 @@ class StaffRecordsHttpTests(unittest.TestCase):
                 self.assertIn("The host's own line on Staff Home.", text(home.content(body)))
 
     def test_nothing_waiting_and_something_in_every_row(self):
-        """A number that is 0 is quiet and has no button, but for a page a module offers; every count reads right for none, one and many."""
+        """A number that is 0 is quiet and has no button, but for what players reported (maintenance task 99) and a page a module offers; every count reads right for none, one and many."""
         self.host_is(True)
         client = self.staff('RecordsWaiting')
         rows = lambda: {row['name']: (row['number'], row['quiet'], row['lines'][0], row['act'] and row['act'][1]) for row in home.rows(self.parts(client, 'superuser.php')['Waiting for You'][1])}
         chat = 'superuser.php?op=chat'
-        self.assertEqual({'Petitions': (0, True, 'None waiting.', None), 'The Host <Wall>': (0, True, 'Nothing reported.', WHERE['wall']), 'Bans Ending This Week': (0, True, 'None.', None),
+        self.assertEqual({'Petitions': (0, True, 'None waiting.', None), 'Reported by Players': (0, True, 'Nothing reported.', WHERE['reported']), 'The Host <Wall>': (0, True, 'Nothing reported.', WHERE['wall']), 'Bans Ending This Week': (0, True, 'None.', None),
                           'Said Today': (0, True, 'Nothing yet.', None), 'Staff Chat': (None, False, 'Nobody has said anything yet.', chat)}, rows())
         petition = lambda status, ago: self.query("INSERT INTO petitions (author,date,status,body,pageinfo,ip,id) VALUES (0,?,?,'x','','192.0.2.74','r74')", [self.when(ago), status])
         # In progress alone: nothing waits, and the line says what is on its way.

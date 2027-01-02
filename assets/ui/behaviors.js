@@ -14,7 +14,7 @@
     game has none any more: the mail, the Message of the day, the petition and the help since maintenance task 70, the translator's tool since 82b.
   - data-rz-focus="id" (a hidden marker): the field with that id gets the focus.
   - data-rz-autosubmit: a select sends its form when it changes.
-  - data-rz-ticked="Delete %s" on a form's button: how many of the form's boxes are ticked, put in the button's words, and its
+  - data-rz-ticked="Take Down %s" on a form's button: how many of the form's boxes are ticked, put in the button's words, and its
     own words again with none (the staff's lists of rows, maintenance task 76). Without this file it keeps its own words.
   - data-rz-uncheck-other="id": a checkbox disables the other one while it is ticked and unticks it (the companion
     editor's fighter and defender).
@@ -24,6 +24,8 @@
   - data-rz-scripted: a part that needs a script, hidden in the markup and shown when the page loads (Check All where
     letters are picked to be deleted, maintenance task 70, and the ban form's "Use This", task 77). Until then a list of players to warn of, data-rz-mail-warnings,
     was read here; the server says it now.
+  - details.rz-modopen, "Take It Down" in a row of Moderation (maintenance task 99): once it is open, the box that asks why has the focus, and
+    data-rz-shut on its Cancel closes it there and gives the focus back. Without this file Cancel is a link to the page as it is.
   - data-rz-points-left="N" on the dragon point form: how many are left to place, said in the element of
     data-rz-points-target (data-rz-points-text while some are left, -done when all N are placed, -over past N; %s is the
     number).
@@ -582,8 +584,19 @@
     each('details.rz-post-more[open]', function (menu) { if (menu !== but) { menu.open = false; } });
   }
 
+  // A line that opens on the box that asks why (details.rz-modopen): what it opens with has the focus, the first part to tick or the reason.
+  document.addEventListener('toggle', function (e) {
+    var line = e.target;
+    if (!line.open || !line.matches || !line.matches('details.rz-modopen') || line.contains(document.activeElement) && document.activeElement !== line.querySelector('summary')) { return; }
+    var field = line.querySelector('.rz-modtick input, input[name="why"]');
+    if (field) { field.focus({ preventScroll: true }); }
+  }, true);
+
   document.addEventListener('click', function (e) {
     closeMenus(closest(e.target, 'details.rz-post-more'));
+    var shut = closest(e.target, '[data-rz-shut]');
+    var line = shut && !e.ctrlKey && !e.metaKey && !e.shiftKey && closest(shut, 'details.rz-modopen');
+    if (line) { e.preventDefault(); line.open = false; line.querySelector('summary').focus(); return; }
     var box = closest(e.target, '.rz-post-reply > summary');
     if (box && !box.parentNode.open) {
       // Once it is open, the box has the focus.

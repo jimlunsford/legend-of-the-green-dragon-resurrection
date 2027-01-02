@@ -8,7 +8,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * page's own check_su_access() asks for):
  *
  * - the update notice (lib/update_check.php: Edit Game Configurations or a megauser);
- * - "Waiting for You", a row each: petitions (Handle Petitions), the pages a module offers for moderation (Moderate
+ * - "Waiting for You", a row each: petitions (Handle Petitions), what players reported and the pages a module offers for moderation (Moderate
  *   Comments), bans ending this week (Edit Users), what was said today (Moderate Comments) and the staff chat (everyone here);
  * - "The Server Needs These" (Edit Game Configurations): what the checklist in Settings finds wrong
  *   (resurrection_game_settings_checklist(), the one place that decides it), then a line on what works and one on what is off
@@ -66,7 +66,7 @@ function resurrection_staff_home_count(int $count, string $one, string $many): s
 
 /**
  * Waiting for You: a row for each thing the account's flags let it see to, in resurrection_staff_row()'s words. A number that
- * is 0 has no button, but for a page a module offers, which can always be opened.
+ * is 0 has no button, but for what was reported, here and on a page a module offers, which can always be opened.
  * @return list<array{name: string, line: string, number?: int, act?: array{0: string, 1: string}}>
  */
 function resurrection_staff_home_queue(int $now): array {
@@ -85,7 +85,13 @@ function resurrection_staff_home_queue(int $now): array {
         $row(translate_inline('Petitions'), $line, $counts[0], translate_inline('Open'), 'viewpetition.php');
     }
     if (resurrection_staff_home_can(SU_EDIT_COMMENTS)) {
-        // Maintenance task 41: what players reported, on each page a module offers for moderation (the moderatepages hook).
+        // What players reported of what this staff member may moderate (maintenance task 99), the number the navigation has too.
+        require_once __DIR__ . '/moderation_acts.php';
+        $reported = resurrection_reported_waiting();
+        $oldest = $reported['oldest'] === null ? false : strtotime($reported['oldest']);
+        $row(translate_inline('Reported by Players'), $reported['n'] === 0 || $oldest === false ? translate_inline('Nothing reported.') : sprintf(translate_inline('The oldest came %s ago.'), resurrection_staff_home_duration($now - $oldest)),
+            $reported['n'], translate_inline('Open'), 'moderate.php', true);
+        // Maintenance task 41: the same, on each page a module offers for moderation (the moderatepages hook).
         require_once __DIR__ . '/staff_shell.php';
         foreach (resurrection_moderate_pages() as $page) {
             $row($page['name'], $page['open'] > 0 ? translate_inline('Reported by players.') : translate_inline('Nothing reported.'), $page['open'], translate_inline('Open'), $page['link'], true);
@@ -111,7 +117,7 @@ function resurrection_staff_home_queue(int $now): array {
             $count === 0 => translate_inline('Nothing yet.'),
             $places === 1 => translate_inline('In 1 place.'),
             default => sprintf(translate_inline('In %s places.'), number_format($places)),
-        }, $count, translate_inline('Read'), 'moderate.php');
+        }, $count, translate_inline('Read'), 'moderate.php?op=said');
     }
     // The staff chat, for everyone who can open this page. Its last line is the last one the page shows: a locked account's are
     // not (viewcommentary()).

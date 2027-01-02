@@ -276,7 +276,7 @@ final class LiveChatFeedTest extends TestCase
     /**
      * The answer: {"rows": [{"id", "class", "html", "told"}], "posts", "gone", "more", "now"}, oldest first, at most 25, "more" when there are
      * others, the server's time in "now", no comment of a locked account; each row the page's own post for the same comment,
-     * byte for byte, its buttons, its box for a reply and a moderator's Delete too (maintenance task 96; no controls until then), with the
+     * byte for byte, its buttons, its box for a reply and a moderator's "Take It Down" too, but on their own (maintenance task 99; "Delete" on each from task 96, no controls until then), with the
      * name the unlinked span; the own class as on the page. The page's line "Before your last visit" is no row, and no row has a mark
      * (maintenance task 55). With no post named, the answer names none.
      */
@@ -319,7 +319,8 @@ final class LiveChatFeedTest extends TestCase
                                 // The page links the portrait and the name; since maintenance task 98 what comes in by itself does too, with the same address.
                                 self::assertSame($html, $row['html'], 'the row of ' . $row['id']);
                                 self::assertSame(str_contains($row['class'], 'rz-comment-game') ? 0 : 2, substr_count($row['html'], "href='bio.php?char="), 'the game\'s own line has nobody\'s page');
-                                self::assertStringContainsString("name='removecomment' value='" . $row['id'] . "'>Delete</button>", $row['html'], 'a moderator\'s');
+                                self::assertSame(str_contains($row['class'], 'rz-comment-own') ? 0 : 1, substr_count($row['html'], "name='removecomment' value='" . $row['id'] . "'>Take It Down</button>"), 'a moderator\'s');
+                                self::assertStringNotContainsString('>Delete</button>', $row['html']);
                                 self::assertStringContainsString("name='press' value='like:" . $row['id'] . "'", $row['html']);
                                 self::assertStringContainsString("<input type='hidden' name='press' value='reply:" . $row['id'] . "'>", $row['html']);
                             }

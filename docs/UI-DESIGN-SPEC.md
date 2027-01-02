@@ -29,9 +29,10 @@ by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 
 Tavern, the old man and his three games, the barman and a way out that is a press are approved by Jim on 2026-12-22
 (maintenance task 65), marked the same way. Preferences, a refused password there and the question before a character is deleted
 are approved by Jim on 2026-12-22 (maintenance task 73), marked the same way. The parts of the staff's pages, Staff Home, the staff chat,
-the Game Log, Numbers and Referring Sites are approved by Jim on 2026-12-22 (maintenance task 74), marked the same way. Moderation, the
-moderation record, the bios, the mottos and links, the Crier's Board's two pages and the moderator's part of a clan's page are approved by
-Jim on 2026-12-22 (maintenance task 76), marked the same way. Modules, a module's settings, Web Maintenance, its address shown once and
+the Game Log, Numbers and Referring Sites are approved by Jim on 2026-12-22 (maintenance task 74), marked the same way. Everything Said (Moderation until task 99),
+the Crier's Board's two pages and the moderator's part of a clan's page are approved by
+Jim on 2026-12-22 (maintenance task 76), marked the same way; the one Moderation with its four tabs, the box that asks why and the page from a post's dots on 2027-01-01
+(maintenance task 99). Modules, a module's settings, Web Maintenance, its address shown once and
 Account Mail are approved by Jim on 2026-12-22 (maintenance task 78b), marked the same way. Creatures, one creature, Masters, one master,
 Weapons, one weapon and the question before a delete are approved by Jim on 2026-12-22, and a list after a save and a refused form on
 2026-12-23 (maintenance task 80), marked the same way. Mounts, one mount and one drink, and by them Companions, one companion and Drinks,
@@ -1267,9 +1268,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
   portrait and no name; its text is `--muted` italics (`rz-comment-game`). Each part of the row is
   escaped on its own (HTMLEntities, then `appoencode()` for the color codes, its colors closed inside the part); no
   attribute holds a player's value, and a portrait's address comes only from `\Resurrection\Ui\Art`. The moderator's
-  Del (`SU_EDIT_COMMENTS`) is "Delete" among a post's dots (until maintenance task 96 a POST form at the row's end). The `viewcommentary` module hook still runs
-  once per comment with the row as `commentline`, before it is printed, and what it returns is printed. The moderator's list and
-  the moderation record are made of the same rows ("Moderation" and "The moderation record", below; before maintenance task 76
+  Del (`SU_EDIT_COMMENTS`) is "Take It Down" among a post's dots ("Delete" until maintenance task 99; until task 96 a POST form at the row's end). The `viewcommentary` module hook still runs
+  once per comment with the row as `commentline`, before it is printed, and what it returns is printed. The moderator's list is made
+  of the same rows ("Moderation", below; the moderation record was until maintenance task 99; before maintenance task 76
   each kept its checkbox and its Ban link at its end, the section's name in the head line, and each section its heading link). On a
   phone the name is a target of 44px that reaches from the top of its row to 13px under its line, on top of the words there, so
   the row is no taller (before: a line 44px tall); the moderator's checkbox and Ban lie on top of it, where a narrow row has both.
@@ -1279,7 +1280,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   (until then the newest last). Its parts:
   - **The row**: as above, with the three dots at the right of the head line (`details.rz-post-more`, a 40px square, 44px on a phone; its name for a
     screen reader "More"). They open `ul.rz-post-menu`, 196px wide, `--raised`, over what is under it, each item 44px high: "Follow Maren", "Block
-    Maren" (the name without its title) and "Report This"; on your own line "Take Down", and since maintenance task 98, on a post of your own at a public place, "Pin to Your Page" before it; for a moderator "Delete" too. The game's own line has no dots
+    Maren" (the name without its title) and "Report This"; on your own line "Take Down", and since maintenance task 98, on a post of your own at a public place, "Pin to Your Page" before it; for a moderator, on anybody else's line, "Take It Down" ("Delete", on their own too, until maintenance task 99). The game's own line has no dots
     but for a moderator, and a line whose author is gone has nobody to follow. The dots never say Unfollow or Unblock, so that a page doesn't tell.
   - **Under the words** (`.rz-post-acts`): a heart and a bubble, 19px line icons, each with its count, or "Like" and "Reply" while there is none, in
     `--muted`, `--accent` under the pointer. The heart is filled and `--accent` for what the reader likes (`rz-liked`, `aria-pressed`). The heart, the
@@ -2371,17 +2372,19 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   where the account's flags allow it:
   - **Staff Home** (`superuser.php`), alone at the top (before maintenance task 74: "Staff home");
   - **Players:** Accounts, Bans, Petitions ("Petitions, 3 waiting": the new petitions, in words), Moderation
-    ("Moderation, 3 reported" while a module offers a moderation page, the `moderatepages` hook, maintenance task 41: what
-    players reported and staff have not answered, at 0 too), Contributor Points (before maintenance task 77: "Contributor
-    points"), Bios, Message of the Day (a paper, in the same tab, maintenance task 70; before: the MoTD window; "Message of the
+    ("Moderation, 3 reported": what
+    players reported, of what this staff member may moderate, and on the pages modules offer, the `moderatepages` hook, and staff have not answered, at 0 too; until maintenance task 99 only while a module offered one;
+    for who has the Moderation audit flag alone "Moderation", which leads to the Record), Contributor Points (before maintenance task 77: "Contributor
+    points"), Message of the Day (a paper, in the same tab, maintenance task 70; before: the MoTD window; "Message of the
     day" until maintenance task 89b);
   - **World:** Creatures, Masters, Weapons, Armor, Loot (only where `looteditor.php` exists), Mounts, Companions,
     Titles, Taunts, Rude Words (before maintenance task 82: "Nasty words"), then **Module editors**: one entry for each link a module adds in the `superuser` hook,
     named as the module named it;
   - **Game:** Settings, Modules, Web Maintenance, Account Mail (before maintenance task 78b: "Web maintenance" and "Account mail"; each
     keeps its key), Texts to Translate (before maintenance task 82b: "Untranslated texts");
-  - **Records:** Game Log, Numbers, Referring Sites, Moderation Record (before maintenance task 74: "Game log", "Stats" and
-    "Referring sites"; before task 76: "Moderation audit"; each keeps its key);
+  - **Records:** Game Log, Numbers, Referring Sites (before maintenance task 74: "Game log", "Stats" and
+    "Referring sites"; each keeps its key). Bios and Mottos and Links under Players, and Moderation Record here, were entries until maintenance
+    task 99; B, Bios' key, is the Bounties' since;
   - **Back to the Game** (`village.php`), last, set apart by a 1px `--border` line and outlined (before maintenance task 89b:
     "Back to the game").
 
@@ -2389,7 +2392,7 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   `--muted`, no capitals (approved by Jim on 2026-12-22, maintenance task 74; before: Manrope 700, `--size-label`, caps); Module editors is `h3.rz-staffnav-sub`. Each entry is a nav row (the `navitem`
   part, 44px, the key badge and the label), and a page's title is its entry's label. The current page's entry has
   `aria-current="page"`: the row's `--ground` hover fill, a 3px `--accent` bar at its start and bold text. A page the
-  `moderatepages` hook offers marks Moderation, and its record marks Moderation Record.
+  `moderatepages` hook offers marks Moderation, and so does its record (Moderation Record until maintenance task 99).
 - **Keys and forced navigation.** Each entry is offered through `private_addnav()`, so every page in the shell allows
   every entry it shows, and nothing else changes in what a page allows. Each entry keeps the key the Grotto gave its
   link at `b2780d0` for the same flags; the entries the Grotto did not have take keys after them, and Staff home takes
@@ -2559,9 +2562,10 @@ changes", and Staff chat under This page.
 - **Order.** The update notice, as before (`.rz-update-notice`); "Waiting for You"; "The Server Needs These"; "Changed Lately"; the
   translator's part; what a module's `superuser` hook prints.
 - **"Waiting for You"**: a row each for "Petitions" (how many wait, when the oldest came, how many are being worked on; the Petitions flag),
-  every page the `moderatepages` hook offers, by its name (the Moderation flag), "Bans Ending This Week" (the Accounts flag), "Said
-  Today" (in how many places; the Moderation flag) and "Staff Chat" (when its last line was said, or that nobody has said anything; everyone
-  here). A number that is 0 is quiet and has no button, but for the page a module offers, which can always be opened. Before: petitions
+  "Reported by Players" (how many wait in Moderation for this staff member, "The oldest came 2 hours ago." or "Nothing reported."; the Moderation flag; since maintenance task 99), every page the
+  `moderatepages` hook offers, by its name (the Moderation flag), "Bans Ending This Week" (the Accounts flag), "Said
+  Today" (in how many places; the Moderation flag; it opens Everything Said) and "Staff Chat" (when its last line was said, or that nobody has said anything; everyone
+  here). A number that is 0 is quiet and has no button, but for what players reported and the page a module offers, which can always be opened. Before: petitions
   waiting and in progress were two rows, a row was a link, and the module's was "Reported on The Crier's Board".
 - **"The Server Needs These"** (the Settings flag): a row for each thing the checklist in Settings finds wrong
   (`resurrection_game_settings_checklist()`, the one place that decides it), what is wrong and why, with "Fix", which leads where the
@@ -2586,8 +2590,8 @@ tables") until the task its own section names. Every address, op, field name, to
   maintenance task 75.
 - **Bans**, **Add a Ban** and **Petitions** are below, "Petitions" and the four sections after it, since maintenance task 77, with
   Contributor Points.
-- **Moderation** (`moderate.php`) and **Bios** (`bios.php`) are below, "Moderation" and the five sections after it, since maintenance
-  task 76.
+- **Moderation** (`moderate.php`) is below, "Moderation" and the three sections after it, since maintenance task 76, and since task 99 one page with
+  what were Bios and Mottos and Links (`bios.php`, which leads there).
 
 ### Accounts (Maintenance task 75)
 
@@ -2654,62 +2658,69 @@ asking card for each value that fails: its name in plain words ("What Helps Them
 it fails in a quiet line, what the fix does, and "Fix It" in gold (before: "Stored state repair", a box each with "Buff list", "Fails its
 check:" and "Repair"). Then one line that everything else is sound, or, with nothing broken, one that says so.
 
-### Moderation (Maintenance task 76)
+### Moderation (Maintenance task 99)
 
-As approved by Jim on 2026-12-22 (`moderate.php`, `lib/moderation_list.php`; `MAINT76-20261228.md`). Before: the talk of 25 lines in a part for
-each place, a link for each place under "This page", "Delete checked comments" and "Delete checked and ban (3 days)" over the talk and under
-it, each with a reason box of its own, then "Post as staff".
+As approved by Jim on 2027-01-01 (`moderate.php`, `lib/moderation_list.php`; `MAINT99-20270101.md`). One page, "Moderation", with four tabs. Before: four pages, "Moderation",
+"Moderation Record", "Bios" and "Mottos and Links" (approved on 2026-12-22, maintenance task 76; `MAINT76-20261228.md`), and nothing for what players reported.
+
+- **The tabs** are the board's (`.rz-boardtabs.rz-modtabs`), on a phone two by two: "Reported", with how many wait in `.rz-badge` while there are any, "Everything Said", "Players' Pages"
+  and "Record". Each is there for who may open it; the title stays "Moderation".
+- **A row** of Reported, Players' Pages and the Record (`.rz-modrows`): a 1px `--border` line over it and under the last, the player's picture 40 by 48px, and beside it a line in `--muted`, 15px, whose name
+  is bold, 17px, `--text`, with the clan's tag, how long ago and where; what was said, 18px (17px on a phone), or the page's parts, "Motto", "Words" and "Links", each on a line, a part with nothing in it left
+  out; what else there is to know, `--muted`, 15px; who reported it, behind a 2px `--accent` line (`.rz-modwhy`), the name in `--text`; then its buttons, side by side.
+- **"Take It Down"** opens in its place, a `<details>` (`.rz-modopen`), over the width of the row and in place of its other buttons: a `--raised` card (`.rz-modask`) with, for a page, a box to tick for each
+  part that is there, "The motto", "The words", "The links"; "Why? The player reads this." over one line filled in with "It broke the game's rules."; for a line and the Accounts flag "Ban them for 3 days
+  too"; then "Take It Down", gold, and "Cancel", which closes it. With a script the line has the focus and Cancel gives it back to the button. What is wrong stands under its box in the damage color, the box's
+  border too, with a link to it at the top of the page, and what was typed and ticked is kept.
+- **The dots** of a row (`.rz-moddots`, a post's, 46px wide): "Their Page", and for the Accounts flag "Their Account" and "Ban", which opens Add a Ban with its reason filled in: the line, or what the page says.
+  The game's own line and a character that is gone have none.
+- **After a press** the same tab with one line at the top: "Taken down. A letter tells Knight Wystan why." and what came of a ban, "Kept. Its reports are closed.", "Back in its place. A letter tells
+  Farmboy Oswin.", or why nothing was done.
+
+**Reported** (`moderate.php`, 25 to a page): lines and players' pages in one list, the most open reports first, then the oldest. A reply has 'A reply to Farmboy Oswin: "..."' under it; a page whose part was
+something else when it was reported 'When it was reported the motto said: "..."'. Under it each reporter and "why" in quotes, or "gave no reason."; of what is one's own "A player" in place of the name. Then
+"Take It Down", "Keep It" and the dots. With nothing: "Nothing reported." Under the list a row for each page a module offers (the `moderatepages` hook, before this task on the moderator's list): its name,
+"Reported by players." or "Nothing reported.", how many wait, and "Open".
+
+**Everything Said** (`op=said`) is the moderator's list as it was:
 
 - **"Where"**, a choice, and "Show": "Every Place", then the places in three groups, "The Game", "Modules" and "Clan Halls", each only the
-  places this staff member may moderate (before: a link for each). It posts, and the answer is the place's address. A place the page does
+  places this staff member may moderate. It posts, and the answer is the place's address. A place the page does
   not offer them, asked for by the choice or by an address, is the small page.
-- **A row for each page a module offers** (the `moderatepages` hook): its name, "Reported by players." or "Nothing reported.", how many wait,
-  and "Open" (before: under "Modules" in the page's links, "The Crier's Board (3 reported)").
-- **The talk** is one list in the order it was said, the newest last, 25 lines a page, "Older" and "Newer" under it (before: "Refresh"
-  between them). A row is the talk's own, all of it the label of its box, 68px tall or more, on `--raised` while it is ticked: the box, 22px, then
+- **The talk** is one list in the order it was said, the newest last, 25 lines a page, "Older" and "Newer" under it. A row is the chat's own, all of it the label of its box, 68px tall or more, on `--raised` while it is ticked: the box, 22px, then
   the portrait, the name in `--accent` for one's own, the time and the place, `--muted`, 15px, and under them the words, 17px. On one place's
-  page the place isn't said. The name leads to the bio, which comes back to this place and this page of it. "Ban", for the Accounts
-  flag, at the end of the first line, leads to the ban form with the line as its reason (before: the box and "Ban" at the end of the row).
-- **The reason of a ban**, one box, for the Accounts flag: "A ban lasts 3 days. The player reads this reason:", with "Banned for 3 days for
-  comments that broke the game's rules." in it (before: two boxes, "Reason:").
-- **The bar** is the save of ticked rows: "Delete", and "Delete and Ban" for the Accounts flag. Deleting a line asks for the place it was said in.
-- **After a press** the same place and the same page of it, with one line at the top: how many lines were deleted, who is banned for 3 days,
-  and who isn't and why (before: the list from its newest page, and nothing said). Nothing ticked: it says so. A ban with no reason, or
-  one over 255 bytes: 400, the ticks and the reason as they were, what is wrong under the box and a link to it at the top.
-- **"Say Something as Staff"**: the talk's own form, with a choice of place on "Every Place" (before: "Post as staff"). Then, there, one line
+  page the place isn't said. The name leads to the player's page. "Ban", for the Accounts
+  flag, at the end of the first line, leads to the ban form with the line as its reason.
+- **The box that asks why**, the same words and the same line as above (before: a ban's reason alone, "A ban lasts 3 days. The player reads this reason:", and only for the Accounts flag).
+- **The bar** is the save of ticked rows: "Take Down", with a script "Take Down 2", and "Take Down and Ban" for the Accounts flag (before: "Delete" and "Delete and Ban"); on a phone each is as wide as its words need.
+- **After a press** the same place and the same page of it. Nothing ticked: it says so. Without a reason: 400, the ticks as they were, what is wrong under the box and a link to it at the top.
+- **"Say Something as Staff"**: the talk's own form, with a choice of place on "Every Place". Then, there, one line
   on where the clan halls' and the petitions' talk is.
-- **Its first screen** at 390 x 844 has the choice, the board's row and the first three lines of talk over the bar
-  (`tests/browser/staff_shell.py`).
 - A clan hall is named by its clan, as text (maintenance task 20): "Clan hall: Order of the Ember", or "Clan hall of a clan that no longer
-  exists (clan 3)"; in the choice, "<EMBER> Order of the Ember".
+  exists (clan 3)"; in the choice, "<EMBER> Order of the Ember". A petition's notes are "The notes on petition 4" wherever a row names them (before: the key).
 
-### The moderation record (Maintenance task 76)
+**Players' Pages** (`op=pages`; before: Bios, and Mottos and Links): "What players put on their own page, newest first.", a row a player with the three parts together, at most 100, "New" beside the time
+when it was written after the viewer's last page before this sign-in, how many open reports the page has, what the word filter says of the motto or the words to a moderator, "Take It Down" and the dots (before:
+"Block", "Block Motto" and "Clear Links", each of which asked on a page of its own). Then **"Stopped by Staff"**: "can't write a motto", or "can't write words on their page", "Farmboy Keeper took it down 4 days ago."
+where the record knows, and "Let Them Write Again", which asks nothing (before: "Blocked", "Unblock" and "Unblock Motto").
 
-As approved by Jim on 2026-12-22 (`moderate.php?op=audit`, `lib/moderation_list.php`). "Moderation Record", in the navigation too (before:
-"Moderation audit", an admin table with "Restore" boxes, and a link for each moderator under "This page"). Its own flag opens it, with the
-moderation flag or without (since maintenance task 89).
+### The moderation record (Maintenance task 99)
 
-- **"Show"**: "Deleted Talk, Last 75", then a group "By Moderator" with one for each, and a group "Modules" with each module's own record,
-  which leads to its page. The addresses are what they were.
-- **A row** as in Moderation, with "Degolburg Square. Deleted by Farmboy Keeper, 1h" beside the name, the exact time its title. Its name is no
-  link. One that can't be read says so and has no box.
-- **The bar** is "Put Back", with a script "Put 2 Back". Afterwards the record again, with one line on how many are back in their places and how
-  many aren't, and why (before: one that couldn't be put back stopped them all, on a bare page).
+The tab "Record" of Moderation (`moderate.php?op=audit`), as approved by Jim on 2027-01-01. Before: "Moderation Record", a page and an entry of its own (maintenance task 76), a list of lines with a box each
+and "Put Back" in a bar. Its own flag opens it, with the moderation flag or without (since maintenance task 89).
 
-### Bios (Maintenance task 76)
+- **"Show"**: "Everything, Last 75", then a group "By Moderator" with one for each, and a group "Modules" with each module's own record,
+  which leads to its page. The addresses are what they were. An author who took down their own line isn't a moderator there.
+- **A row** is Moderation's: whose, and where, or "the motto and the links on their page"; what it said; 'Taken down by Farmboy Keeper, 2h ago. "No lists of names."', the exact time its title, with "and banned for
+  3 days" where it was; and "Put It Back". One from before this task has no reason. One that can't be read says so and has no button, and neither has a line its author took down: "Its author took it
+  down 2h ago, while it was reported. It can't be put back."
+- **After a press** the record again, with one line: that it is back and who was told, that a reply waits for its post, that a part written anew since stays, or why it can't be put back.
 
-As approved by Jim on 2026-12-22 (`bios.php`). Under the title "What players write about themselves, newest first. Block takes it off their page
-and stops a new one." A row each: the portrait, the name, the words whole, and "Block", which asks first; "New" beside the name in words when
-it was written after the viewer's last page before this sign-in, the time the talk goes by (before: the `new` mark, by `recentcomments`, the
-start of an earlier game day). What the word filter says of it to a moderator is a line in the row (before: at the page's top). Then
-"Blocked", with "Unblock", which asks nothing. Each list says so when nobody is there. After a press the page again with one line on what was
-done (before: "Player bios, latest first" and "Blocked bios", each a list with the button before the name, and nothing said).
+### Taking a post down from its dots (Maintenance task 99)
 
-### Mottos and Links (Maintenance task 76)
-
-As approved by Jim on 2026-12-22 (`bios.php?op=mottos`, the core's, since maintenance task 98; Thornquill's Gallery's `op=profiles` until then). "Mottos and Links", under Players in the navigation, after Bios (before: among the
-module editors, and "Profiles" before that), with "Bios" the way out: the same rows, a motto and links under the name, "Block Motto" and "Clear Links", which ask first, then "Blocked" with
-"Unblock".
+As approved by Jim on 2027-01-01. "Take It Down", for a moderator on anybody else's post, opens a page in the frame the talk stands in, "Take Down a Post" or "Take Down a Reply", as "Report a Post" is one: the line
+with its author, when and where in a `--raised` block (`.rz-reported.rz-modline`), who reported it if anybody did, then the box of Moderation (`.rz-modask-page`) with "Cancel" the way back to where it was
+pressed. Afterwards that place again, with what was done over its box. Before: "Delete", which took it down at once and said nothing.
 
 ### The Crier's Board's two pages (Maintenance task 76)
 
@@ -3399,8 +3410,8 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   Jim on 2026-12-22), Take Down on the Crier's Board (before: Delete asked nothing); since maintenance task 70 (approved by
   Jim on 2026-12-22), deleting a letter (before: it asked nothing), and picking several, whose page is the question. A question
   names every thing it acts on: the question for several modules lists each (`.rz-ask-list` for Turn Off; its name in bold with its own losses under it for Uninstall). An action
-  that can be set back asks nothing: a petition's Close (Set opens it again), Moderation's Delete and Delete and Ban
-  (Put Back in the Moderation Record; Lift), a ban of any length, Unblock, a mount's or companion's
+  that can be set back asks nothing: a petition's Close (Set opens it again), Moderation's Take Down and Take Down and Ban, which ask why all the same
+  (Put It Back in the Record; Lift), a ban of any length, Let Them Write Again, a mount's or companion's
   Activate and Deactivate, a module's Turn On and Reinstall, Web Maintenance's Turn On, Account Mail's buttons; a clan's Promote and Demote. No page asks in the browser:
   maintenance task 21 removed the browser question (data-rz-confirm, in `assets/ui/behaviors.js`).
 - **The asking card** (approved by Jim on 2026-12-22, maintenance task 48; before: the `--accent` box, its button

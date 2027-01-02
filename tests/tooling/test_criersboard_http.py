@@ -1682,7 +1682,7 @@ class CriersBoardHttpTests(unittest.TestCase):
         self.query("INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (?,?,?,NOW(),0),(?,?,'',NOW(),0)", [notice, me, 'It is <b>rude</b> & "loud"', notice, them + 9000])
         self.flags(me, 'comments', 'users', 'audit')
         status, _, body = self.opened(client, me, 'superuser.php')
-        self.assertEqual((['Moderation, 1 reported', 'Moderation Record'], ['Staff Home']), self.moderation(body))
+        self.assertEqual((['Moderation, 1 reported'], ['Staff Home']), self.moderation(body))
         self.assertIn("The Crier's Board Reported by players. 1", ' '.join(text(body).split()))
         _, body = self.page(client, self.link(body, r'module=criersboard&amp;op=staff(?!audit)'))
         words = text(body)
@@ -1759,13 +1759,13 @@ class CriersBoardHttpTests(unittest.TestCase):
         status, _, body = self.opened(client, me, BOARD)
         self.assertNotIn('removed by staff', body)
         self.assertNotIn('Rude ', body)
-        # The board's record, chosen on the moderation record: Moderation Record is marked, every value escaped.
+        # The board's record, chosen on the moderation record, a tab of Moderation since maintenance task 99: Moderation is marked, every value escaped.
         status, _, body = self.opened(client, me, 'moderate.php?op=audit')
         self.assertIn('<option value="runmodule.php?module=criersboard&amp;op=staffaudit">The Crier&#039;s Board</option>', body)
         status, headers, _ = client.request('moderate.php?op=audit', {'show': AUDIT})
         self.assertEqual((303, AUDIT), (status, headers.get('Location')))
         status, _, body = client.request(AUDIT)
-        self.assertEqual((['Moderation, 0 reported', 'Moderation Record'], ['Moderation Record']), self.moderation(body))
+        self.assertEqual((['Moderation, 0 reported'], ['Moderation, 0 reported']), self.moderation(body))
         self.assertIn('Too <i>rude</i> & "loud" `4', text(body))
         for raw in ('<i>rude', '<script>alert'):
             self.assertNotIn(raw, body)
@@ -1808,13 +1808,14 @@ class CriersBoardHttpTests(unittest.TestCase):
         # The page numbers: one that cannot be read is refused.
         for path in (STAFF + '&page=x', STAFF + '&reported=0', AUDIT + '&page=-1'):
             self.assertEqual(400, self.opened(client, me, path)[0], path)
-        # Off: no count, no way in, and the page itself is closed as every module's is; the data stays.
+        # Off: nothing of it in the count, which is the game's own since maintenance task 99, no way in, and the page itself is closed as every module's is; the data stays.
         self.query("UPDATE modules SET active=0 WHERE modulename='criersboard'")
         status, _, body = self.opened(client, me, 'moderate.php')
-        self.assertEqual((['Moderation', 'Moderation Record'], ['Moderation']), self.moderation(body))
+        self.assertEqual((['Moderation, 0 reported'], ['Moderation, 0 reported']), self.moderation(body))
         self.assertNotIn('criersboard', body)
         status, _, body = self.opened(client, me, 'superuser.php')
         self.assertNotIn('Reported by players', text(body))
+        self.assertIn('Reported by Players Nothing reported. 0', ' '.join(text(body).split()))
         self.assertNotIn("The Crier's Board", text(body))
         status, _, body = self.opened(client, me, STAFF)
         self.assertNotIn('rz-srow', body)

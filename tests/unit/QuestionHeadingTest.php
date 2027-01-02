@@ -112,10 +112,11 @@ final class QuestionHeadingTest extends TestCase
     public function testTheCodeAsksTheQuestionsItIsKnownToAsk(): void {
         $questions = self::questions();
         // The calls are found: fewer than these would mean that this test reads less than the game asks.
-        self::assertGreaterThanOrEqual(27, count($questions), implode("\n", array_keys($questions)));
+        // Three of them went with maintenance task 99: what staff took off a page for good, they asked about first ("Block This Bio?", "Block This Motto?", "Clear These Links?"); it can be put back now.
+        self::assertGreaterThanOrEqual(24, count($questions), implode("\n", array_keys($questions)));
         $headings = array_merge(...array_values(array_map(static fn (array $question): array => $question[2], $questions)));
-        foreach (['Delete This Account?', 'Lift This Ban?', 'Lift These Bans?', 'Block This Bio?', 'Delete This News Line?', 'Delete This Letter?', 'Turn Down This Application?', 'Remove This Member From Your Clan?', 'Step Down as Founder?',
-            'Are You Sure You Want to Withdraw From Your Clan?', "Block This Clan's Public Description?", 'Take Down Your Notice?', 'Take Down Your Reply?', 'Block This Motto?', 'Clear These Links?', 'Grant This Account a New Day?',
+        foreach (['Delete This Account?', 'Lift This Ban?', 'Lift These Bans?', 'Delete This News Line?', 'Delete This Letter?', 'Turn Down This Application?', 'Remove This Member From Your Clan?', 'Step Down as Founder?',
+            'Are You Sure You Want to Withdraw From Your Clan?', "Block This Clan's Public Description?", 'Take Down Your Notice?', 'Take Down Your Reply?', 'Grant This Account a New Day?',
             "Fix This Account's Navigation?", 'Let This Account Sign In Without Confirming Its Email Address?', 'Give Every Player the Title of Their Dragon Kills?', "Clear This Weapon's Name?", "Clear This Armor's Name?",
             "Clear This Mount's Name?", "Clear This Name's Colors?", 'Turn On %s?', 'Uninstall These %s Modules?', 'Delete %s?', 'Close the Bounty on %s?', 'Turn Off Web Maintenance?'] as $heading) self::assertContains($heading, $headings);
     }

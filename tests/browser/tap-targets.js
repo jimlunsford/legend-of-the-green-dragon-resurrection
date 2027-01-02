@@ -18,7 +18,7 @@ const roles = [
   { name: 'dead', login: ['CrawlDead', 'Synthetic crawl player password'], id: 3, starts: ['shades.php', 'graveyard.php', ...POPUPS] },
   { name: 'superuser', login: ['CrawlAdmin', 'Synthetic crawl admin password'], id: 1, starts: ['village.php', 'superuser.php', ...POPUPS, 'mail.php?op=read&id=2', 'viewpetition.php', 'viewpetition.php?op=view&id=1',
     // Chosen under "Where" and "Show" since maintenance tasks 76 and 78b, so that no link leads there.
-    'moderate.php?area=village', 'moderate.php?area=inn', 'moderate.php?op=audit&moderator=1', 'modules.php?cat=Forest%20Specials', 'modules.php?show=uninstalled'] },
+    'moderate.php?op=said&area=village', 'moderate.php?op=said&area=inn', 'moderate.php?op=audit&moderator=1', 'modules.php?cat=Forest%20Specials', 'modules.php?show=uninstalled'] },
 ];
 const pageKey = (href) => {
   const [script, query = ''] = href.split('?');

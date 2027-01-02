@@ -30,7 +30,8 @@ FEED_DRAWS = {'resurrection_post_item', 'resurrection_posts_built', 'resurrectio
 PAGE = 'lib/player_page.php'
 # What else names the table, and why: none of them shows a line to anybody.
 NAMES_THE_TABLE = {
-    'lib/posts.php': 'the one rule and the actions', 'lib/feed.php': "the feed's lists, by the one rule and the public places", 'lib/player_page.php': "a player's own posts, by the one rule and the public places", 'lib/commentary_security.php': 'the moderator deletes and puts back', 'lib/moderation_list.php': "the moderator's lists",
+    'lib/posts.php': 'the one rule and the actions', 'lib/feed.php': "the feed's lists, by the one rule and the public places", 'lib/player_page.php': "a player's own posts, by the one rule and the public places", 'lib/commentary_security.php': 'the moderator takes down and puts back', 'lib/moderation_list.php': "the moderator's lists",
+    'lib/moderation_acts.php': 'which reported lines wait for a staff member, by their place: Moderation draws them',
     'lib/abuse_limits.php': 'the limit over time counts', 'lib/charcleanup.php': "a deleted player's petitions go", 'lib/petition_admin.php': 'a deleted petition goes', 'lib/petition_pages.php': 'counts the notes',
     'lib/staff_home.php': 'counts, and the time of the last line', 'lib/game_settings.php': 'counts what daily maintenance would take', 'lib/newday/newday_runonce.php': 'daily maintenance',
 }

@@ -726,7 +726,8 @@ class MessagesBountiesHttpTests(staff.StaffPages, unittest.TestCase):
         body = self.at(browser, HOME)
         self.assertEqual('Bounties', title(body))
         self.assertIn('<title>Bounties</title>', body)
-        self.assertRegex(body, r'<a href="runmodule\.php\?module=dag[^"]*"[^>]*aria-current="page"[^>]*>(?:<[^>]*>)*Bounties<')
+        # With its key, B, which was Bios' until maintenance task 99; it had none until then.
+        self.assertRegex(body, r'<a href="runmodule\.php\?module=dag[^"]*"[^>]*aria-current="page"[^>]*><span[^>]*>B</span><span class="rz-navlabel">Bounties<')
         self.whole(body)
         when = self.php_eval(f"echo date('g:i a', {self.now + 3600}), ' ', date('Y-m-d', {self.now + 3600}) === '{today}' ? 'today' : 'tomorrow';")
         close = lambda at, more='': f'runmodule.php?module=dag&manage=true&op=closebounty&id={at}{more}'

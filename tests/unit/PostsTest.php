@@ -16,7 +16,7 @@ use Resurrection\Security\Csrf;
  */
 final class PostsTest extends TestCase
 {
-    private const array TABLES = ['commentary_likes', 'commentary_reports', 'commentary_taken', 'account_follows', 'account_blocks', 'account_feed', 'account_pages', 'account_page_reports'];
+    private const array TABLES = ['commentary_likes', 'commentary_reports', 'commentary_taken', 'account_follows', 'account_blocks', 'account_feed', 'account_pages', 'account_page_reports', 'moderatedpages'];
     /** The game's own closed places; the Shades' section is the gypsy's tent's too. */
     private const array CLOSED = ['clan-3', 'veterans', 'hunterlodge', 'shade', 'superuser', 'pet-5'];
     private const array VILLAGES = ['village-Human', 'village-Elf', 'village-Dwarf', 'village-Troll'];
@@ -88,6 +88,7 @@ final class PostsTest extends TestCase
         db_query("DELETE FROM modules WHERE modulename='rzplaces'");
         foreach ($this->modules as $module) db_query('UPDATE modules SET active=? WHERE modulename=?', true, [$module['active'], $module['modulename']]);
         foreach ($this->made as $id) {
+            db_query('DELETE FROM mail WHERE msgto=?', true, [$id]);
             db_query('DELETE FROM accounts_output WHERE acctid=?', true, [$id]);
             db_query('DELETE FROM accounts WHERE acctid=?', true, [$id]);
         }
@@ -290,14 +291,16 @@ final class PostsTest extends TestCase
         $hanging = [self::pairs('commentary_likes', 'commentid', 'acctid'), self::pairs('commentary_reports', 'commentid', 'reporter')];
         $connection = $GLOBALS['dbinfo']['connection'];
         $connection->beginTransaction();
-        self::assertSame('village', resurrection_archive_comment($author, $post));
+        self::assertSame('village', resurrection_archive_comment($author, $post, 'Because.')['section'] ?? null);
         $connection->commit();
         self::assertSame([null, null], [resurrection_post_seen($post), resurrection_post_seen($reply)]);
         self::assertSame([$reply], $this->lines(), 'the reply stays where it is');
         self::assertSame($hanging, [self::pairs('commentary_likes', 'commentid', 'acctid'), self::pairs('commentary_reports', 'commentid', 'reporter')]);
-        $record = db_query('SELECT modid,commentid,author,byauthor FROM moderatedcomments WHERE modid>?', true, [$this->firstRecord])[0];
-        self::assertSame([$post, $author, 0], [(int)$record['commentid'], (int)$record['author'], (int)$record['byauthor']]);
-        self::assertSame(['back' => 1], array_filter($this->putBack([(int)$record['modid']])));
+        // The record says why, and its open reports are closed with the staff member's number (maintenance task 99).
+        $record = db_query('SELECT modid,commentid,author,byauthor,reason,banned FROM moderatedcomments WHERE modid>?', true, [$this->firstRecord])[0];
+        self::assertSame([$post, $author, 0, 'Because.', 0], [(int)$record['commentid'], (int)$record['author'], (int)$record['byauthor'], $record['reason'], (int)$record['banned']]);
+        self::assertSame((string)$author, (string)db_query('SELECT closed FROM commentary_reports WHERE commentid=?', true, [$post])[0]['closed']);
+        self::assertSame(['back'], array_column($this->putBack([(int)$record['modid']]), 'result'));
         self::assertSame(['[post]', '[reply]'], [resurrection_post_seen($post)['comment'] ?? null, resurrection_post_seen($reply)['comment'] ?? null]);
         self::assertSame($hanging, [self::pairs('commentary_likes', 'commentid', 'acctid'), self::pairs('commentary_reports', 'commentid', 'reporter')]);
     }
@@ -674,8 +677,8 @@ final class PostsTest extends TestCase
         $copy = CommentSnapshot::read($record[1]['comment']);
         self::assertSame([(string)$replies[0], 'village', (string)$other, '[reported]', (string)$post, 'Farmboy PostsOther'], array_map('strval', [$copy['commentid'], $copy['section'], $copy['author'], $copy['comment'], $copy['parent'], $copy['name']]));
         $done = $this->putBack(array_map('intval', array_column($record, 'modid')));
-        self::assertSame(['down' => 2], array_filter($done));
-        self::assertSame("Nothing was put back. 2 were taken down by their authors, so they can't be put back.", resurrection_moderation_returned($done));
+        self::assertSame(['down', 'down'], array_column($done, 'result'));
+        self::assertSame("Nothing was put back. It was taken down by its author, so it can't be put back.", resurrection_moderation_returned($done[0]));
         // A reply alone, and again: it is gone.
         self::assertSame(['result' => 'taken', 'status' => 200, 'what' => 'reply'], resurrection_post_take_down($under));
         $this->refused(404, 'gone', static fn (): array => resurrection_post_take_down($under));
@@ -840,7 +843,8 @@ final class PostsTest extends TestCase
         $this->refused(403, 'signed-out', static fn (): array => resurrection_follow($other, true));
     }
 
-    public function testABlockTakesTheFollowsBothWaysAndTellsNobody(): void
+    /** A block takes the blocker's own follow away; the other's stays and shows nothing (maintenance task 99; both went until then). */
+    public function testABlockTakesTheBlockersOwnFollowAndTellsNobody(): void
     {
         [$me, $other, $locked] = [$this->account('PostsMe'), $this->account('PostsOther'), $this->account('PostsLocked', ['locked' => 1])];
         self::follows($me, $other);
@@ -853,13 +857,15 @@ final class PostsTest extends TestCase
         self::assertSame(['result' => 'blocked', 'status' => 200, 'name' => 'Farmboy PostsOther', 'already' => false], resurrection_block($other, true));
         self::assertSame(['result' => 'blocked', 'status' => 200, 'name' => 'Farmboy PostsOther', 'already' => true], resurrection_block($other, true));
         self::assertSame([[$me, $other]], self::pairs('account_blocks', 'blocker', 'blocked'));
-        self::assertSame([[$other, $locked]], self::pairs('account_follows', 'follower', 'followed'));
+        self::assertSame([[$other, $me], [$other, $locked]], self::pairs('account_follows', 'follower', 'followed'));
         self::assertNull(resurrection_post_seen($post));
         // What I said is gone for the other, as if I were locked; to follow me and to stop are answered as with anybody, so that neither tells (to follow was refused as with the
         // locked until maintenance task 98, when the button came to a player's page).
         self::signIn($other);
         self::assertNull(resurrection_post_seen($mine));
-        self::assertSame(['result' => 'followed', 'status' => 200, 'name' => 'Farmboy PostsMe', 'already' => false], resurrection_follow($me, true));
+        // Their follow of me stands, so that the button on my page, their list and my two numbers are what they were.
+        self::assertSame([true, ['following' => 0, 'followers' => 1]], [resurrection_follows($me), resurrection_follow_counts($me)]);
+        self::assertSame(['result' => 'followed', 'status' => 200, 'name' => 'Farmboy PostsMe', 'already' => true], resurrection_follow($me, true));
         self::assertNull(resurrection_post_seen($mine));
         $this->refused(404, 'gone', static fn (): array => resurrection_follow($locked, true));
         self::assertSame(array_diff_key(resurrection_follow($locked, false), ['name' => '']), array_diff_key(resurrection_follow($me, false), ['name' => '']));
@@ -994,17 +1000,17 @@ final class PostsTest extends TestCase
     // What goes with what.
 
     /**
-     * "Put Back", as the staff member who reads the record.
+     * "Put It Back", one after the other, as the staff member who reads the record.
      *
      * @param list<int> $records
-     * @return array<string, int>
+     * @return list<array<string, mixed>>
      */
     private function putBack(array $records): array
     {
         $actor = ['loggedin' => true, 'user' => ['acctid' => 1, 'superuser' => SU_AUDIT_MODERATION]];
         $state = [];
         $token = Csrf::token($state);
-        return resurrection_restore_comments($actor, $state, 'POST', $records, $token);
+        return array_map(static fn (int $record): array => resurrection_restore_comment_said($actor, $state, 'POST', $record, $token), $records);
     }
 
     /** @param array<string, mixed> $line */
@@ -1023,9 +1029,9 @@ final class PostsTest extends TestCase
         $old = $this->kept(['commentid' => $base, 'comment' => str_repeat('龍', 400)], 0, false);
         $post = $this->kept(['commentid' => $base + 1, 'parent' => '0']);
         $replies = [$this->kept(['commentid' => $base + 2, 'parent' => (string)$there]), $this->kept(['commentid' => $base + 3, 'parent' => $base + 1])];
-        self::assertSame(['back' => 3], array_filter($this->putBack([$old, ...$replies])), 'the reply waits for its post');
+        self::assertSame([['back', false], ['back', false], ['back', true]], array_map(static fn (array $one): array => [$one['result'], $one['waits'] ?? null], $this->putBack([$old, ...$replies])), 'the reply waits for its post');
         self::assertNull($this->seen($base + 3));
-        self::assertSame(['back' => 1], array_filter($this->putBack([$post])));
+        self::assertSame(['back'], array_column($this->putBack([$post]), 'result'));
         self::assertSame([$there, $base, $base + 1, $base + 2, $base + 3], $this->lines());
         self::assertSame([0, 0, $there, $base + 1], array_map('intval', array_column(db_query('SELECT parent FROM commentary WHERE commentid>=? ORDER BY commentid', true, [$base]), 'parent')));
         self::assertSame(str_repeat('龍', 400), db_query('SELECT comment FROM commentary WHERE commentid=?', true, [$base])[0]['comment']);
@@ -1034,10 +1040,14 @@ final class PostsTest extends TestCase
         $orphan = $this->kept(['commentid' => $base + 10, 'parent' => $base + 9]);
         $down = $this->kept(['commentid' => $base + 11, 'parent' => 0], 1);
         $under = $this->kept(['commentid' => $base + 12, 'parent' => $base + 11]);
-        foreach ([[[$orphan], "1 is a reply to a post that's gone, so it can't be put back."], [[$orphan, $under], "2 are replies to posts that are gone, so they can't be put back."],
-                     [[$down], "1 was taken down by its author, so it can't be put back."], [[$down, $down, $orphan], "1 is a reply to a post that's gone, so it can't be put back. 2 were taken down by their authors, so they can't be put back."]] as [$records, $says]) {
+        // One that can't be read, one whose number another line has, and one that isn't there any more (maintenance task 99: each has a button of its own).
+        db_query("INSERT INTO moderatedcomments (moderator,moddate,comment,commentid,author) VALUES (1,NOW(),'x',?,1)", true, [$base + 20]);
+        $broken = (int)db_insert_id();
+        $taken = $this->kept(['commentid' => $base, 'parent' => 0]);
+        foreach ([[$orphan, "It is a reply to a post that's gone, so it can't be put back."], [$under, "It is a reply to a post that's gone, so it can't be put back."], [$down, "It was taken down by its author, so it can't be put back."],
+                     [$broken, "It can't be read, so it can't be put back."], [$taken, "It can't be put back: another line has its number now."], [$old, "It isn't in the record any more."]] as [$record, $says]) {
             $was = $this->everything();
-            self::assertSame('Nothing was put back. ' . $says, resurrection_moderation_returned($this->putBack($records)));
+            self::assertSame('Nothing was put back. ' . $says, resurrection_moderation_returned($this->putBack([$record])[0]));
             self::assertSame($was, $this->everything());
         }
     }
@@ -1191,8 +1201,13 @@ final class PostsTest extends TestCase
         self::assertSame(['result' => 'reported', 'status' => 200], resurrection_page_report($other, '  ' . str_repeat('é', 100) . ' '));
         self::assertSame([[$other, $me, str_repeat('é', 100), 0]], array_map(static fn (array $row): array => [(int)$row['acctid'], (int)$row['reporter'], $row['reason'], (int)$row['closed']], db_query('SELECT * FROM account_page_reports')));
         foreach ([static fn (): array => resurrection_page_report($other, ''), static fn (): array => resurrection_page_reportable($other)] as $ask) $this->refused(409, 'already', $ask);
+        // The report has the page as it stood, for the staff (maintenance task 99): a part with nothing in it, and one staff stopped, as none.
+        self::assertSame('{"motto":"","words":"","links":[]}', db_query('SELECT `was` FROM account_page_reports')[0]['was']);
         db_query('UPDATE account_page_reports SET closed=5');
+        db_query("INSERT INTO account_pages (acctid,motto,mottoblocked,link2,link4) VALUES (?,'`iBlocked for inappropriate usage`i',1,'https://two.example/é','https://four.example')", true, [$other]);
+        db_query("UPDATE accounts SET bio='`^Hail`0 \"you\" \u{1F409}',biotime=NOW() WHERE acctid=?", true, [$other]);
         self::assertSame('reported', resurrection_page_report($other, '')['result'], 'a page changes: closed, it can be reported again');
+        self::assertSame(['motto' => '', 'words' => "`^Hail`0 \"you\" \u{1F409}", 'links' => ['https://two.example/é', 'https://four.example']], json_decode((string)db_query('SELECT `was` FROM account_page_reports WHERE closed=0')[0]['was'], true));
         $this->refused(409, 'self', static fn (): array => resurrection_page_report($me, ''));
         $this->refused(404, 'gone', static fn (): array => resurrection_page_report(4294967000, ''));
         $this->refused(400, 'long', static fn (): array => resurrection_page_report($locked, str_repeat('é', 101)));
@@ -1263,6 +1278,8 @@ final class PostsTest extends TestCase
             db_query("INSERT INTO account_pages (acctid,motto,pinned) VALUES (?,'x',?)", true, [$who, $who === $gone ? $post : $otherPost]);
         }
         foreach ([[$gone, $other], [$other, $gone], [$other, $third]] as [$page, $who]) db_query('INSERT INTO account_page_reports (acctid,reporter,reportdate) VALUES (?,?,NOW())', true, [$page, $who]);
+        // And what staff took off a page: theirs, and one they took off another's as staff (maintenance task 99).
+        foreach ([[$gone, $other], [$other, $gone]] as [$page, $who]) db_query("INSERT INTO moderatedpages (acctid,moderator,moddate,reason,parts) VALUES (?,?,NOW(),'x','{\"motto\":\"x\"}')", true, [$page, $who]);
         $record = $this->kept(['commentid' => 77, 'author' => $gone]);
         $was = $this->everything();
         $connection = $GLOBALS['dbinfo']['connection'];
@@ -1282,6 +1299,8 @@ final class PostsTest extends TestCase
         self::assertSame([[$other, 7]], self::pairs('account_feed', 'acctid', 'repliesseen'));
         // What stood on their page, and the reports of it and theirs (Maintenance task 98).
         self::assertSame([[[$other, $otherPost]], [[$other, $third]]], [self::pairs('account_pages', 'acctid', 'pinned'), self::pairs('account_page_reports', 'acctid', 'reporter')]);
+        // The record of what was taken off theirs goes, and the staff member who is gone is 0 in the other.
+        self::assertSame([[$other, 0]], self::pairs('moderatedpages', 'acctid', 'moderator'));
         $kept = db_query('SELECT commentid,author,comment FROM moderatedcomments WHERE modid=?', true, [$record])[0];
         self::assertSame([77, $gone, 'Deleted character'], [(int)$kept['commentid'], (int)$kept['author'], CommentSnapshot::read($kept['comment'])['name']]);
     }
@@ -1306,6 +1325,7 @@ final class PostsTest extends TestCase
         // Pages of one who is there, pinned to what is, of one whose pin is to nothing, and of one who is gone; and reports either way.
         foreach ([[$one, $post], [$two, $base + 9], [$nobody, 0]] as [$who, $pin]) db_query("INSERT INTO account_pages (acctid,motto,pinned) VALUES (?,'x',?)", true, [$who, $pin]);
         foreach ([[$one, $two], [$one, $nobody], [$nobody, $one]] as [$a, $b]) db_query('INSERT INTO account_page_reports (acctid,reporter,reportdate) VALUES (?,?,NOW())', true, [$a, $b]);
+        foreach ([$one, $nobody] as $who) db_query("INSERT INTO moderatedpages (acctid,moderator,moddate,parts) VALUES (?,?,NOW(),'{}')", true, [$who, $nobody]);
         foreach ([0, 3599, 3600, 7200] as $ago) db_query('INSERT INTO commentary_taken (author,postdate) VALUES (?,?)', true, [$ago + 1, date('Y-m-d H:i:s', $now - $ago)]);
         $logs = array_slice($this->everything(), -3);
         foreach (['once', 'twice'] as $time) {
@@ -1317,6 +1337,7 @@ final class PostsTest extends TestCase
             self::assertSame([[$one, $two]], self::pairs('account_blocks', 'blocker', 'blocked'), $time);
             self::assertSame([[$one, 7]], self::pairs('account_feed', 'acctid', 'repliesseen'), $time);
             self::assertSame([[[$one, $post], [$two, 0]], [[$one, $two]]], [self::pairs('account_pages', 'acctid', 'pinned'), self::pairs('account_page_reports', 'acctid', 'reporter')], $time);
+            self::assertSame([[$one, $nobody]], self::pairs('moderatedpages', 'acctid', 'moderator'), $time);
             self::assertSame([1, 3600], array_map('intval', array_column(db_query('SELECT author FROM commentary_taken ORDER BY author'), 'author')), $time);
         }
         self::assertSame($logs, array_slice($this->everything(), -3), 'no line in any log');

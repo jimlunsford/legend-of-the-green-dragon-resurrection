@@ -16,10 +16,10 @@ first screen at 390 x 844 holds Moderation's choice, the board's row and the fir
 three accounts, and an account's first field with "Save the Account". That button stays on the screen, and nothing that has the focus is
 under it. A refused save, a done one and the questions are looked at too, with scripts and without.
 
-And of maintenance task 76: Moderation, a place of it, a clan hall, one where nobody spoke and one that is refused, its record, Bios,
-Mottos and Links and the Crier's Board's two pages, each with rows, with the worst (a line of 200 letters without a space, a clan's name
-of 50) and with nothing, and after each press: a tap anywhere on a row ticks it, but on its links; "Delete 2" says how many; the bar
-stays on the screen and covers nothing that has the focus; a ban without a reason keeps the ticks; "Take It Down" opens with no script.
+And of maintenance task 76: Moderation (one page with four tabs since task 99, whose own check is moderation.py): Everything Said, a place of it, a clan hall, one where nobody spoke and one that is refused, its record, Players'
+Pages and the Crier's Board's two pages, each with rows, with the worst (a line of 200 letters without a space, a clan's name
+of 50) and with nothing, and after each press: a tap anywhere on a row ticks it, but on its links; "Take Down 2" says how many; the bar
+stays on the screen and covers nothing that has the focus; a press without a reason keeps the ticks; "Take It Down" opens with no script.
 
 And of maintenance task 77: Petitions, one from a player, from a visitor with an address and without, with a reported letter and closed,
 Bans, adding one, by itself, for a player and for a staff member, and Contributor Points, each with rows, with the worst (a word of 200

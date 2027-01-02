@@ -481,7 +481,7 @@ are not listed.
 | `lib/posts.php` | `$column` | 3 | server | A fixed column name from the callers in the same file: `commentid`, or one of `resurrection_posts_sweep()`'s own list (`acctid`, `reporter`, `follower`, `followed`, `blocker`, `blocked`). Maintenance task 95; `account_feed`'s `acctid`, task 97. |
 | `lib/posts.php` | `$statement` | 1 | server | `resurrection_posts_by_number()`'s fixed DELETE head from its callers in the same file, a table through `db_prefix()`. Maintenance task 95. |
 | `lib/posts.php` | `db_prefix($table)` | 5 | server | `db_prefix()` of a fixed table name from `resurrection_posts_sweep()`'s own lists (`commentary_likes`, `commentary_reports`, `account_follows`, `account_blocks`). Maintenance task 95; `account_feed`, task 97; `account_pages` and `account_page_reports`, task 98. |
-| `lib/posts.php` | `implode(',', array_fill(0, count($some), '?'))` | 2 | server | Placeholders, one per number of a chunk of at most 500; the numbers are bound. Maintenance task 95. |
+| `lib/posts.php` | `implode(',', array_fill(0, count($some), '?'))` | 3 | server | Placeholders, one per number of a chunk of at most 500; the numbers are bound. Maintenance task 95. Since task 99 also one per player whose page is read (`resurrection_pages_stand()`). |
 | `lib/posts.php` | `resurrection_posts_from()` | 2 | server | The tables of the rule, as in `lib/commentary.php`. Maintenance task 95; the count of new replies, task 97. |
 | `lib/posts.php` | `resurrection_posts_shown()` | 2 | server | The rule's condition, as in `lib/commentary.php`. Maintenance task 95; the count of new replies, task 97. |
 | `lib/pvp_combat.php` | `implode(',',array_fill(0,count($targets),'?'))` | 1 | server | Placeholders, one per opponent on the list, whose account IDs are integers from the database or the checked `name`; they are bound (maintenance task 57). |
@@ -528,9 +528,7 @@ are not listed.
 | `list.php` | `$order` | 3 | server | The list's fixed order (maintenance task 57). |
 | `list.php` | `$select` | 3 | server | The fixed columns, table and `locked=0` of every view (maintenance task 57). |
 | `list.php` | `date("Y-m-d H:i:s",strtotime("-".getsetting("LOGINTIMEOUT",900)." seconds"))` | 1 | server | `date()` output. |
-| `moderate.php` | `$limit` | 1 | server | The fixed `75`. |
 | `moderate.php` | `$session['user']['clanid']` | 1 | server | Integer `clanid` of the signed-in account row. |
-| `moderate.php` | `$where` | 1 | server | `1=1` and the fixed `AND moderator=?`; the moderator is bound. |
 | `modules.php` | `$order ? "ASC" : "DESC"` | 1 | server | `ASC` or `DESC`. |
 | `modules.php` | `$sortby === 'category' ? ($order ? "DESC" : "ASC") : ($order ? "ASC" : "DESC")` | 1 | server | `ASC` or `DESC` (maintenance task 17: the installed list, whose category column sorts A to Z first). |
 | `modules.php` | `db_identifier($sortby)` | 2 | server | A column from the fixed five-value choice (`Input::choice()`; maintenance task 17 adds `category` for the installed list), in the category list and the installed list. |
@@ -597,8 +595,6 @@ are not listed.
 | `lib/feed.php` | `$words` | 1 | not SQL | The button's words there, escaped. Maintenance task 97. |
 | `lib/feed.php` | `resurrection_comment_attribute(resurrection_post_name($player))` | 1 | not SQL | The player's name in the button's label there, escaped. Maintenance task 97. |
 | `upgrades/0020-the-feed.php` | `$commentary` | 8 | server | `db_prefix('commentary')`, a literal name. Maintenance task 97. |
-| `lib/admin_authority.php` | `$from` | 2 | server | The fixed tables and join of Mottos and Links' two lists (`resurrection_mottos_page()`), each table through `db_prefix()` of a literal name. Maintenance task 98. |
-| `lib/admin_authority.php` | `$order` | 2 | server | The fixed order and `LIMIT 100` of the same two lists. Maintenance task 98. |
 | `lib/player_page.php` | `implode(',', array_map('db_identifier', $columns))` | 1 | server | The columns of `account_pages` that changed (`resurrection_page_write()`), fixed names from its callers through the validating quoter; the values are bound. Maintenance task 98. |
 | `lib/player_page.php` | `implode(',', array_map(static fn (string $column): string => db_identifier($column) . '=VALUES(' . db_identifier($column) . ')', $columns))` | 1 | server | The same columns in the same statement's UPDATE part. Maintenance task 98. |
 | `lib/player_page.php` | `db_identifier($column)` | 2 | server | The same columns, inside that part. Maintenance task 98. |
@@ -619,6 +615,36 @@ are not listed.
 | `upgrades/0021-a-players-page.php` | `$settings` | 2 | server | `db_identifier(db_prefix('settings'))`, a fixed table name through the validating quoter. Maintenance task 98. |
 | `upgrades/0021-a-players-page.php` | `$marks($names)` | 3 | server | Placeholders, one per name of the gallery's eight preferences; the names are bound. Maintenance task 98. |
 | `upgrades/0021-a-players-page.php` | `$marks($players)` | 2 | server | Placeholders, one per player of a step of at most 500; the numbers are bound. Maintenance task 98. |
+| `lib/moderation_acts.php` | `$lines` | 2 | server | The tables and the fixed conditions of the reported lines a staff member may moderate (`resurrection_reported_from()`), each table through `db_prefix()` of a literal name; the places are bound. Maintenance task 99. |
+| `lib/moderation_acts.php` | `$pages` | 1 | server | The same of the reported pages (`resurrection_reported_from()`); no value in it. Maintenance task 99. |
+| `lib/moderation_acts.php` | `$theirs` | 2 | server | `resurrection_comment_theirs_where()`'s fixed condition for a line's place, one placeholder per place; the same pages' tables and conditions in the list (`resurrection_reported_list()`). Maintenance task 99. |
+| `lib/moderation_acts.php` | `$theirs === '1=0' ? ' AND 1=0' : ''` | 1 | server | A fixed condition or none, chosen by another fixed one. Maintenance task 99. |
+| `lib/moderation_acts.php` | `$from` | 1 | server | One of the two, `$lines` or `$pages`, for one thing (`resurrection_reported_there()`); its number is bound. Maintenance task 99. |
+| `lib/moderation_acts.php` | `$kind === 'line' ? 'x.commentid' : 'x.acctid'` | 1 | server | One of two fixed columns in the same query. Maintenance task 99. |
+| `lib/moderation_acts.php` | `$of` | 2 | server | One of two fixed column names, `commentid` or `acctid` (`resurrection_reported_why()`). Maintenance task 99. |
+| `lib/moderation_acts.php` | `$kind === 'line' ? 'NULL' : 'x.' . db_identifier('was')` | 1 | server | `NULL` or one fixed column in the same query. Maintenance task 99. |
+| `lib/moderation_acts.php` | `db_prefix($kind === 'line' ? 'commentary_reports' : 'account_page_reports')` | 1 | server | One of two fixed tables in the same query. Maintenance task 99. |
+| `lib/moderation_acts.php` | `implode(',', array_fill(0, count($whose), '?'))` | 1 | server | Placeholders, one per line or page of a page of Reported, at most 26; the numbers are bound. Maintenance task 99. |
+| `lib/moderation_acts.php` | `db_identifier('was')` | 1 | server | A literal column name through the validating quoter, a word of SQL's own. Maintenance task 99. |
+| `lib/moderation_acts.php` | `$accounts` | 2 | server | `db_prefix('accounts')`, a literal name. Maintenance task 99. |
+| `lib/moderation_acts.php` | `$columns` | 2 | server | The fixed columns of an account and its clan (`resurrection_pages_stopped()`). Maintenance task 99. |
+| `lib/moderation_acts.php` | `$clans` | 2 | server | The fixed join of the clans in the same two queries, its table through `db_prefix()` of a literal name. Maintenance task 99. |
+| `lib/moderation_acts.php` | `implode(',', array_fill(0, count($ids), '?'))` | 1 | server | Placeholders, one per player whom staff stopped, at most 200; the numbers are bound. Maintenance task 99. |
+| `lib/moderation_acts.php` | `$motto` | 2 | server | A fixed condition: a motto that stands (`resurrection_pages_written()`). Maintenance task 99. |
+| `lib/moderation_acts.php` | `$links` | 2 | server | A fixed condition in the same query: a link that stands. Maintenance task 99. |
+| `lib/moderation_acts.php` | `$words` | 2 | server | A fixed condition in the same query: words that stand. Maintenance task 99. |
+| `lib/moderation_acts.php` | `$which` | 1 | server | Those three, or `a.acctid=?`, whose number is bound, in the same query. Maintenance task 99. |
+| `lib/moderation_acts.php` | `implode(',', array_fill(0, count($rows), '?'))` | 1 | server | Placeholders, one per player of Players' Pages, at most 101; the numbers are bound. Maintenance task 99. |
+| `lib/posts.php` | `db_identifier('was')` | 1 | server | A literal column name through the validating quoter, a word of SQL's own: a report's copy of the page. Maintenance task 99. |
+| `lib/moderation_list.php` | `$columns` | 1 | server | The fixed columns of one of the record's two lists (`resurrection_moderation_entries()`). Maintenance task 99. |
+| `lib/moderation_list.php` | `$from` | 1 | server | The fixed tables of the same list, each through `db_prefix()` of a literal name. Maintenance task 99. |
+| `lib/moderation_list.php` | `$own` | 1 | server | Nothing, or the fixed `WHERE d.moderator=?`; the moderator is bound (`moderate.php`'s `$where` until maintenance task 99). Maintenance task 99. |
+| `lib/moderation_list.php` | `$kind === 'line' ? ' AND d.byauthor=0' : ''` | 1 | server | A fixed condition or none, inside that part. Maintenance task 99. |
+| `lib/moderation_list.php` | `resurrection_posts_marks($ids)` | 1 | server | Placeholders, one per line of a page of Reported (`lib/post_view.php`); the numbers are bound. Maintenance task 99. |
+| `lib/moderation_list.php` | `resurrection_posts_marks($players)` | 1 | server | Placeholders, one per player of a page of Reported; the numbers are bound. Maintenance task 99. |
+| `lib/moderation_list.php` | `resurrection_posts_marks(array_keys($authors))` | 1 | server | Placeholders, one per author of the lines the record shows, at most 75; the numbers are bound. Maintenance task 99. |
+| `lib/moderation_list.php` | `$row['id']` | 1 | not SQL | The fixed id of a row in the page's markup, a word and a number. Maintenance task 99. |
+| `upgrades/0022-the-staffs-side.php` | `db_prefix($table)` | 1 | server | `db_prefix()` of a fixed table name (`moderatedcomments` or `account_page_reports`) from the step's own calls. Maintenance task 99. |
 <!-- /sql-sweep-table -->
 
 ## Acceptance, 2026-10-23

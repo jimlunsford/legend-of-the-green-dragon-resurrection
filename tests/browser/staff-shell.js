@@ -58,9 +58,9 @@ const PARTS = { home: 'superuser.php', chat: 'superuser.php?op=chat', log: 'game
   site: 'referers.php?site=example.com', sort: 'referers.php?op=rebuild', gone: 'referers.php?site=nowhere', rows: 'crawl-parts.php',
   accounts: 'user.php', sought: 'user.php?sort=emailaddress&q=Crawl', account: 'user.php?op=edit&userid=2', lines: 'user.php?op=edit&userid=2!', module: 'user.php?op=edit&subop=module&userid=2&module=outhouse',
   record: 'user.php?op=debuglog&userid=2', repair: 'user.php?op=repair&userid=3', nobody: 'user.php?op=edit&userid=999', nothing: 'user.php?q=nobody-has-this' };
-const BOARD = 'runmodule.php?module=criersboard&op=staff', MOTTOS = 'bios.php?op=mottos';
-const MODERATES = { moderation: 'moderate.php', older: 'moderate.php?area=&comscroll=1', place: 'moderate.php?area=inn', hall: 'moderate.php?area=clan-1', silent: 'moderate.php?area=veterans', refused: 'moderate.php?area=nowhere',
-  deletions: 'moderate.php?op=audit', mine: 'moderate.php?op=audit&moderator=1', bios: 'bios.php', mottos: MOTTOS, board: BOARD, opened: BOARD + '!', boards: BOARD + 'audit' };
+const BOARD = 'runmodule.php?module=criersboard&op=staff', SAID = 'moderate.php?op=said', PLAYERS = 'moderate.php?op=pages';
+const MODERATES = { waits: 'moderate.php', moderation: SAID, older: SAID + '&area=&comscroll=1', place: SAID + '&area=inn', hall: SAID + '&area=clan-1', silent: SAID + '&area=veterans', refused: SAID + '&area=nowhere',
+  deletions: 'moderate.php?op=audit', mine: 'moderate.php?op=audit&moderator=1', players: PLAYERS, board: BOARD, opened: BOARD + '!', boards: BOARD + 'audit' };
 const BANS = 'user.php?op=removeban', ADD = 'user.php?op=setupban', PETITION = 'viewpetition.php?op=view&id=';
 const CASES = { petitions: 'viewpetition.php!', petition: PETITION + '1', details: PETITION + '1&viewpageinfo=1', visitor: PETITION + '2', unreachable: PETITION + '3', reported: PETITION + '4!', closed: PETITION + '5', unknown: PETITION + '999',
   bans: BANS, stopped: BANS + '!', soon: BANS + '&duration=1+week', ban: ADD, 'ban-player': ADD + '&userid=2!', 'ban-staff': ADD + '&userid=1!', points: 'donators.php', 'points-for': 'donators.php?op=add1&name=CrawlPlayer&ret=%2Fuser.php%3Fop%3Dedit%26userid%3D2' };
@@ -223,55 +223,58 @@ const parts = async (browser) => {
       check(`the save at ${width} x ${height}: over 150 steps`, [steps > 150, under], [true, []]);
     }
   };
-  // The moderator's presses: what a tap ticks, what the button says, a ban without a reason, a deletion, what is put back, a bio, a motto and
+  // The moderator's presses: what a tap ticks, what the button says, a press without a reason, one with a ban, what is put back, a player's words, motto and links, and
   // the board, each page looked at after it.
   const moderates = async (page, kind, sizes, scripts) => {
     const row = (name) => `.rz-mrow:has(.rz-comment-name:text("${name}"))`, bar = '.rz-ssave button';
     const said = () => page.$$eval('.rz-donenote', (all) => all.map((e) => e.textContent.trim()));
     const phone = async (path) => { await page.setViewportSize({ width: 390, height: 844 }); if (path) await page.goto(base + path); };
-    await phone('moderate.php?area=inn');
+    await phone(SAID + '&area=inn');
     // Two of the lines a player said, by a tap on the words of one and on the portrait of the other; a tap on the name opens the bio instead.
     const others = (await page.$$eval('.rz-mrow', (all) => all.map((e, n) => [n, e.matches('.rz-comment-own, .rz-comment-game')]).filter(([, own]) => !own).map(([n]) => n)));
     const boxes = await page.$$('.rz-mrow'), tap = async (n, selector) => (await boxes[n].$(selector)).click();
     await tap(others[0], '.rz-comment-text'); await tap(others[1], '.rz-comment-portrait');
-    check(`${kind}: a tap on a row ticks it`, [await page.$$eval('.rz-mrow input:checked', (all) => all.length), await page.$eval(bar, (e) => e.textContent.trim())], [2, scripts ? 'Delete 2' : 'Delete']);
+    check(`${kind}: a tap on a row ticks it`, [await page.$$eval('.rz-mrow input:checked', (all) => all.length), await page.$eval(bar, (e) => e.textContent.trim())], [2, scripts ? 'Take Down 2' : 'Take Down']);
     await tap(others[1], '.rz-comment-text');
-    check(`${kind}: and another takes it off`, [await page.$$eval('.rz-mrow input:checked', (all) => all.length), await page.$eval(bar, (e) => e.textContent.trim())], [1, scripts ? 'Delete 1' : 'Delete']);
+    check(`${kind}: and another takes it off`, [await page.$$eval('.rz-mrow input:checked', (all) => all.length), await page.$eval(bar, (e) => e.textContent.trim())], [1, scripts ? 'Take Down 1' : 'Take Down']);
     await tap(others[1], '.rz-comment-text');
-    await page.fill('#reason', ' ');
-    check(`${kind}: a ban without a reason`, [await pressed(page, 'button[name=delnban]'), await page.$$eval('.rz-mrow input:checked', (all) => all.length), await page.$eval(bar, (e) => e.textContent.trim()), await page.$eval('#reason', (e) => e.getAttribute('aria-invalid')), await said()],
-      [400, 2, scripts ? 'Delete 2' : 'Delete', 'true', []]);
+    await page.fill('#rz-why', ' ');
+    check(`${kind}: a ban without a reason`, [await pressed(page, 'button[name=delnban]'), await page.$$eval('.rz-mrow input:checked', (all) => all.length), await page.$eval(bar, (e) => e.textContent.trim()), await page.$eval('#rz-why', (e) => e.getAttribute('aria-invalid')), await said()],
+      [400, 2, scripts ? 'Take Down 2' : 'Take Down', 'true', []]);
     await measured(page, kind, 'unreasoned', sizes);
     await phone();
-    await page.fill('#reason', 'Rude, by the crawl.');
-    check(`${kind}: with one`, [await pressed(page, 'button[name=delnban]'), page.url().replace(base, ''), (await said()).length, /^2 lines are deleted\./.test((await said())[0])], [200, 'moderate.php?area=inn', 1, true]);
+    await page.fill('#rz-why', 'Rude, by the crawl.');
+    check(`${kind}: with one`, [await pressed(page, 'button[name=delnban]'), page.url().replace(base, ''), (await said()).length, /^2 lines are taken down\./.test((await said())[0])], [200, SAID + '&area=inn', 1, true]);
     await measured(page, kind, 'banned', sizes);
     await phone('moderate.php?op=audit');
-    await page.click('.rz-mrow:first-child .rz-comment-text');
-    check(`${kind}: one of the record's`, await page.$eval(bar, (e) => e.textContent.trim()), scripts ? 'Put 1 Back' : 'Put Back');
-    check(`${kind}: put back`, [await pressed(page, bar), await said()], [200, ['1 line is back in its place.']]);
+    check(`${kind}: put back, a button a row`, [await pressed(page, '.rz-modrows > li:first-child button:text-is("Put It Back")'), (await said()).length, /^Back in its place\./.test((await said())[0])], [200, 1, true]);
     await measured(page, kind, 'returned', sizes);
     // Every press of a row's button, with the question where one asks.
-    for (const [name, path, button, asks, done] of [['bio', 'bios.php', 'Block', true, /bio is blocked/], ['motto', MOTTOS, 'Block Motto', true, /motto is blocked/], ['links', MOTTOS, 'Clear Links', true, /links are cleared/],
-      ['kept', BOARD, 'Keep It', false, /^Kept/], ['taken', BOARD, 'Take It Down', false, /^Taken down/], ['put', BOARD + 'audit', 'Put It Back', false, /^Put back/]]) {
+    // What a player put on their page, a part at a time: the box under "Take It Down", which opens with no script too.
+    for (const part of ['words', 'motto', 'links']) {
+      await phone(PLAYERS);
+      const row = '#rz-page-2';
+      await page.click(row + ' .rz-modopen > summary');
+      const boxes = await page.$$(row + ' .rz-modticks input');
+      for (const box of boxes) if (await box.isChecked() !== ((await box.getAttribute('name')) === `part[${part}]`)) await box.click();
+      await page.fill(row + ' input[name=why]', 'By the crawl.');
+      check(`${kind}: the ${part} taken down`, [await pressed(page, row + ' .rz-modask button:text-is("Take It Down")'), (await said()).length, /^Taken down\./.test((await said())[0])], [200, 1, true]);
+      await measured(page, kind, part + '-done', sizes);
+    }
+    for (const [name, path, button, done] of [['kept', BOARD, 'Keep It', /^Kept/], ['taken', BOARD, 'Take It Down', /^Taken down/], ['put', BOARD + 'audit', 'Put It Back', /^Put back/]]) {
       await phone(path);
       if (button === 'Keep It') await page.click('.rz-smore > summary');
       if (button === 'Take It Down') { await page.click('.rz-sopens > summary'); await page.fill('.rz-sopens[open] input[name=reason]', 'By the crawl.'); }
       await pressed(page, (button === 'Take It Down' ? '.rz-sopens[open] ' : '') + `button:text-is("${button}")`);
-      if (asks) {
-        await measured(page, kind, name + '-question', sizes);
-        await phone();
-        await pressed(page, '.rz-ask button');
-      }
       check(`${kind}: ${button}`, [(await said()).length, done.test((await said())[0])], [1, true]);
       await measured(page, kind, name + '-done', sizes);
     }
     // Back as it was, for the next time.
-    for (const path of ['bios.php', MOTTOS]) { await phone(path); check(`${kind}: Unblock`, [await pressed(page, 'form[action*="userid=2"] button:text-is("Unblock")'), (await said()).length], [200, 1]); }
+    for (const part of ['words', 'motto']) { await phone(PLAYERS); check(`${kind}: Let Them Write Again`, [await pressed(page, `form:has(input[name=what][value="${part}:2"]) button:text-is("Let Them Write Again")`), (await said()).length], [200, 1]); }
     if (!scripts) return;
     for (const [width, height] of [[390, 844], [844, 390], [1280, 800]]) {
       await page.setViewportSize({ width, height });
-      await page.goto(base + 'moderate.php');
+      await page.goto(base + SAID);
       await page.focus('.rz-sfind button');
       const under = [];
       let steps = 0, inside = false;
@@ -962,7 +965,7 @@ const parts = async (browser) => {
   const rows = await lows('superuser.php', '.rz-srow'), lines = await lows('gamelog.php', '.rz-slog > li'), find = await lows('gamelog.php', '.rz-sfind');
   result_first.push(...[['Staff Home, three rows', rows], ['the log, its find', find], ['the log, three entries', lines], ['Accounts, its find', sought], ['Accounts, three of them', people],
     ['an account, its first field and its save', account]].map(([what, at]) => `${what}: ${at.join(', ')}`));
-  const where = await lows('moderate.php', '.rz-sfind'), reported = await lows('moderate.php', '.rz-srow'), talk = await lows('moderate.php', '.rz-mrow');
+  const reported = await lows('moderate.php', '.rz-srow'), where = await lows(SAID, '.rz-sfind'), talk = await lows(SAID, '.rz-mrow');
   const under = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top));
   result_first.push(`Moderation, its choice: ${where.join(', ')}`, `Moderation, the board: ${reported.join(', ')}`, `Moderation, three lines: ${talk.join(', ')}, over the bar at ${under}`);
   check('Moderation\'s first screen at 390 x 844', [where.length, reported.length, talk.length, [...where, ...reported, ...talk].every((at) => at <= under), under < 844], [1, 1, 3, true, true]);

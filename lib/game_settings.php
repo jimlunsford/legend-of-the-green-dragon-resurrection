@@ -242,7 +242,7 @@ function resurrection_game_settings_help(): array {
         'refereraward' => 'The points, spent at the Hunter\'s Lodge, a player earns when someone they referred reaches the level below (or makes a dragon kill). Default: 25.',
         'referminlevel' => 'Default: 4.',
         // Housekeeping
-        'expirecontent' => 'Daily maintenance deletes news, deleted comments and what was said at closed places (the clan halls, the Rock, the Hunter\'s Lodge, the Shades, Staff Chat and the notes on petitions) when they are older than this. What is said at the other places stays until its author or staff take it down. While it is above 0 it also deletes debug log lines older than a tenth of it, game log lines older than a month, and stored module settings and preferences that their modules no longer declare. 0 keeps all of these. Referrer records go when not seen for this long or for a month, whichever is shorter, whatever this says. Default: 180.',
+        'expirecontent' => 'Daily maintenance deletes news, the record of what staff took down and what was said at closed places (the clan halls, the Rock, the Hunter\'s Lodge, the Shades, Staff Chat and the notes on petitions) when they are older than this. What is said at the other places stays until its author or staff take it down. While it is above 0 it also deletes debug log lines older than a tenth of it, game log lines older than a month, and stored module settings and preferences that their modules no longer declare. 0 keeps all of these. Referrer records go when not seen for this long or for a month, whichever is shorter, whatever this says. Default: 180.',
         'oldmail' => 'Daily maintenance deletes player mail, read or unread, older than this. Players see this number in their inbox.',
         'expiretrashacct' => 'Account expiry deletes an account made this many days ago that has never signed in. The sign-up page tells new players this number. 0 keeps them. Default: 1.',
         'expirenewacct' => 'Account expiry deletes an account still at level 1 with no dragon kills that has not signed in for this many days. 0 keeps them. Default: 10.',
@@ -888,11 +888,11 @@ function resurrection_game_settings_effects(array $schema, array $before, array 
                         resurrection_game_settings_count('SELECT COUNT(*) AS n FROM ' . db_prefix('news') . ' WHERE newsdate<?', [$cutoff])];
                 };
                 if ($days <= 0) {
-                    $lines[] = 'Daily maintenance will stop deleting news, deleted comments, what was said at closed places and logs by age: they are kept for good. What is said at the other places stays either way, until its author or staff take it down. Referrer records still go when not seen for a month.';
+                    $lines[] = 'Daily maintenance will stop deleting news, the record of what staff took down, what was said at closed places and logs by age: they are kept for good. What is said at the other places stays either way, until its author or staff take it down. Referrer records still go when not seen for a month.';
                 } else {
                     [$comments, $news] = $older($days);
                     [$commentsNow, $newsNow] = $older((int)$old);
-                    $lines[] = 'Daily maintenance will delete news, deleted comments and what was said at closed places (the clan halls, the Rock, the Hunter\'s Lodge, the Shades, Staff Chat and the notes on petitions) older than ' . $days . ' days, debug log lines older than '
+                    $lines[] = 'Daily maintenance will delete news, the record of what staff took down and what was said at closed places (the clan halls, the Rock, the Hunter\'s Lodge, the Shades, Staff Chat and the notes on petitions) older than ' . $days . ' days, debug log lines older than '
                         . (int)round($days / 10) . ' days, game log lines older than a month, and referrer records not seen for ' . $days . ' days or a month, whichever is shorter. What is said at the other places stays until its author or staff take it down.';
                     $lines[] = 'At its next run that is ' . $plural($comments, 'comment', 'comments') . ' said at closed places' . ' and ' . $plural($news, 'news line', 'news lines')
                         . ((int)$old > 0 ? ' (' . number_format($commentsNow) . ' and ' . number_format($newsNow) . ' at the current setting).' : ' (the current setting keeps them all).');
