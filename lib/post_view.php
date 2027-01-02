@@ -144,7 +144,7 @@ function resurrection_post_going(array $line): string {
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * How a place's posts are drawn: whether the reader is signed in and may delete a line, where a name and a portrait lead, whether the place's name stands in
+ * How a place's posts are drawn: whether the reader is signed in and may take a line down, where a name and a portrait lead, whether the place's name stands in
  * each row (a module's own list, with the message "X"), and the address its links lead on from.
  *
  * For the feed (maintenance task 97) $feed has the names of its places by their sections ('places'), what its forms hand on, so that a press comes back to the
@@ -227,7 +227,7 @@ function resurrection_post_heart(array $view, int $line, array $likes): string {
 
 /**
  * The three dots: a <details>, which opens without a script. On somebody else's line Follow, Block and Report This, on the reader's own Take Down, before it on
- * a post said at a public place "Pin to Your Page", or on their own page on the pinned one "Unpin" (maintenance task 98), and for a moderator Delete, which is "Del" until maintenance task 96. The game's own line has that one alone, and a line whose author is gone
+ * a post said at a public place "Pin to Your Page", or on their own page on the pinned one "Unpin" (maintenance task 98), and for a moderator, on anybody else's line, "Take It Down" (maintenance task 99; "Delete", on their own too, until then). The game's own line has that one alone, and a line whose author is gone
  * has nobody to follow.
  *
  * @param array<string, mixed> $view resurrection_post_view()'s
@@ -254,7 +254,7 @@ function resurrection_post_dots(array $view, array $row): string {
         }
         $presses[] = ['press', 'report:' . $id, translate_inline('Report This')];
     }
-    if ($view['staff']) $presses[] = ['removecomment', (string)$id, translate_inline('Delete')];
+    if ($view['staff'] && $author !== (int)$session['user']['acctid']) $presses[] = ['removecomment', (string)$id, translate_inline('Take It Down')];
     if ($presses === []) return '';
     $html = '';
     foreach ($presses as [$name, $press, $words]) $html .= '<li>' . resurrection_post_button($view, $press, resurrection_comment_attribute((string)$words), '', $name) . '</li>';

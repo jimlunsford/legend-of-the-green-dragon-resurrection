@@ -119,6 +119,9 @@ function resurrection_char_cleanup_records(int $id, array $account, int $now): a
     }
     resurrection_char_cleanup_by_key('UPDATE ' . db_prefix('moderatedcomments') . ' SET moderator=0', 'modid',
         resurrection_char_cleanup_keys('moderatedcomments', 'modid', 'moderator=?', [$id]), [], 'moderator=?', [$id]);
+    // And so are their entries in the record of what was taken off a page (maintenance task 99).
+    resurrection_char_cleanup_by_key('UPDATE ' . db_prefix('moderatedpages') . ' SET moderator=0', 'modid',
+        resurrection_char_cleanup_keys('moderatedpages', 'modid', 'moderator=?', [$id]), [], 'moderator=?', [$id]);
 
     // Authorship by account ID: a clan's message of the day and description (a blocked description keeps its marker),
     // and a MoTD item, which then shows 1.1.2's "Green Dragon Staff".
@@ -204,7 +207,7 @@ function char_cleanup(int $id, int $type): bool
     db_query('DELETE FROM ' . db_prefix('accounts_output') . ' WHERE acctid=?', true, [$id]);
     // delete the comments the user posted, necessary to have the systemcomments with acctid 0 working; and, since maintenance task 95, every
     // reply to a post of theirs, the likes and the reports on all of these, and what they liked, reported, followed and blocked; and, since maintenance
-    // task 98, what they put on their page and the reports of it.
+    // task 98, what they put on their page and the reports of it, with the record of what staff took off it (maintenance task 99).
     resurrection_posts_of_deleted($id);
 
     if ($member) {

@@ -10,12 +10,9 @@ require_once("lib/http.php");
 require_once __DIR__ . '/posts.php';
 require_once __DIR__ . '/post_view.php';
 
-/** The reason a quick ban gives when the moderator writes none (Jim's decision of 2026-12-03, maintenance task 15). */
-const RESURRECTION_QUICK_BAN_REASON = "Banned for 3 days for comments that broke the game's rules.";
-
 /**
  * Lines a page in the moderator's list (maintenance task 15; 1.1.2 showed 100; lib/moderation_list.php). Every place is in
- * one list, and each line carries its box and its Ban: 25 is a batch a moderator reads, ticks and deletes at once; "Older"
+ * one list, and each line carries its box and its Ban: 25 is a batch a moderator reads, ticks and takes down at once; "Older"
  * reaches the rest.
  */
 const RESURRECTION_MODERATION_PAGE_SIZE = 25;
@@ -112,6 +109,13 @@ function resurrection_comment_row(array $row, bool $linkbios, bool|array $modera
 	return $out;
 }
 
+/** A clan's tag after a player's name: its letters with their own codes, in a border of the rank's colour (maintenance task 55); '' for one who is in none. */
+function resurrection_comment_clan(int $clanrank, string $clanshort): string {
+	$classes = array("colLtBlue", "colLtCyan", "colLtYellow", "colLtWhite", "colLtRed");
+	return $clanrank === 0 || $clanshort === '' ? '' : "<span class='" . trim('rz-comment-clan ' . ($classes[(int)ceil($clanrank / 10)] ?? '')) . "'><span class='rz-comment-tag'>"
+		. resurrection_comment_markup(comment_sanitize($clanshort)) . "</span></span>";
+}
+
 /**
  * What stands in a line's row, each part its own markup (resurrection_comment_row(), and resurrection_post_built() in lib/post_view.php): the
  * portrait, the head line's parts (the name, the clan's tag, the verb, then $meta: the time and the place), the words in their element and the
@@ -126,8 +130,6 @@ function resurrection_comment_row(array $row, bool $linkbios, bool|array $modera
 function resurrection_comment_parts(array $row, string|false $linkbios, bool|array $moderation, bool $plain = false): array {
 	global $session;
 	$clanrankcolors=array("`!","`#","`^","`&","`\$");
-	// The same colours as classes, for the clan tag's border (maintenance task 55).
-	$clanrankclasses=array("colLtBlue","colLtCyan","colLtYellow","colLtWhite","colLtRed");
 	$ban = null;
 	$row['comment'] = comment_sanitize($row['comment']);
 	$x=0;
@@ -161,12 +163,13 @@ function resurrection_comment_parts(array $row, string|false $linkbios, bool|arr
 	if ($row['clanrank']) {
 		$rank = (int)ceil($row['clanrank']/10);
 		$rankcolor = $clanrankcolors[$rank] ?? '';
-		$prefix = ($row['clanshort']>""?"{$rankcolor}&lt;`2{$row['clanshort']}{$rankcolor}&gt; `&":"");
+		// The ban reason is plain text, and so are the two signs of the tag (1.1.2 had them as &lt; and &gt;, for its page): the
+		// form and the ban's own page escape the whole of it, and the player read "&lt;EMBER&gt;" (maintenance task 99).
+		$prefix = ($row['clanshort']>""?"{$rankcolor}<`2{$row['clanshort']}{$rankcolor}> `&":"");
 		$rawname = $prefix.$rawname;
 		// The clan tag after the name: its letters with their own codes, and round them a border in the rank's colour, which
 		// 1.1.2's brackets had (maintenance task 55).
-		if ($row['clanshort']>"") $clan = "<span class='" . trim('rz-comment-clan ' . ($clanrankclasses[$rank] ?? '')) . "'><span class='rz-comment-tag'>"
-			. resurrection_comment_markup(comment_sanitize((string)$row['clanshort'])) . "</span></span>";
+		$clan = resurrection_comment_clan((int)$row['clanrank'], (string)$row['clanshort']);
 	}
 	// The comment's kind (maintenance task 36; docs/UI-DESIGN-SPEC.md, "Commentary"). A game master's /game line
 	// (author 0, no name); a comment in an area with its own talk line, stored by injectcommentary() as
@@ -332,12 +335,13 @@ function commentarylocs() {
 /**
  * A comment section's name on the moderation pages (maintenance task 20). The game's own sections and each active
  * module's are named by commentarylocs() ($names); a clan hall's key (clan-N) is "Clan hall: " and the clan's name, or
- * says that the clan no longer exists; any other key (a module that is off) shows as it is. Plain text, colour codes
+ * says that the clan no longer exists; a petition's (pet-N) is the notes on it (maintenance task 99); any other key (a module that is off) shows as it is. Plain text, colour codes
  * taken out of the clan's name: the caller escapes it. 1.1.2 showed a clan hall's key ("clan-3").
  * @param array<string, string> $names
  */
 function resurrection_comment_section_name(string $key, array $names): string {
     if (isset($names[$key])) return (string)$names[$key];
+    if (preg_match('/\Apet-([1-9][0-9]{0,9})\z/', $key, $match) === 1) return (string)sprintf_translate('The notes on petition %s', $match[1]);
     if (!preg_match('/\Aclan-([1-9][0-9]{0,9})\z/', $key, $match)) return $key;
     static $clans = [];
     $id = (int)$match[1];
@@ -469,6 +473,8 @@ const RESURRECTION_TALK_REFUSALS = [
         'already' => 'You already reported this page. Nothing was changed.',
         'full' => 'You already have 20 reports waiting for staff, the most you can. Staff read those first. Nothing was changed.',
     ],
+    // A moderator's "Take It Down" (maintenance task 99).
+    'remove' => ['gone' => "That isn't here any more. Nothing was changed."],
     'block' => [
         'gone' => 'There is no such player here. Nothing was changed.',
         'self' => "You can't block yourself. Nothing was changed.",
@@ -681,6 +687,47 @@ function resurrection_talk_take_down(int $id, string $section): never {
     resurrection_talk_back($section);
 }
 
+/**
+ * "Take It Down", a moderator's press in a post's dots (maintenance task 99; until then "Delete", which took the line down at once, as a form from before still asks): a page
+ * of its own has the line, who reported it, if anybody did, and the box that asks why, and its answer takes the line down. Every such request gets that page first: the
+ * answer is the one that says why. The line's place has to be this staff member's (resurrection_comment_theirs()), for the page as for the answer.
+ */
+function resurrection_talk_remove(): never {
+    global $session;
+    require_once __DIR__ . '/moderation_list.php';
+    // The request may not come from this session's page (its CSRF check), or from no moderator: the expired-action answer, which changes
+    // nothing and goes back to the player's own last page (resurrection_refuse_action(), Phase 6 task 22).
+    try {
+        if (empty($session['loggedin']) || ((int)($session['user']['superuser'] ?? 0) & SU_EDIT_COMMENTS) === 0) throw new DomainException('Comment moderation is not authorized.');
+        \Resurrection\Security\Csrf::requirePost($_SESSION, $_SERVER['REQUEST_METHOD'] ?? '', $_POST['csrf_token'] ?? null);
+        $id = \Resurrection\Http\Input::integer($_POST, 'removecomment', 0, 1);
+        if ($id < 1 || $id > 4294967295) throw new InvalidArgumentException('Invalid comment ID.');
+        $section = \Resurrection\Http\Input::string($_POST, 'section');
+        $ask = resurrection_take_down_asked($_POST);
+    } catch (DomainException|InvalidArgumentException) { resurrection_refuse_action(403, 'Invalid moderation request.'); }
+    tlschema('commentary');
+    resurrection_talk_staff();
+    $line = resurrection_moderation_line($id);
+    if ($line === null) resurrection_talk_refused(404, RESURRECTION_TALK_REFUSALS['remove']['gone']);
+    if (!resurrection_comment_theirs($session['user'], (string)$line['section'])) resurrection_comment_refuse_place();
+    // A form from before has no place of its own: the line's is the one its page shows.
+    if (resurrection_talk_on_feed()) $section = resurrection_feed_name();
+    elseif (preg_match('/\A[A-Za-z0-9_-]{1,20}\z/', $section) !== 1) $section = (string)$line['section'];
+    $ask['wrong'] = $ask['sent'] ? array_filter(['why' => resurrection_take_down_wrong($ask['why'])]) : [];
+    if (!$ask['sent'] || $ask['wrong'] !== []) {
+        if ($ask['sent']) http_response_code(400);
+        resurrection_talk_page((int)$line['parent'] === 0 ? 'Take Down a Post' : 'Take Down a Reply', static fn () => resurrection_moderation_ask_page($line, $ask, resurrection_talk_hands_on($section)));
+    }
+    try { $done = resurrection_delete_comment($session, $_SESSION, $_SERVER['REQUEST_METHOD'] ?? '', $_POST); }
+    catch (ResurrectionCommentNotTheirs) { resurrection_comment_refuse_place(); }
+    catch (DomainException|InvalidArgumentException) { resurrection_refuse_action(403, 'Invalid moderation request.'); }
+    if ($done['deleted'] === 0) resurrection_talk_refused(404, RESURRECTION_TALK_REFUSALS['remove']['gone']);
+    resurrection_talk_say($section, resurrection_moderation_taken($done, $ask['ban']));
+    // A reply's post stays, and the page opens at it.
+    if (resurrection_talk_on_feed()) resurrection_feed_back((int)$line['parent'] ?: $id);
+    resurrection_talk_back($section, (int)$line['parent']);
+}
+
 /** Report This: a page of its own asks what is wrong, and its answer sends the report. Whom it is about is a private part of that page. */
 function resurrection_talk_report(int $id, string $section): never {
     if (!isset($_POST['send'])) {
@@ -874,17 +921,7 @@ function addcommentary() {
     require_once 'lib/commentary_security.php';
     if (isset($_GET['removecomment'])) resurrection_commentary_refuse(405, 'Use POST for moderation.');
     resurrection_talk_press();
-    if (isset($_POST['removecomment'])) {
-        $pressed = resurrection_talk_pressed_line($_POST['removecomment']);
-        // The request may not come from this session's page (its CSRF check): the expired-action answer, which changes
-        // nothing and goes back to the player's own last page (resurrection_refuse_action(), Phase 6 task 22).
-        try { resurrection_delete_comment($session, $_SESSION, $_SERVER['REQUEST_METHOD'] ?? '', $_POST); }
-        catch (ResurrectionCommentNotTheirs) { resurrection_comment_refuse_place(); }
-        catch (DomainException|InvalidArgumentException $error) { resurrection_refuse_action(403, 'Invalid moderation request.'); }
-        // Pressed in a post's dots, the page opens again by a redirect, as after every press there (maintenance task 96).
-        if (resurrection_talk_on_feed()) resurrection_feed_back($pressed['parent'] ?: \Resurrection\Http\Input::integer($_POST, 'removecomment', 0, 0));
-        if (isset($_POST['section'])) resurrection_talk_back((string)$pressed['section'], $pressed['parent']);
-    }
+    if (isset($_POST['removecomment'])) resurrection_talk_remove();
     if (!isset($_POST['insertcommentary'])) { return; }
     resurrection_require_post();
     if (!$session['loggedin']) resurrection_commentary_refuse(403, 'Sign in to comment.');

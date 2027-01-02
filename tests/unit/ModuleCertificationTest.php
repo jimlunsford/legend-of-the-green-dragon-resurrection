@@ -2102,9 +2102,16 @@ final class ModuleCertificationTest extends TestCase
                 savesetting('linklevel', '6');
                 self::assertSame('', $show()[1]);
                 savesetting('linklevel', '5');
-                // A blocked motto shows the blocked marker, as blocked words do.
-                resurrection_page_write($id, resurrection_motto_plan('block', resurrection_page_kept($id))['write']);
-                self::assertStringContainsString('Blocked for inappropriate usage', $show()[0]);
+                // A motto that staff stopped shows nothing, and nor do words, whenever it was done (maintenance task 99; the blocked marker until then).
+                resurrection_page_write($id, ['motto' => \RESURRECTION_BIO_BLOCKED, 'mottoblocked' => 1], true);
+                self::assertSame('', $show()[0]);
+                self::assertStringContainsString('example.com', $show()[1], 'the links stay');
+                $words = static function (string $bio, ?string $time) use ($id): string {
+                    db_query('UPDATE accounts SET bio=?,biotime=? WHERE acctid=?', true, [$bio, $time, $id]);
+                    return resurrection_page_own(db_query('SELECT acctid,name,level,dragonkills,bio,biotime FROM accounts WHERE acctid=?', true, [$id])[0], resurrection_page_kept($id))['words'];
+                };
+                self::assertSame(['Hail.', 'Hail.', ''], [$words('Hail.', null), $words('Hail.', '2026-12-01 10:00:00'), $words(\RESURRECTION_BIO_BLOCKED, \RESURRECTION_BIO_BLOCKED_TIME)]);
+                $words('', null);
                 // The gallery prints nothing among who they are, on or off, and the page is the same without it.
                 $GLOBALS['output'] = '';
                 modulehook('bioinfo', self::galleryTarget($id), false, 'gallery');
@@ -2179,7 +2186,7 @@ final class ModuleCertificationTest extends TestCase
                 savesetting('linklevel', '5');
                 // A blocked motto: the save is refused whole and changes nothing, links included; links alone still save.
                 self::galleryPatron($id, 0, 0, 5);
-                resurrection_page_write($id, resurrection_motto_plan('block', resurrection_page_kept($id))['write']);
+                resurrection_page_write($id, ['motto' => \RESURRECTION_BIO_BLOCKED, 'mottoblocked' => 1], true);
                 $before = $kept();
                 self::assertSame(['motto' => '409:You cannot modify your motto. It has been blocked by the administrators! Nothing was changed.'], $save(['motto' => 'Free at last', 'link1' => 'https://example.net']));
                 self::assertSame($before, $kept());
@@ -2256,44 +2263,72 @@ final class ModuleCertificationTest extends TestCase
     }
 
     /**
-     * Maintenance task 32, and the core's since maintenance task 98: what each staff action writes and mails, word for word, and that it refuses a page it does
-     * not fit (a repeat or a stale form): Block needs a motto that is not blocked, Unblock a blocked one, Clear a link.
-     * The form's context changes with the page it was shown.
+     * Maintenance task 32, the core's since maintenance task 98 and one act since task 99: what staff write and mail when they take parts off a page, put them back and let a player write again, word
+     * for word, and that an act refuses a page it does not fit (a repeat, a part that isn't there, a form that was shown another page).
      */
     public function testStaffActionsOnMottosAndLinksPlanTheirWritesAndMailsAndRefuseWhatDoesNotFit(): void
     {
-        require_once 'lib/player_page.php';
-        require_once 'lib/admin_authority.php';
-        $profile = static fn (array $row): array => resurrection_page_read($row);
-        $plain = $profile(['motto' => 'Hail', 'link2' => 'https://example.com']);
-        self::assertSame(['subject' => ['Your motto has been blocked'],
-            'message' => ['The system administrators have decided that your motto is inappropriate, so it has been blocked.`n`nIf you wish to appeal this decision, you may do so with the petition link.'],
-            'write' => ['motto' => \RESURRECTION_BIO_BLOCKED, 'mottoblocked' => 1]], resurrection_motto_plan('block', $plain));
-        self::assertSame(['subject' => ['Your profile links have been cleared'],
-            'message' => ['The system administrators have removed the links on your profile.`n`nIf you wish to appeal this decision, you may do so with the petition link.'],
-            'write' => ['link1' => '', 'link2' => '', 'link3' => '', 'link4' => '', 'link5' => '']], resurrection_motto_plan('clearlinks', $plain));
-        $blocked = $profile(['motto' => \RESURRECTION_BIO_BLOCKED, 'mottoblocked' => '1']);
-        self::assertSame(['subject' => ['Your motto has been unblocked'],
-            'message' => ['The system administrators have decided to unblock your motto.  You can once again enter a motto.'],
-            'write' => ['motto' => '', 'mottoblocked' => 0]], resurrection_motto_plan('unblock', $blocked));
-        $refuses = static function (string $act, array $page): bool {
-            try { resurrection_motto_plan($act, $page); } catch (\DomainException) { return true; }
-            return false;
-        };
-        self::assertTrue($refuses('block', $blocked));
-        self::assertTrue($refuses('block', $profile([])));
-        self::assertTrue($refuses('block', $profile(['link1' => 'https://example.com'])));
-        self::assertTrue($refuses('unblock', $plain));
-        self::assertTrue($refuses('clearlinks', $blocked));
-        self::assertTrue($refuses('clearlinks', $profile(['motto' => 'Hail'])));
-        // A form is bound to the page it was shown with, and to its action and account.
-        $context = resurrection_motto_context('block', 7, $plain);
-        self::assertSame($context, resurrection_motto_context('block', 7, $plain));
-        foreach ([resurrection_motto_context('unblock', 7, $plain), resurrection_motto_context('block', 8, $plain), resurrection_motto_context('block', 7, $profile(['motto' => 'Hail!', 'link2' => 'https://example.com'])),
-            resurrection_motto_context('block', 7, $profile(['motto' => 'Hail', 'link2' => 'https://example.org'])), resurrection_motto_context('block', 7, $profile(['motto' => 'Hail', 'link3' => 'https://example.com'])),
-            resurrection_motto_context('block', 7, $blocked)] as $other) {
-            self::assertNotSame($context, $other);
-        }
+        require_once 'lib/moderation_acts.php';
+        $this->gallery(function (int $id): void {
+            self::galleryPatron($id, 0, 0, 5);
+            $player = (int)(db_query("SELECT acctid FROM accounts WHERE login='StaffsPlayer'")[0]['acctid'] ?? 0);
+            if ($player === 0) {
+                db_query("INSERT INTO accounts (login,name,password,laston,regdate,restorepage,badguy,companions,allowednavs,specialmisc,bufflist,dragonpoints,prefs,donationconfig,emailaddress,emailverified,emailvalidation) VALUES ('StaffsPlayer','Page `^Staffs`0','x',NOW(),NOW(),'','','a:0:{}','a:0:{}','','a:0:{}','a:0:{}','a:0:{}','','','','')");
+                $player = (int)db_insert_id();
+            }
+            $seen = static fn (): string => resurrection_page_seen(resurrection_pages_stand([$player])[$player]);
+            $letter = static function () use ($player): ?array {
+                $row = db_query('SELECT messageid,msgfrom,subject,body FROM mail WHERE msgto=? ORDER BY messageid DESC LIMIT 1', true, [$player])[0] ?? null;
+                if ($row === null) return null;
+                db_query('DELETE FROM mail WHERE messageid=?', true, [$row['messageid']]);
+                $says = static fn (string $stored): string => str_replace('`n', "\n", (string)translate_mail(\Resurrection\Security\MailContent::stored($stored) ?? $stored));
+                return [$row['msgfrom'], $says($row['subject']), $says($row['body'])];
+            };
+            $held = static fn (): array => array_intersect_key(db_query('SELECT * FROM account_pages WHERE acctid=?', true, [$player])[0], ['motto' => 1, 'mottoblocked' => 1, 'link1' => 1, 'link2' => 1]);
+            $refuses = static function (\Closure $act): bool {
+                try { $act(); } catch (\ResurrectionPageChanged) { return true; }
+                return false;
+            };
+            try {
+                resurrection_page_write($player, ['motto' => 'Hail', 'link2' => 'https://example.com']);
+                $shown = $seen();
+                self::assertSame(['name' => 'Page `^Staffs`0', 'told' => true], resurrection_page_take_down($player, ['motto', 'links'], 'No lists of names.', $shown));
+                self::assertEquals(['motto' => \RESURRECTION_BIO_BLOCKED, 'mottoblocked' => 1, 'link1' => '', 'link2' => ''], $held());
+                self::assertSame(['0', 'Staff took down part of your page', "Staff took this off your page:\n\nYour motto: \"Hail\"\nYour links: \"example.com\"\n\nWhy: No lists of names.\n\nYou can't write a new motto until staff let you. You can add new links.\n\n"
+                    . "If you think that's wrong, say so with Petition for Help."], $letter());
+                // A repeat, a part that isn't there, and a form that was shown another page.
+                self::assertTrue($refuses(static fn () => resurrection_page_take_down($player, ['motto', 'links'], 'x', $shown)));
+                self::assertTrue($refuses(static fn () => resurrection_page_take_down($player, ['motto'], 'x', $seen())));
+                resurrection_page_write($player, ['link1' => 'https://example.org']);
+                self::assertTrue($refuses(static fn () => resurrection_page_take_down($player, ['links', 'words'], 'x', $seen())));
+                self::assertTrue($refuses(static fn () => resurrection_page_take_down($player, ['links'], 'x', $shown)));
+                self::assertTrue($refuses(static fn () => resurrection_page_take_down($player, [], 'x', $seen())));
+                self::assertNull($letter());
+                self::assertSame(['result' => 'let', 'name' => 'Page `^Staffs`0'], resurrection_page_let_write('motto', $player));
+                self::assertEquals(['motto' => '', 'mottoblocked' => 0, 'link1' => 'https://example.org', 'link2' => ''], $held());
+                self::assertSame(['0', 'Your motto has been unblocked', 'The system administrators have decided to unblock your motto.  You can once again enter a motto.'], $letter());
+                self::assertSame('already', resurrection_page_let_write('motto', $player)['result']);
+                self::assertSame('already', resurrection_page_let_write('words', $player)['result']);
+                self::assertNull($letter());
+                // The words alone, and back.
+                db_query("UPDATE accounts SET bio='I hunt.',biotime='2026-12-01 10:00:00' WHERE acctid=?", true, [$player]);
+                resurrection_page_take_down($player, ['words'], 'Why.', $seen());
+                self::assertSame([['bio' => \RESURRECTION_BIO_BLOCKED, 'biotime' => \RESURRECTION_BIO_BLOCKED_TIME]], db_query('SELECT bio,biotime FROM accounts WHERE acctid=?', true, [$player]));
+                self::assertStringContainsString("Your words: \"I hunt.\"\n\nWhy: Why.\n\nYou can't write new words until staff let you.\n\n", $letter()[2]);
+                self::assertSame('let', resurrection_page_let_write('words', $player)['result']);
+                self::assertSame([['bio' => '', 'biotime' => null]], db_query('SELECT bio,biotime FROM accounts WHERE acctid=?', true, [$player]));
+                self::assertSame(['0', 'Your bio has been unblocked', 'The system administrators have decided to unblock your bio.  You can once again enter a bio entry.'], $letter());
+                // Each of them one line of the debug log.
+                self::assertSame(['took down the motto and the links on their page', 'unblocked the motto', 'took down the words on their page', 'unblocked the words on their page'],
+                    array_map(static fn (array $row): string => explode('`0 ', (string)$row['message'])[1], db_query('SELECT message FROM debuglog WHERE target=? ORDER BY id', true, [$player])));
+            } finally {
+                db_query('DELETE FROM mail WHERE msgto=?', true, [$player]);
+                db_query('DELETE FROM debuglog WHERE target=?', true, [$player]);
+                db_query('DELETE FROM moderatedpages WHERE acctid=?', true, [$player]);
+                db_query('DELETE FROM account_pages WHERE acctid=?', true, [$player]);
+                db_query('DELETE FROM accounts WHERE acctid=?', true, [$player]);
+            }
+        });
     }
 
     /**

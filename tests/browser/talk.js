@@ -238,8 +238,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   check("the feed's answer has the server's time, not the browser's", [Object.keys(answer), Math.abs(answer.now - Date.now() / 1000) < 60, answer.rows.length], [['rows', 'posts', 'gone', 'more', 'now'], true, 1]);
   check('a post comes in on top, with no mark and no line of its own', await list(page), ['I came in later.', ...before]);
   check('it says "just now"', (await times(page))[0], 'just now');
-  check('it is the page\'s post, with the name not a link and every button', await page.$eval('ul.rz-posts > li:first-child', (li) => [li.className, li.querySelector('.rz-comment-name').nodeName, li.querySelector('.rz-comment-verb').textContent, [...li.querySelectorAll('button')].map((b) => b.textContent)]),
-    ['rz-comment rz-post', 'SPAN', 'whispers', ['Follow Talker', 'Block Talker', 'Report This', 'Like, Like', 'Reply']]);
+  check('it is the page\'s post, with the name a link and every button', await page.$eval('ul.rz-posts > li:first-child', (li) => [li.className, li.querySelector('.rz-comment-name').nodeName, li.querySelector('.rz-comment-verb').textContent, [...li.querySelectorAll('button')].map((b) => b.textContent)]),
+    ['rz-comment rz-post', 'A', 'whispers', ['Follow Talker', 'Block Talker', 'Report This', 'Like, Like', 'Reply']]);
 
   // The times by the server's time in each answer, to the second.
   await page.evaluate(() => { window.seen.length = 0; window.first = document.querySelector('ul.rz-posts time').firstChild; });
@@ -303,7 +303,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
 
   // The moderation page, which has the same rows with a moderator's controls in them (staff_shell.py looks at the page itself).
   page = await open(STAFF);
-  await page.goto(base + 'moderate.php');
+  await page.goto(base + 'moderate.php?op=said');
   check('the moderation page: each comment has its controls, and nothing scrolls sideways at any width', [await page.$$eval('li.rz-comment', (all) => all.every((li) => li.querySelectorAll('.rz-comment-mod input[type=checkbox]').length === 1)), await sideways(page)], [true, []]);
   // A tap on a control is its own: Ban's never the name's or the box's, and a box is ticked by a tap anywhere on its row but on a link.
   for (const width of [320, 360, 390, 600]) {

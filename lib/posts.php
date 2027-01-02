@@ -558,9 +558,41 @@ function resurrection_posts_unpin(array $ids): void {
     resurrection_posts_by_number('UPDATE ' . db_prefix('account_pages') . ' AS p JOIN ' . db_prefix('commentary') . ' AS c ON c.author=p.acctid AND c.commentid=p.pinned SET p.pinned=0', 'c.commentid', $ids);
 }
 
+/** The parts of a player's page that are their own words, each by its name (maintenance task 99). */
+const RESURRECTION_PAGE_PARTS = ['motto', 'words', 'links'];
+
+/**
+ * What these players put on their page as it stands, as it is stored: the motto, their own words and the links, '' and none for a part with nothing in it and for
+ * one that staff stopped (maintenance task 99). Without one that isn't there.
+ *
+ * @param list<int> $ids
+ * @return array<int, array{motto: string, words: string, links: list<string>}>
+ */
+function resurrection_pages_stand(array $ids): array {
+    $pages = [];
+    foreach (array_chunk($ids, 500) as $some) {
+        foreach (db_query('SELECT a.acctid,a.bio,a.biotime,p.motto,p.mottoblocked,p.link1,p.link2,p.link3,p.link4,p.link5 FROM ' . db_prefix('accounts') . ' AS a LEFT JOIN ' . db_prefix('account_pages') . ' AS p ON p.acctid=a.acctid WHERE a.acctid IN ('
+            . implode(',', array_fill(0, count($some), '?')) . ')', true, $some) as $row) $pages[(int)$row['acctid']] = resurrection_page_stands($row);
+    }
+    return $pages;
+}
+
+/**
+ * The same of one row that was read: the account's bio and biotime with the page's columns.
+ *
+ * @param array<string, mixed> $row
+ * @return array{motto: string, words: string, links: list<string>}
+ */
+function resurrection_page_stands(array $row): array {
+    $links = array_map(static fn (int $n): string => (string)($row['link' . $n] ?? ''), range(1, 5));
+    return ['motto' => (int)($row['mottoblocked'] ?? 0) === 1 ? '' : (string)($row['motto'] ?? ''), 'words' => (string)($row['biotime'] ?? '') > '9000-01-01' ? '' : (string)($row['bio'] ?? ''),
+        'links' => array_values(array_filter($links, static fn (string $link): bool => $link !== ''))];
+}
+
 /**
  * The signed-in player reports another's page, with a reason or none (maintenance task 98). One open report to a reporter and a page; once staff closed it the page can be
- * reported again, since it changes. It is the same for a player who blocks them and for a locked one, whose pages they see too.
+ * reported again, since it changes. It is the same for a player who blocks them and for a locked one, whose pages they see too. The report keeps a copy of the page's
+ * own words as they are, for the staff, until it is closed (maintenance task 99).
  *
  * ['result' => 'reported'], or, with nothing changed: 'unreadable' and 'long' (400), 'gone', no such player (404), 'self', 'already' and 'full', past their 20th
  * open report (409).
@@ -575,7 +607,9 @@ function resurrection_page_report(int $id, string $reason): array {
     return resurrection_account_act($id, static function (array $other, int $uid) use ($id, $reason): array {
         $refused = resurrection_page_unreportable($id, $uid);
         if ($refused !== null) return $refused;
-        db_query('INSERT INTO ' . db_prefix('account_page_reports') . ' (acctid,reporter,reason,reportdate,closed) VALUES (?,?,?,?,0)', true, [$id, $uid, $reason, date('Y-m-d H:i:s')]);
+        // The page's account is locked, so what stands there is what its player saved last.
+        $was = json_encode(resurrection_pages_stand([$id])[$id], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        db_query('INSERT INTO ' . db_prefix('account_page_reports') . ' (acctid,reporter,reason,reportdate,closed,' . db_identifier('was') . ') VALUES (?,?,?,?,0,?)', true, [$id, $uid, $reason, date('Y-m-d H:i:s'), $was]);
         return ['result' => 'reported', 'status' => 200];
     });
 }
@@ -624,7 +658,7 @@ function resurrection_account_act(int $id, callable $work): array {
  *
  * ['result' => 'followed', 'name', 'already'] or ['result' => 'unfollowed', 'name'], or, with nothing changed: 'self' (409), 'gone' (404), a
  * player who isn't there, or to follow one who is locked or whom they block, and 'full', past the 500th (409). Where the other blocks them, both are answered as with
- * anybody, and to stop is answered alike for every player there is, followed or not: a block took the follow away, and no answer tells.
+ * anybody, and to stop is answered alike for every player there is, followed or not.
  *
  * The board's is criersboard_follow().
  *
@@ -652,7 +686,8 @@ function resurrection_follow(int $id, bool $follow): array {
 
 /**
  * The signed-in player blocks another, or stops: neither sees the other's lines, where a block hides them
- * (RESURRECTION_POST_BLOCKS). A block takes every follow between the two away, both ways, and nobody is told.
+ * (RESURRECTION_POST_BLOCKS). Nobody is told. A block takes the player's own follow of the other away. The other's follow of them stays where it is and shows
+ * nothing (maintenance task 99; both went until then): with it gone, the button on the blocker's page would have changed from "Unfollow" to "Follow", and told.
  *
  * ['result' => 'blocked', 'name', 'already'] or ['result' => 'unblocked', 'name', 'already'], or, with nothing changed: 'self' (409), 'gone' (404),
  * a player who isn't there, or to block one who is locked, and 'full', past the 500th (409).
@@ -668,7 +703,7 @@ function resurrection_block(int $id, bool $block): array {
         if ($block && !$blocks) {
             if ((int)db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('account_blocks') . ' WHERE blocker=?', true, [$uid])[0]['n'] >= RESURRECTION_BLOCKS) return resurrection_post_refusal(409, 'full');
             db_query('INSERT INTO ' . db_prefix('account_blocks') . ' (blocker,blocked,blockdate) VALUES (?,?,?)', true, [$uid, $id, date('Y-m-d H:i:s')]);
-            db_query('DELETE FROM ' . db_prefix('account_follows') . ' WHERE (follower=? AND followed=?) OR (follower=? AND followed=?)', true, [$uid, $id, $id, $uid]);
+            db_query('DELETE FROM ' . db_prefix('account_follows') . ' WHERE follower=? AND followed=?', true, [$uid, $id]);
         } elseif (!$block && $blocks) {
             db_query('DELETE FROM ' . db_prefix('account_blocks') . ' WHERE blocker=? AND blocked=?', true, [$uid, $id]);
         }
@@ -784,7 +819,7 @@ function resurrection_posts_remove(array $ids): void {
 /**
  * What a deleted character said and did, in the deletion's transaction (char_cleanup(), lib/charcleanup.php): their lines, every reply to a
  * post of theirs, the likes and the reports on all of these, their own likes and reports, their follows and blocks both ways, the times
- * of what they took down, the last reply they had seen, what they put on their page and the reports of it and by them (maintenance task 98). The record of deleted lines is the staff's and stays. The board's is criersboard_delete_author().
+ * of what they took down, the last reply they had seen, what they put on their page and the reports of it and by them (maintenance task 98), and the record of what staff took off it (maintenance task 99). The record of deleted lines is the staff's and stays. The board's is criersboard_delete_author().
  */
 function resurrection_posts_of_deleted(int $acctid): void {
     if ($acctid < 1) return;
@@ -802,6 +837,7 @@ function resurrection_posts_of_deleted(int $acctid): void {
     db_query('DELETE FROM ' . db_prefix('account_pages') . ' WHERE acctid=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_page_reports') . ' WHERE acctid=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_page_reports') . ' WHERE reporter=?', true, [$acctid]);
+    db_query('DELETE FROM ' . db_prefix('moderatedpages') . ' WHERE acctid=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_follows') . ' WHERE follower=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_follows') . ' WHERE followed=?', true, [$acctid]);
     db_query('DELETE FROM ' . db_prefix('account_blocks') . ' WHERE blocker=?', true, [$acctid]);
@@ -812,7 +848,7 @@ function resurrection_posts_of_deleted(int $acctid): void {
  * Daily maintenance (lib/newday/newday_runonce.php), once what is old has gone: what hangs on nothing goes.
  * - A reply whose post, and a like or a report whose line, is neither in the talk nor in the record (by its commentid): what staff deleted can
  *   still come back, and what hangs on it with it.
- * - A like, a report, a follow or a block of an account that is gone, what one had seen of the replies to it, and what stood on its page and was reported of it.
+ * - A like, a report, a follow or a block of an account that is gone, what one had seen of the replies to it, and what stood on its page, was reported of it and was taken off it.
  * - A pin to a post that isn't there: one deleted at a place whose talk isn't kept any more.
  * - The times of lines taken down that no window of the limit reaches (resurrection_bounded_settings()).
  * Each is found by a plain read and deleted by its number, so that the talk isn't locked while it is looked through. The board's is criersboard_sweep().
@@ -826,7 +862,7 @@ function resurrection_posts_sweep(?int $now = null): void {
             . ' AS c ON c.commentid=x.commentid LEFT JOIN ' . db_prefix('moderatedcomments') . ' AS d ON d.commentid=x.commentid WHERE c.commentid IS NULL AND d.modid IS NULL ORDER BY n'));
     }
     foreach ([['commentary_likes', 'acctid'], ['commentary_reports', 'reporter'], ['account_follows', 'follower'], ['account_follows', 'followed'], ['account_blocks', 'blocker'], ['account_blocks', 'blocked'], ['account_feed', 'acctid'],
-        ['account_pages', 'acctid'], ['account_page_reports', 'acctid'], ['account_page_reports', 'reporter']] as [$table, $column]) {
+        ['account_pages', 'acctid'], ['account_page_reports', 'acctid'], ['account_page_reports', 'reporter'], ['moderatedpages', 'acctid']] as [$table, $column]) {
         resurrection_posts_by_number('DELETE FROM ' . db_prefix($table), $column, $numbers('SELECT DISTINCT x.' . $column . ' AS n FROM ' . db_prefix($table) . ' AS x LEFT JOIN ' . db_prefix('accounts')
             . ' AS a ON a.acctid=x.' . $column . ' WHERE a.acctid IS NULL ORDER BY n'));
     }

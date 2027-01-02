@@ -580,9 +580,9 @@ class LodgeShopHttpTests(unittest.TestCase):
         body = self.page(moderator.request(*self.form(self.lodge(moderator), NIGHTS)), 200, LODGE)
         self.assertRegex(body, r"data-rz-feed='chatfeed\.php\?section=hunterlodge'")
         self.assertIn('lodge.php?refresh=1', self.allowed(moderator))
-        # Delete is a button of the talk's one form since maintenance task 96, and that form leads to the lodge.
+        # A moderator's press is a button of the talk's one form since maintenance task 96 ("Delete" until task 99), and that form leads to the lodge.
         self.assertEqual(['lodge.php?comment=1'], [html.unescape(action) for action in re.findall(r"<form id='rz-press-hunterlodge' class='rz-press' method='POST' action='([^']+)' hidden>", body)])
-        self.assertEqual(1, len(re.findall(r"<button type='submit' form='rz-press-hunterlodge' name='removecomment' value='\d+'>Delete</button>", body)))
+        self.assertEqual(1, len(re.findall(r"<button type='submit' form='rz-press-hunterlodge' name='removecomment' value='\d+'>Take It Down</button>", body)))
         self.assertNotIn(NIGHTS + '&', body)
 
     # Where a name shows -----------------------------------------------------------------------------------------------
@@ -985,12 +985,12 @@ class LodgeShopHttpTests(unittest.TestCase):
         self.assertEqual('Kindness', self.kept(me)['weaponname'])
         # With the module off there is no page of its, the staff's among them, as with the gallery's Profiles; and nothing is cleared.
         request = self.clears(self.get(staff, NAMES), address)
-        self.assertIn(html.escape(NAMES), self.get(staff, 'bios.php'))
+        self.assertIn(html.escape(NAMES), self.get(staff, 'moderate.php?op=pages'))
         self.query("UPDATE modules SET active=0 WHERE modulename='lodgebook'")
         self.allow(staff.acctid, address)
         self.assertIn('no longer active', said(self.page(staff.request(*request))))
         self.assertIn('no longer active', said(self.get(staff, NAMES)))
-        self.assertNotIn(html.escape(NAMES), self.get(staff, 'bios.php'))
+        self.assertNotIn(html.escape(NAMES), self.get(staff, 'moderate.php?op=pages'))
         self.assertEqual('Kindness', self.kept(me)['weaponname'])
 
     # A host's own template --------------------------------------------------------------------------------------------

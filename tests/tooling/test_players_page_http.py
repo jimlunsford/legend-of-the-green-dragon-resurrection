@@ -66,13 +66,13 @@ def acts(body):
 class PlayersPageHttpTests(unittest.TestCase):
     maxDiff = None
     for _name in ('php_eval', 'account', 'allow', 'sign_in', 'setting', 'put_clock', 'ask', 'query', 'game', 'serialized', 'read', 'put', 'player', 'foe', 'stored_fight', 'journey', 'row', 'page', 'show', 'at', 'does', 'slayer', 'setUpClass',
-                  'tearDownClass', 'reader', 'someone', 'clan', 'petition', 'pairs', 'press', 'reply', 'server_log', 'says', 'relate', 'open', 'left', 'forms', 'asks', 'feed', 'told'):
+                  'tearDownClass', 'reader', 'someone', 'clan', 'petition', 'pairs', 'press', 'reply', 'why', 'server_log', 'says', 'relate', 'open', 'left', 'forms', 'asks', 'feed', 'told'):
         locals()[_name] = feeds.FeedHttpTests.__dict__[_name]
     del _name
 
     def setUp(self):
         feeds.FeedHttpTests.__dict__['setUp'](self)
-        self.kept_pages = {table: self.query(f'SELECT * FROM {table}') for table in ('account_pages', 'account_page_reports')}
+        self.kept_pages = {table: self.query(f'SELECT * FROM {table}') for table in ('account_pages', 'account_page_reports', 'moderatedpages')}
         self.query("UPDATE modules SET active=1 WHERE modulename='gallery'")
         self.clear()
 
@@ -85,7 +85,7 @@ class PlayersPageHttpTests(unittest.TestCase):
 
     def clear(self):
         feeds.FeedHttpTests.__dict__['clear'](self)
-        for table in ('account_pages', 'account_page_reports'):
+        for table in ('account_pages', 'account_page_reports', 'moderatedpages'):
             self.query(f'DELETE FROM {table}')
 
     # Fixtures -------------------------------------------------------------------------------------------------------
@@ -171,7 +171,7 @@ class PlayersPageHttpTests(unittest.TestCase):
 
         def staff():
             me = self.slayer('FromStaff', superuser=EDIT_COMMENTS | EDIT_USERS)
-            return me, self.show(me, 'bios.php'), None
+            return me, self.show(me, 'moderate.php?op=pages'), None
 
         for place in (village, fight, event, shades, staff):
             with self.subTest(place=place.__name__):
@@ -666,7 +666,7 @@ class PlayersPageHttpTests(unittest.TestCase):
                 self.refused(result, status, words + NOTHING, f'bio.php?char={me.acctid}')
             self.assertIn(result[0], (403, 404, 409))
             self.assertEqual(before, self.stored(), press)
-        # Gone by whoever's hand, it is pinned no more: taken down by its author, deleted by staff, and it stays so when staff put it back.
+        # Gone by whoever's hand, it is pinned no more: taken down by its author, by staff, and it stays so when staff put it back.
         self.done(me, me.request('bio.php', {**fields, 'press': f'pin:{posts[3]}'}))
         asks = self.page(self.press(me, self.theirs(me, me.acctid), f'takedown:{posts[3]}')[0], 200, 'Your Post')
         action, sent = next(found for found in self.forms(asks) if found[1].get('confirmed'))
@@ -675,13 +675,15 @@ class PlayersPageHttpTests(unittest.TestCase):
         self.assertEqual((0, False, 27), (pinned(), 'Pinned ·' in plain(body), counts(body)[0]))
         self.done(me, me.request('bio.php', {**fields, 'press': f'pin:{posts[5]}'}))
         keeper = self.reader('PinKeeper', superuser=EDIT_COMMENTS | 64 | 131072)
-        self.done(keeper, self.press(keeper, self.theirs(keeper, me.acctid), str(posts[5]), 'removecomment')[0])
+        asked = self.press(keeper, self.theirs(keeper, me.acctid), str(posts[5]), 'removecomment')[0]
+        self.assertEqual(posts[5], pinned(), 'the page that asks why takes nothing down')
+        body, _, _ = self.done(keeper, self.why(keeper, asked)[0])
+        self.assertEqual(('Taken down. A letter tells %s why.' % re.sub('`.', '', self.query('SELECT name FROM accounts WHERE acctid=?', [me.acctid])[0]['name']), True), (said(body)[0][0], f'bio.php?char={me.acctid}' in body))
         self.assertEqual((0, []), (pinned(), self.query('SELECT commentid FROM commentary WHERE commentid=?', [posts[5]])))
         record = self.query('SELECT modid FROM moderatedcomments WHERE commentid=?', [posts[5]])[0]['modid']
         body = self.show(keeper, 'moderate.php?op=audit')
-        self.assertIn(f"name='mod[{record}]'", body)
-        address, sent = next(found for found in self.forms(body) if 'subop=undelete' in found[0])
-        self.assertEqual(303, keeper.request(address, {**sent, f'mod[{record}]': '1'})[0])
+        address, sent = next(found for found in self.forms(body) if 'subop=undelete' in found[0] and found[1].get('what') == f'line:{record}')
+        self.assertEqual(303, keeper.request(address, sent)[0])
         self.assertEqual([posts[5]], [int(found['commentid']) for found in self.query('SELECT commentid FROM commentary WHERE commentid=?', [posts[5]])], 'put back')
         self.assertEqual((0, False), (pinned(), 'Pinned ·' in plain(self.theirs(me, me.acctid))))
 
@@ -946,8 +948,9 @@ class PlayersPageHttpTests(unittest.TestCase):
 
     # The staff's page -----------------------------------------------------------------------------------------------
 
-    def test_mottos_and_links_with_the_gallery_off(self):
-        """The page beside Bios, for the same staff as Bios, with the questions, letters and log lines it had as the gallery's."""
+    def test_what_staff_do_about_a_page_with_the_gallery_off(self):
+        """Players' Pages, a tab of Moderation since maintenance task 99 (Mottos and Links, a page beside Bios, until then), for the same staff, with a letter and a line in the debug log for each press; and a part that
+        was taken down shows on the player's page to nobody."""
         you, other = self.someone('StaffMaren', level=9), self.someone('StaffCorwin')
         keeper, player = self.reader('StaffKeeper', superuser=EDIT_COMMENTS), self.reader('StaffRowan')
         self.query("INSERT INTO account_pages (acctid,motto,link1,link2,changed) VALUES (?,'A `$rude`0 motto.','https://one.example','https://two.example','2027-01-01 10:00:00')", [you])
@@ -957,40 +960,49 @@ class PlayersPageHttpTests(unittest.TestCase):
             with self.subTest(gallery=active):
                 self.query("UPDATE account_pages SET motto='A `$rude`0 motto.',mottoblocked=0,link1='https://one.example',link2='https://two.example' WHERE acctid=?", [you])
                 self.query('DELETE FROM mail WHERE msgto=?', [you])
+                self.query('DELETE FROM moderatedpages')
                 self.query('DELETE FROM debuglog WHERE target=? OR actor=?', [you, keeper.acctid])
-                listed = lambda: self.show(keeper, 'bios.php?op=mottos', 'Mottos and Links')  # noqa: E731
-                body = listed()
-                self.assertIn('bios.php', way(body)[0])
-                rows_ = plain(main(body))
+                listed = lambda: self.show(keeper, 'moderate.php?op=pages', 'Moderation')  # noqa: E731
+                rows_ = plain(main(listed()))
                 self.assertIn('A rude motto.', rows_)
-                self.assertIn('https://one.example', rows_)
+                self.assertIn('one.example, two.example', rows_)
                 self.assertNotIn('StaffCorwin', rows_)
-                press = lambda op, **more: keeper.request(*(lambda found: (found[0], {**found[1], **more}))(next(found for found in self.forms(listed()) if f'op={op}&' in found[0])))  # noqa: E731
-                # Block asks first, on a page from the server; then it is done, once.
-                asks = self.page(press('blockmotto'), 200, 'Mottos and Links')
-                self.assertIn('Its text, "A rude motto.", is replaced by "Blocked for inappropriate usage" and is not kept: unblocking leaves the motto empty.', plain(asks))
+                self.assertIn('A <span', self.theirs(player, you))
+
+                def press(what, why='Not here.', **more):
+                    op = 'write' if what.startswith('motto:') else 'takedown'
+                    action, sent = next(found for found in self.forms(listed()) if f'op={op}' in found[0] and found[1].get('what') == what)
+                    return keeper.request(action, {**{name: value for name, value in sent.items() if not name.startswith('part[')}, **({'why': why} if op == 'takedown' else {}), **more}), action, sent
+                # Without a part ticked nothing is taken down; then it is done, once.
+                asked, _, _ = press(f'page:{you}')
+                self.assertIn('Tick what to take down.', plain(self.page(asked, 400, 'Moderation')))
                 self.assertEqual('A `$rude`0 motto.', self.kept(you)['motto'])
-                action, sent = next(found for found in self.forms(asks) if 'confirmed' in found[1])
-                for status in (303, 409):
-                    self.allow(keeper.acctid, action)
-                    self.assertEqual(status, keeper.request(action, sent)[0])
+                done, action, sent = press(f'page:{you}', **{'part[motto]': '1'})
+                self.assertEqual(303, done[0])
                 self.assertEqual(('`iBlocked for inappropriate usage`i', '1'), (self.kept(you)['motto'], self.kept(you)['mottoblocked']))
-                self.assertIn("StaffMaren's motto is blocked. A letter tells them so.", plain(listed()))
-                self.assertEqual(303, press('unblockmotto')[0])
+                self.assertIn('Taken down. A letter tells Page StaffMaren why.', plain(listed()))
+                self.allow(keeper.acctid, action)
+                self.assertEqual((400, 1), (keeper.request(action, {**sent, 'why': 'Again.', 'part[motto]': '1'})[0], len(self.query('SELECT messageid FROM mail WHERE msgto=?', [you]))), 'the page is another one now')
+                # What is stopped shows on the page to nobody: a reader sees none, where "Blocked for inappropriate usage" stood until then.
+                for reader in (player, keeper):
+                    page = self.theirs(reader, you)
+                    self.assertNotIn('Blocked for inappropriate usage', page)
+                    self.assertNotIn('rude', plain(main(page)))
+                    self.assertIn('one.example', page)
+                self.assertEqual(303, press(f'motto:{you}')[0][0])
                 self.assertNotIn('motto', self.kept(you))
-                asks = self.page(press('clearlinks'), 200, 'Mottos and Links')
-                action, sent = next(found for found in self.forms(asks) if 'confirmed' in found[1])
-                self.assertEqual(303, keeper.request(action, sent)[0])
+                self.assertEqual(303, press(f'page:{you}', **{'part[links]': '1'})[0][0])
                 self.assertEqual({}, self.kept(you))
-                self.assertIn('Nobody has written one.', plain(listed()))
+                self.assertIn('Nobody has written anything there.', plain(listed()))
                 self.assertEqual(3, len(self.query('SELECT messageid FROM mail WHERE msgto=?', [you])))
-                self.assertEqual(['blocked the motto', 'cleared the profile links', 'unblocked the motto'], sorted(re.sub('`.', '', found['message']).replace('Page StaffKeeper ', '') for found in self.query('SELECT message FROM debuglog WHERE target=?', [you])))
-        # Its entry in the staff's menu, for the same staff; a player has neither.
-        self.assertIn('Mottos and Links', plain(self.show(keeper, 'superuser.php')))
-        self.allow(player.acctid, 'bios.php?op=mottos')
-        answer = player.request('bios.php?op=mottos')
-        self.assertNotEqual(200, answer[0])
-        self.assertNotIn('StaffMaren', answer[2])
+                self.assertEqual(['took down the links on their page', 'took down the motto on their page', 'unblocked the motto'], sorted(re.sub('`.', '', found['message']).replace('Page StaffKeeper ', '') for found in self.query('SELECT message FROM debuglog WHERE target=?', [you])))
+        # Its tab is there for the same staff; a player has neither, and no address of it or of the page that was.
+        self.assertIn("Players' Pages", plain(self.show(keeper, 'moderate.php')))
+        for address in ('moderate.php?op=pages', 'bios.php?op=mottos', 'bios.php'):
+            self.allow(player.acctid, address)
+            answer = player.request(address)
+            self.assertEqual(403, answer[0])
+            self.assertNotIn('StaffMaren', answer[2])
         # The gallery's old addresses lead to Edit Your Page and save nothing.
         for method in (None, {'motto': 'By the old form.'}):
             address = 'runmodule.php?module=gallery&op=' + ('saveprofile' if method else 'profile')

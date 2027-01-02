@@ -725,11 +725,18 @@ class VillagePageHttpTests(unittest.TestCase):
         self.assertIn('Well met.', body)
         self.assertEqual(('In the Square', 'forest.php'), (sight(body)[0], gate(body)[0]))
         self.assertEqual(['Well met.'], [row['comment'] for row in self.query("SELECT comment FROM commentary WHERE section='village'")])
-        # Delete stands among the line's dots since maintenance task 96, a button of the talk's one form, and answers with the page again.
+        # A moderator's press stands among the line's dots since maintenance task 96, a button of the talk's one form ("Delete" until task 99): it asks why on a page of its own, whose answer leads to the village again. Their
+        # own line has none.
+        self.assertNotIn("name='removecomment'", body)
+        self.query("UPDATE commentary SET author=? WHERE section='village'", [self.account('TalkNeighbour')])
+        body = self.village(me, 'village.php?refresh=1')
         action, inside = re.search(r"<form id='rz-press-village' class='rz-press' method='POST' action='([^']*)' hidden>(.*?)</form>", body, re.S).groups()
         fields = {name: html.unescape(value) for name, value in re.findall(r'''name=['"]([a-z_]+)['"] value=['"]([^'"]*)['"]''', inside)}
-        [number] = re.findall(r"<button type='submit' form='rz-press-village' name='removecomment' value='(\d+)'>Delete</button>", body)
-        status, headers, _ = me.request(html.unescape(action), {**fields, 'removecomment': number})
+        [number] = re.findall(r"<button type='submit' form='rz-press-village' name='removecomment' value='(\d+)'>Take It Down</button>", body)
+        asked = self.page(me.request(html.unescape(action), {**fields, 'removecomment': number}), 200, 'Take Down a Post')
+        self.assertIn('Well met.', asked)
+        self.assertEqual(['Well met.'], [row['comment'] for row in self.query("SELECT comment FROM commentary WHERE section='village'")])
+        status, headers, _ = me.request(html.unescape(action), {**fields, 'removecomment': number, 'why': 'Not here.'})
         self.assertEqual((303, 'village.php?refresh=1'), (status, headers['Location'].split('&c=')[0].split('#')[0]))
         body = self.page(me.request(headers['Location'].split('#')[0]), 200, 'Degolburg Square')
         self.assertNotIn('Well met.', body)

@@ -1649,7 +1649,8 @@ final class ModuleCriersBoardTest extends TestCase
             self::assertSame($expected, criersboard_open_items());
             self::assertSame($offered($expected), resurrection_moderate_pages());
             $home = array_column(resurrection_staff_home_queue(time()), null, 'name');
-            self::assertSame(["The Crier's Board", 'Said Today', 'Staff Chat'], array_keys($home));
+            // What is reported of what players say everywhere stands over the board's own row (maintenance task 99).
+            self::assertSame(['Reported by Players', "The Crier's Board", 'Said Today', 'Staff Chat'], array_keys($home));
             self::assertSame(['name' => "The Crier's Board", 'line' => $expected > 0 ? 'Reported by players.' : 'Nothing reported.', 'number' => $expected,
                 'act' => ['Open', 'runmodule.php?module=criersboard&op=staff']], $home["The Crier's Board"]);
         };
@@ -1695,7 +1696,7 @@ final class ModuleCriersBoardTest extends TestCase
         try {
             self::assertSame([], resurrection_moderate_pages());
             self::assertSame('before', $GLOBALS['output']);
-            self::assertSame(['Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
+            self::assertSame(['Reported by Players', 'Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
         } finally {
             db_query('RENAME TABLE criersboard_reports_away TO criersboard_reports');
             ini_set('error_log', (string)$before);
@@ -1736,7 +1737,7 @@ final class ModuleCriersBoardTest extends TestCase
         try {
             $GLOBALS['session']['user']['superuser'] = SU_EDIT_COMMENTS;
             self::assertSame([], resurrection_moderate_pages());
-            self::assertSame(['Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
+            self::assertSame(['Reported by Players', 'Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
         } finally { self::manager(); self::assertTrue(activate_module('criersboard')); }
     }
 
@@ -1954,6 +1955,8 @@ final class ModuleCriersBoardTest extends TestCase
      * file's version: every one in the rows must be exactly that, and it alone is read back as 3602a9e wrote it before the
      * hash is compared. So is the address of a player's page: since maintenance task 98 the page is a paper, and its address is
      * whose page it is and nothing else, where it also had the page it came back to (and, for a line with no author, no number).
+     * And so is the clan's tag in the ban reason: since maintenance task 99's follow-up its two signs are plain text, as the rest
+     * of the reason is, and not &lt; and &gt;.
      */
     public function testTheChatsRowsAreByteForByteUnchanged(): void
     {
@@ -1966,6 +1969,8 @@ final class ModuleCriersBoardTest extends TestCase
             self::assertSame([], preg_grep('/\A(?:424242|0)\z/', preg_match_all('/bio\.php\?char=([^\'"]*)/', $rows, $links) > 0 ? $links[1] : ['none'], PREG_GREP_INVERT), 'whose page it is, and nothing else');
             $rows = (string)preg_replace('/bio\.php\?char=(424242(?=[\'"])|0(?="))/', 'bio.php?char=$1&ret=village.php%3Fc%3D4', $rows);
             $rows = str_replace('bio.php?char=0&ret', 'bio.php?char=&ret', $rows);
+            $rows = str_replace('"ban":"`&`$<`2<s>&`$> `&', '"ban":"`&`$&lt;`2<s>&`$&gt; `&', $rows, $tags);
+            self::assertSame(6, $tags, 'the clan member\'s line, three ways in two kinds of time');
             self::assertSame('8a8b85f3e35cfe67e976164c85722938fb5efc087d737cb48c53691d57ed9062', hash('sha256', str_replace($versioned, $plain, $rows)), $explicit ? 'with null' : 'without');
             $kept = array_map(static fn (array $row): array => [$row['class'], $row['link'], $row['ban']], json_decode($rows, true, 512, JSON_THROW_ON_ERROR));
             self::assertSame('842b3f5737c20fb65a369453742f9bd9ccb1ca3b779e09fe4faa8eda78fd8bd3', hash('sha256', json_encode($kept, JSON_THROW_ON_ERROR)), 'the class, the link and the ban reason');

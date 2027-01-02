@@ -362,7 +362,7 @@ final class BattleCommentaryRenderTest extends TestCase
 
     /**
      * The village's comments as a list of rows (maintenance task 36): each its portrait, its head line (the name, the
-     * clan tag, the time stamp) and its words, an emote's action among them, a moderator's Delete in its dots, the
+     * clan tag, the time stamp) and its words, an emote's action among them, a moderator's "Take It Down" in its dots ("Delete" until maintenance task 99, on their own line too), the
      * viewer's own marked; the pager, only the pages there are; the talk form's label and its Post; no script calls
      * addEvent. Phase 5 task 10 pinned 1.1.2's sentence ("says," and the quoted text), the Del form first and five pager
      * labels; until maintenance task 55 each new comment had its own "New", the action stood on the head line, the clan
@@ -411,9 +411,11 @@ final class BattleCommentaryRenderTest extends TestCase
                     self::assertSame('rz-comment-body', $parts[1]->getAttribute('class'));
                     self::assertSame(['rz-post-top', 'rz-comment-text', 'rz-post-acts'], array_map(static fn (\Dom\Element $e): string => explode(' ', (string)$e->getAttribute('class'))[0], $this->elements($parts[1])));
                     $menu = $parts[1]->querySelectorAll('.rz-post-top > details.rz-post-more > ul.rz-post-menu > li > button[form="rz-press-village"]');
-                    self::assertSame(str_contains((string)$item->getAttribute('class'), 'rz-comment-own') ? ['Pin to Your Page', 'Take Down', 'Delete'] : ['Follow RzTalkFriend', 'Block RzTalkFriend', 'Report This', 'Delete'],
+                    self::assertSame(str_contains((string)$item->getAttribute('class'), 'rz-comment-own') ? ['Pin to Your Page', 'Take Down'] : ['Follow RzTalkFriend', 'Block RzTalkFriend', 'Report This', 'Take It Down'],
                         array_map(static fn (\Dom\Element $e): string => $e->textContent, iterator_to_array($menu)));
-                    self::assertSame(['removecomment', substr((string)$item->getAttribute('id'), strlen('rz-line-'))], [$menu[$menu->length - 1]->getAttribute('name'), $menu[$menu->length - 1]->getAttribute('value')]);
+                    // The last of them: a moderator's own way, or on the viewer's own line their "Take Down" (maintenance task 99; "Delete" on both until then).
+                    $line = substr((string)$item->getAttribute('id'), strlen('rz-line-'));
+                    self::assertSame(str_contains((string)$item->getAttribute('class'), 'rz-comment-own') ? ['press', 'takedown:' . $line] : ['removecomment', $line], [$menu[$menu->length - 1]->getAttribute('name'), $menu[$menu->length - 1]->getAttribute('value')]);
                     $time = $parts[1]->querySelector('.rz-comment-head > time.rz-comment-time');
                     self::assertNotNull($time);
                     self::assertMatchesRegularExpression('/\A2026-10-30T\d\d:\d0:00[+-]\d\d:\d\d\z/', (string)$time->getAttribute('datetime'));
@@ -662,7 +664,7 @@ final class BattleCommentaryRenderTest extends TestCase
     {
         $this->withPlayer('RzModerator', ['superuser' => 80], function (array $s): void {
             $this->withVillage($s, ['timestamp' => 0], [[0, '/gameThe wind howls.'], [$s['acctid'], 'Order in the square.']], function () use ($s): void {
-                $document = $this->document($this->page($s, 'moderate.php', null, true));
+                $document = $this->document($this->page($s, 'moderate.php?op=said', null, true));
                 $items = [];
                 foreach ($document->querySelectorAll('.rz-content ul.rz-comments > li') as $item) {
                     if (preg_match('/The wind howls\.|Order in the square\./', (string)$item->textContent) === 1) { $items[] = $item; }

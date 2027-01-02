@@ -272,13 +272,13 @@ class BattleScreenStyleTests(unittest.TestCase):
         self.assertNotIn('min-height', target)
         # The moderator's rows and their controls are the staff's own stylesheet's since maintenance task 76, which no player's page
         # loads: Ban stays clear of the name's target, at the end of the row, and is a full target itself; the bar's two buttons
-        # share a phone's width.
+        # share a phone's width, each as wide as its words need since maintenance task 99 ("Take Down and Ban" is the longer).
         self.assertNotRegex(self.css, r'rz-comment-(?:mod|ban)|rz-mrow|delnban')
         staff = (ROOT / 'assets' / 'ui' / 'staff.css').read_text()
         self.assertIn('.rz-mrow:has(.rz-comment-ban) .rz-comment-head { min-height: 32px; padding-right: 60px; }', staff)
         small = staff[staff.index('@media (max-width: 600px)'):]
         self.assertIn('.rz-content .rz-mrow .rz-comment-ban { top: 4px; right: 0; min-height: var(--touch-target); }', small)
-        self.assertIn('.rz-content .rz-ssave-two .button { flex: 1 1 0; min-width: 0; padding: 0 12px; }', small)
+        self.assertIn('.rz-content .rz-ssave-two .button { flex: 1 1 auto; min-width: 0; padding: 0 12px; }', small)
         pager = self.rule('.rz-pager')
         self.assertIn('display: flex;', pager)
         self.assertIn('flex-wrap: wrap;', pager)

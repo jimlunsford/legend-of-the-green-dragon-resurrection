@@ -35,7 +35,7 @@ class OneFeedHttpTests(unittest.TestCase):
     maxDiff = None
     for _name in ('php_eval', 'account', 'allow', 'sign_in', 'setting', 'put_clock', 'ask', 'query', 'game', 'serialized', 'read', 'put', 'player', 'page', 'older_template'):
         locals()[_name] = fights.FightPageHttpTests.__dict__[_name]
-    for _name in ('at', 'says', 'clan', 'show', 'form', 'go', 'ticks', 'delete'):
+    for _name in ('at', 'says', 'clan', 'show', 'form', 'go', 'ticks', 'delete', 'back'):
         locals()[_name] = moderation.ModerationPagesHttpTests.__dict__[_name]
     del _name
 
@@ -66,7 +66,7 @@ class OneFeedHttpTests(unittest.TestCase):
         fights.FightPageHttpTests.__dict__['tearDown'](self)
 
     def clear(self):
-        for table in ('commentary', 'moderatedcomments', 'clans', *NEW):
+        for table in ('commentary', 'moderatedcomments', 'moderatedpages', 'clans', *NEW):
             self.query(f'DELETE FROM {table}')
 
     # Fixtures -------------------------------------------------------------------------------------------------------
@@ -193,15 +193,7 @@ class OneFeedHttpTests(unittest.TestCase):
 
     # Deleting and putting back --------------------------------------------------------------------------------------
 
-    def record(self, client, *ids):
-        """These lines ticked on the record and put back: what the page after it says."""
-        address, press = 'moderate.php?op=audit', 'moderate.php?op=audit&subop=undelete'
-        body = self.show(client, address, 'Moderation Record')
-        fields = {**self.form(body, press), **{f'mod[{n}]': '1' for n in ids}}
-        body = self.go(client, press, fields, address, 'Moderation Record')
-        return body, plain(re.search(r'<p class="rz-note rz-done"[^>]*>(.*?)</p>|role="status"[^>]*>(.*?)</', body, re.S)[0])
-
-    def test_staff_delete_a_post_with_a_reply_and_likes_and_put_it_back(self):
+    def test_staff_take_down_a_post_with_a_reply_and_likes_and_put_it_back(self):
         keeper, reader = self.player('FeedKeeper', superuser=EDIT_COMMENTS | AUDIT), self.player('FeedGuest')
         you = self.account('FeedTalker')
         post = self.says('village', you, 'The post.')
@@ -218,28 +210,29 @@ class OneFeedHttpTests(unittest.TestCase):
         body = self.show(reader, 'village.php')
         self.assertEqual([['Beside it.', 'The post.']], self.shown(body))
         self.assertEqual({post: ['The answer.'], beside: []}, talk.replies(body))
-        self.assertEqual(['The post.', 'The answer.', 'Beside it.'], moderation.said(self.show(keeper, 'moderate.php', 'Moderation')))
+        self.assertEqual(['The post.', 'The answer.', 'Beside it.'], moderation.said(self.show(keeper, moderation.SAID, 'Moderation')))
         body = self.delete(keeper, '', 0, post)
         self.assertEqual(['The answer.', 'Beside it.'], moderation.said(body))
         self.assertEqual([line for line in before if line[0] != post], self.talked())
         self.assertEqual(hanging, hangs(), 'its likes, its report and its reply stay where they are')
+        self.assertEqual([keeper.acctid], [int(row['closed']) for row in self.query('SELECT closed FROM commentary_reports')], 'and the report is closed, by who took it down (maintenance task 99)')
         self.assertEqual([['Beside it.']], self.shown(self.show(reader, 'village.php')))
         kept = self.query('SELECT modid,commentid,author,byauthor,comment FROM moderatedcomments')
         self.assertEqual([(post, you, 0)], [(int(row['commentid']), int(row['author']), int(row['byauthor'])) for row in kept])
         self.assertEqual('0', str(self.read(kept[0]['comment'])['parent']))
-        body, says = self.record(keeper, int(kept[0]['modid']))
-        self.assertIn('1 line is back in its place.', says)
+        self.assertEqual(['Back in its place. A letter tells Farmboy FeedTalker.'], moderation.done(self.back(keeper, int(kept[0]['modid']))))
         self.assertEqual((before, hanging, []), (self.talked(), hangs(), self.query('SELECT modid FROM moderatedcomments')))
         self.assertEqual([['Beside it.', 'The post.']], self.shown(self.show(reader, 'village.php')))
-        # A reply deleted comes back to its post, and not without one; what its author took down doesn't come back either.
+        # A reply that was taken down comes back to its post, and not without one; what its author took down doesn't come back either, and has no button.
         self.delete(keeper, '', 0, reply, beside)
         ids = {int(row['commentid']): int(row['modid']) for row in self.query('SELECT modid,commentid FROM moderatedcomments')}
         self.query('DELETE FROM commentary WHERE commentid=?', [post])
         self.query('UPDATE moderatedcomments SET byauthor=1 WHERE commentid=?', [beside])
-        body, says = self.record(keeper, *ids.values())
-        self.assertIn("Nothing was put back. 1 is a reply to a post that's gone, so it can't be put back. 1 was taken down by its author, so it can't be put back.", says)
+        for line, why in ((reply, "It is a reply to a post that's gone, so it can't be put back."), (beside, "It was taken down by its author, so it can't be put back.")):
+            body = self.back(keeper, ids[line])
+            self.assertEqual(['Nothing was put back. ' + why], moderation.done(body))
         self.assertEqual([], self.talked())
-        self.assertEqual(2, len(moderation.lines(body)))
+        self.assertEqual({'The answer.': ['Put It Back'], 'Beside it.': []}, {row['words']: row['acts'] for row in moderation.items(body)})
 
     # A deleted character, and daily maintenance ---------------------------------------------------------------------
 
@@ -252,6 +245,9 @@ class OneFeedHttpTests(unittest.TestCase):
         for line in (post, on_mine, theirs, mine):
             self.like(line, me.acctid, third)
             self.report(line, me.acctid, third)
+        for whose in (me.acctid, you):
+            # And what staff took off a page (maintenance task 99).
+            self.query("INSERT INTO moderatedpages (acctid,moderator,moddate,reason,parts) VALUES (?,1,NOW(),'Why.',?)", [whose, '{"motto":"Words."}'])
         for table, one, other, date in (('account_follows', 'follower', 'followed', 'followdate'), ('account_blocks', 'blocker', 'blocked', 'blockdate')):
             for pair in ((me.acctid, you), (you, me.acctid), (you, third)):
                 self.query(f'INSERT INTO {table} ({one},{other},{date}) VALUES (?,?,NOW())', list(pair))
@@ -268,6 +264,7 @@ class OneFeedHttpTests(unittest.TestCase):
         self.assertEqual([(you, third)], self.pairs('account_follows', 'follower', 'followed'))
         self.assertEqual([(you, third)], self.pairs('account_blocks', 'blocker', 'blocked'))
         self.assertEqual([you], [int(row['author']) for row in self.query('SELECT author FROM commentary_taken')])
+        self.assertEqual([you], [int(row['acctid']) for row in self.query('SELECT acctid FROM moderatedpages')])
 
     def maintain(self):
         """Daily maintenance, as the host's schedule runs it, on a day it has not run yet: the game log's new lines."""
@@ -305,6 +302,9 @@ class OneFeedHttpTests(unittest.TestCase):
                 for table, one, other, date in (('account_follows', 'follower', 'followed', 'followdate'), ('account_blocks', 'blocker', 'blocked', 'blockdate')):
                     for pair in ((me, you), (me, nobody), (nobody, me)):
                         self.query(f'INSERT INTO {table} ({one},{other},{date}) VALUES (?,?,NOW())', list(pair))
+                # The record of what staff took off players' pages goes as the record of lines does, and with its player (maintenance task 99).
+                for whose, days_ago in ((me, 181), (me, 179), (nobody, 1)):
+                    self.query("INSERT INTO moderatedpages (acctid,moderator,moddate,reason,parts) VALUES (?,1,?,'Why.',?)", [whose, self.at(days_ago * 1440), '{"motto":"Words."}'])
                 for minutes in (1, 61):
                     self.query('INSERT INTO commentary_taken (author,postdate) VALUES (?,?)', [me, self.at(minutes)])
                 log = self.maintain()
@@ -317,8 +317,9 @@ class OneFeedHttpTests(unittest.TestCase):
                 self.assertEqual([(me, you)], self.pairs('account_blocks', 'blocker', 'blocked'))
                 self.assertEqual(1, len(self.query('SELECT takenid FROM commentary_taken')))
                 self.assertEqual(1, len(self.query('SELECT modid FROM moderatedcomments')))
-                # The game log says what it said: the one old line, and nothing of what hung on it.
-                self.assertEqual(['Deleted 1 old comments.', 'Deleted 0 old moderated comments.'] if days else [], [line for line in log if line.startswith('Deleted ')])
+                self.assertEqual([me] * (1 if days else 2), [int(row['acctid']) for row in self.query('SELECT acctid FROM moderatedpages')])
+                # The game log says what it said: the one old line, and nothing of what hung on it; and since maintenance task 99 the one old record of a page.
+                self.assertEqual(['Deleted 1 old comments.', 'Deleted 0 old moderated comments.', "Deleted 1 old records of players' pages."] if days else [], [line for line in log if line.startswith('Deleted ')])
                 self.assertEqual([], [line for line in log if re.search(r'repl|like|report|follow|block|hang', line, re.I)])
 
 

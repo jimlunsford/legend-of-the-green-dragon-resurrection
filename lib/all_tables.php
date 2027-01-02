@@ -959,6 +959,13 @@ return array(
 		'byauthor'=>array(
 			'name'=>'byauthor', 'type'=>'tinyint(4) unsigned', 'default'=>'0'
 			),
+		// Why staff took it down, and whether the same press banned its author (maintenance task 99, upgrades/0022-the-staffs-side.php).
+		'reason'=>array(
+			'name'=>'reason', 'type'=>'varchar(255)', 'default'=>''
+			),
+		'banned'=>array(
+			'name'=>'banned', 'type'=>'tinyint(4) unsigned', 'default'=>'0'
+			),
 		'key-PRIMARY'=>array(
 			'name'=>'PRIMARY',
 			'type'=>'primary key',

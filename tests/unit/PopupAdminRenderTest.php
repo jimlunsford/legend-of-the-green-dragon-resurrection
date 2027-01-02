@@ -75,7 +75,9 @@ final class PopupAdminRenderTest extends TestCase
         'petitions' => 'viewpetition.php',
         'petition view' => 'viewpetition.php?op=view&id={petition}',
         'moderate' => 'moderate.php',
-        'bios' => 'bios.php',
+        'everything said' => 'moderate.php?op=said',
+        'players\' pages' => 'moderate.php?op=pages',
+        'moderation record' => 'moderate.php?op=audit',
         'donators' => 'donators.php',
         'referers' => 'referers.php',
         'gamelog' => 'gamelog.php',
@@ -493,7 +495,7 @@ final class PopupAdminRenderTest extends TestCase
             array_map(static fn (\Dom\Element $box): string => (string)$box->getAttribute('name'), iterator_to_array($form->querySelectorAll('.rz-sfield :is(input, select, textarea)'))));
         foreach ($form->querySelectorAll('.rz-sfield :is(input, select, textarea)') as $box) self::assertNotNull($form->querySelector('label[for="' . $box->getAttribute('id') . '"]'), (string)$box->getAttribute('name'));
 
-        $moderate = $this->document($this->page('moderate.php'));
+        $moderate = $this->document($this->page('moderate.php?op=said'));
         $comments = [];
         foreach ($moderate->querySelectorAll('.rz-content ul.rz-comments > li.rz-comment') as $item) {
             if (str_ends_with(trim((string)$item->querySelector('.rz-comment-section')?->textContent), 'rzrender')) { $comments[] = $item; }
@@ -514,8 +516,8 @@ final class PopupAdminRenderTest extends TestCase
             self::assertNotNull($item->querySelector('.rz-comment-mod > a[href^="user.php?op=setupban&userid="]'));
         }
         self::assertNull($moderate->querySelector('.rz-pagenav'));
-        self::assertNotNull($moderate->querySelector('.rz-content form.rz-sfind[action="moderate.php"][method="POST"] select[name="area"]'));
-        self::assertNotNull($moderate->querySelector('label[for="reason"]'));
+        self::assertNotNull($moderate->querySelector('.rz-content form.rz-sfind[action="moderate.php?op=said"][method="POST"] select[name="area"]'));
+        self::assertNotNull($moderate->querySelector('label[for="rz-why"]'));
     }
 
     // The fixture.

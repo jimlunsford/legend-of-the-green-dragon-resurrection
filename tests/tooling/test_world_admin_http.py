@@ -70,7 +70,7 @@ CODE = re.compile(r'<dt><code>([^<]*)</code></dt><dd>([^<]*)</dd>')
 NOWHERE = '{} is not a place in this game'
 # The one line that says what a press did (lib/done_note.php).
 DONE = re.compile(r'<p class="rz-donenote" role="status">([^<]*)</p>')
-QUICK_BAN_REFUSED = 'Nothing was deleted and nobody was banned. Look at:'
+QUICK_BAN_REFUSED = 'Nothing was taken down and nobody was banned. Look at:'
 
 tables, one_table, content, cell_text = players.tables, players.one_table, players.content, players.cell_text
 
@@ -651,18 +651,19 @@ class WorldAdminHttpTests(unittest.TestCase):
     # TESTS 9: Players follow-ups (4a to 4j) -------------------------------------------------------------------------
 
     def test_a_quick_ban_with_its_reason_emptied_is_refused(self):
-        """TESTS 9 (4a): Delete and Ban with its reason emptied deletes nothing and bans nobody (c9c1152 saved a ban with no
-        reason): the page says so plainly, with a 400, and keeps the tick (one box in place of two since maintenance task 76)."""
+        """TESTS 9 (4a): Take Down and Ban (Delete and Ban until maintenance task 99) with its reason emptied takes nothing down and bans nobody (c9c1152 saved a ban with no
+        reason): the page says so plainly, with a 400, and keeps the tick (one box in place of two since maintenance task 76). Take Down alone asks for a reason too since task 99."""
         cid = self.comment(f'Rude {MARKER}')
         uniqueid = self.query('SELECT uniqueid FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['uniqueid']
         bans = self.count('SELECT COUNT(*) AS n FROM bans')
-        browser, page = self.staff_page(['moderate.php'])
-        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), {'reason': ' '},
-                                         extra=[(f'comment[{cid}]', '1'), ('delnban', '1')])
-        self.assertEqual(400, status)
-        self.assertIn(QUICK_BAN_REFUSED, text(page))
-        self.assertIn('Look at: <a href="#reason"><span>Reason</span>.</a>', page)
-        self.assertRegex(page, rf"<input type='checkbox' name='comment\[{cid}\]'[^>]* checked>")
+        browser, page = self.staff_page(['moderate.php', 'moderate.php?op=said'])
+        for press in ([('delnban', '1')], []):
+            path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), {'why': ' '},
+                                             extra=[(f'comment[{cid}]', '1'), *press])
+            self.assertEqual(400, status)
+            self.assertIn(QUICK_BAN_REFUSED, text(page))
+            self.assertIn('Look at: <a href="#rz-why"><span>Why</span>.</a>', page)
+            self.assertRegex(page, rf"<input type='checkbox' name='comment\[{cid}\]'[^>]* checked>")
         self.assertEqual(1, self.count('SELECT COUNT(*) AS n FROM commentary WHERE commentid=?', [cid]))
         self.assertEqual(bans, self.count('SELECT COUNT(*) AS n FROM bans'))
         self.assertEqual(0, self.count('SELECT COUNT(*) AS n FROM bans WHERE uniqueid=?', [uniqueid]))
@@ -670,8 +671,8 @@ class WorldAdminHttpTests(unittest.TestCase):
 
     def test_moderation_pages_and_names(self):
         """TESTS 9 (4b, 4c, 4d, 4i): a section's own moderation page shows 25 comments a page (c9c1152: 100) with an Older
-        link (1.1.2's Previous; maintenance task 36) to the rest; the button is "Delete" and the record's "Put Back" ("Delete checked
-        comments" and "Restore" until maintenance task 76); a module's comment section is named by the place its module gives it ("Dark
+        link (1.1.2's Previous; maintenance task 36) to the rest; the button is "Take Down" and the record's "Put It Back", one for each row ("Delete checked
+        comments" and "Restore" until maintenance task 76, "Delete" and one "Put Back" until task 99); a module's comment section is named by the place its module gives it ("Dark
         Horse Tavern"), on every place's list and in the record, not by its key ("darkhorse")."""
         self.turn_on('darkhorse')
         tavern = self.query("SELECT value FROM module_settings WHERE modulename='darkhorse' AND setting='tavernname'")
@@ -682,27 +683,28 @@ class WorldAdminHttpTests(unittest.TestCase):
         snapshot = self.php_eval("echo serialize(['commentid' => 1, 'section' => 'darkhorse', 'author' => 0, 'comment' => " + json.dumps(f'Deleted {MARKER}')
                                  + ", 'postdate' => '2026-12-01 00:00:00']);")
         self.query('INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (?,NOW(),?)', [self.accounts[MEGA], snapshot])
-        browser, page = self.staff_page(['moderate.php'])
+        browser, page = self.staff_page(['moderate.php', 'moderate.php?op=said'])
         item = r"<li class='rz-comment rz-mrow'>(.*?)</li>"
         line = [i for i in re.findall(item, content(page), re.S) if f'Etched {MARKER}' in i]
         self.assertEqual(1, len(line))
         self.assertEqual([tavern], [html.unescape(place) for place in re.findall(r"<span class='rz-comment-section'>([^<]*)</span>", line[0])])
         self.assertNotIn('darkhorse', text(content(page)))
-        self.assertRegex(page, r"<button type='submit' class='[^']*' data-rz-ticked=\"Delete %s\"[^>]*>Delete</button>")
+        self.assertRegex(page, r"<button type='submit' class='[^']*' data-rz-ticked=\"Take Down %s\"[^>]*>Take Down</button>")
         self.assertNotIn('Delete checked', page)
-        path, status, page = self.submit(browser, page, lambda a: a == 'moderate.php', {'area': 'village'})
-        self.assertEqual(('moderate.php?area=village', 200), (path, status))
+        path, status, page = self.submit(browser, page, lambda a: a == 'moderate.php?op=said', {'area': 'village'})
+        self.assertEqual(('moderate.php?op=said&area=village', 200), (path, status))
         items = re.findall(item, content(page), re.S)
         self.assertEqual(25, len(items))
         self.assertEqual([f'{n:02d}' for n in range(5, 30)], re.findall(r'Paged ([0-9]{2}) ' + MARKER, text(content(page))))
         older = re.search(r'<a class=\'button\' href="([^"]*)">Older</a>', page)
         self.assertIsNotNone(older)
-        page = self.again(browser, page, ['moderate.php?op=audit'])
-        self.assertRegex(page, r"<button type='submit' class='[^']*' data-rz-ticked=\"Put %s Back\"[^>]*>Put Back</button>")
+        page = self.again(browser, page, ['moderate.php', 'moderate.php?op=audit'])
+        self.assertRegex(page, r'<button type="submit" class="button" data-rz-once aria-label="Put It Back: The game">Put It Back</button>')
         self.assertNotIn('Unmoderate', page)
-        rows = [i for i in re.findall(r"<li class='rz-comment[^']* rz-mrow'>(.*?)</li>", content(page), re.S) if f'Deleted {MARKER}' in i]
+        rows = [i for i in re.findall(r"<li><(?:span|img)(.*?)</li>", content(page), re.S) if f'Deleted {MARKER}' in i]
         self.assertEqual(1, len(rows))
-        self.assertIn(f'{tavern}. Deleted by ', text(rows[0]))
+        self.assertEqual([tavern], [html.unescape(place) for place in re.findall(r"<span class='rz-comment-section'>([^<]*)</span>", rows[0])])
+        self.assertIn('Taken down by ', text(rows[0]))
         self.assertNotIn('darkhorse', text(rows[0]))
 
     def test_plain_names_on_staff_home_the_account_page_and_add_a_ban(self):

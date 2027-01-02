@@ -75,11 +75,11 @@ function resurrection_page_read(array $row): array {
 
 /**
  * Writes what changed of a page, inside the caller's transaction. With a motto or a link among it, when it changed is now; a page with neither, whose motto isn't
- * blocked, has no such time. It is what the staff's list goes by.
+ * blocked, has no such time. It is what the staff's list goes by, so what staff do to a page ($staff) leaves the time its player wrote there last (maintenance task 99).
  *
  * @param array<string, string|int> $changes by column
  */
-function resurrection_page_write(int $acctid, array $changes): void {
+function resurrection_page_write(int $acctid, array $changes, bool $staff = false): void {
     if ($changes === []) return;
     $columns = array_keys($changes);
     db_query('INSERT INTO ' . db_prefix('account_pages') . ' (acctid,' . implode(',', array_map('db_identifier', $columns)) . ') VALUES (?' . str_repeat(',?', count($columns)) . ') ON DUPLICATE KEY UPDATE '
@@ -87,6 +87,7 @@ function resurrection_page_write(int $acctid, array $changes): void {
     if (array_filter($columns, static fn (string $column): bool => str_starts_with($column, 'motto') || str_starts_with($column, 'link')) === []) return;
     $page = resurrection_page_kept($acctid);
     $empty = $page['motto'] === '' && !$page['blocked'] && array_filter($page['links'], static fn (string $link): bool => $link !== '') === [];
+    if ($staff && !$empty && $page['changed'] !== null) return;
     db_query('UPDATE ' . db_prefix('account_pages') . ' SET changed=? WHERE acctid=?', true, [$empty ? null : date('Y-m-d H:i:s'), $acctid]);
 }
 
@@ -389,7 +390,7 @@ function resurrection_page_account(mixed $char): ?array {
     $char = is_string($char) ? $char : '';
     $accounts = db_prefix('accounts');
     $clans = db_prefix('clans');
-    return db_query('SELECT login, name, level, sex, title, ctitle, specialty, hashorse, acctid, resurrections, bio, dragonkills, race, clanname, clanshort, clanrank, ' . $accounts . '.clanid, laston, loggedin FROM ' . $accounts
+    return db_query('SELECT login, name, level, sex, title, ctitle, specialty, hashorse, acctid, resurrections, bio, biotime, dragonkills, race, clanname, clanshort, clanrank, ' . $accounts . '.clanid, laston, loggedin FROM ' . $accounts
         . ' LEFT JOIN ' . $clans . ' ON ' . $accounts . '.clanid = ' . $clans . '.clanid WHERE ' . (is_numeric($char) ? 'acctid' : 'login') . ' = ?', true, [$char])[0] ?? null;
 }
 
@@ -506,7 +507,8 @@ function resurrection_page_gone(array $at): never {
 
 /**
  * What a player says of themselves, each part as it is shown, as markup, '' where there is none: the motto and the words through the word filter, with their
- * colors, and the links that are still allowed, where the player's are open. What the filter says to a moderator is 'filter'.
+ * colors, and the links that are still allowed, where the player's are open. A motto or words that staff stopped show on nobody's page (maintenance task 99; until then
+ * "Blocked for inappropriate usage" stood there). What the filter says to a moderator is 'filter'.
  *
  * @param array<string, mixed> $target the page's account
  * @param array{motto: string, blocked: bool, links: array<int, string>, banner: string, pinned: int, changed: ?string} $page
@@ -515,7 +517,7 @@ function resurrection_page_gone(array $at): never {
 function resurrection_page_own(array $target, array $page): array {
     $shown = [];
     $filter = resurrection_village_heard(static function () use ($target, $page, &$shown): void {
-        foreach (['motto' => $page['motto'], 'words' => (string)$target['bio']] as $part => $text) $shown[$part] = $text === '' ? '' : resurrection_nav_label(holidayize(soap($text), 'output'));
+        foreach (['motto' => $page['blocked'] ? '' : $page['motto'], 'words' => (string)($target['biotime'] ?? '') > '9000-01-01' ? '' : (string)$target['bio']] as $part => $text) $shown[$part] = $text === '' ? '' : resurrection_nav_label(holidayize(soap($text), 'output'));
     });
     return ['motto' => (string)$shown['motto'], 'words' => (string)$shown['words'], 'filter' => $filter,
         'links' => !resurrection_page_links_open($target) ? [] : array_values(array_filter($page['links'], static fn (string $link): bool => $link !== '' && resurrection_page_link_error($link) === null))];
@@ -534,8 +536,9 @@ function resurrection_page_show(array $target, array $at): never {
     $mine = resurrection_player_is_me($id);
     $name = (string)full_sanitize($target['name']);
     $called = resurrection_post_name($target);
-    // The title a player bought is for that name alone: the hooks are given what they were.
-    unset($target['ctitle']);
+    // The title a player bought is for that name alone, and when their words were written for what staff stopped: the hooks are given what they were.
+    $written = $target['biotime'];
+    unset($target['ctitle'], $target['biotime']);
     $back = resurrection_page_back($at['from']);
     $target['login'] = rawurlencode((string)$target['login']);
     $target['return_link'] = $back[0];
@@ -554,7 +557,7 @@ function resurrection_page_show(array $target, array $at): never {
     $numbers = $GLOBALS['resurrection_bio_numbers'];
     $GLOBALS['resurrection_bio_numbers'] = null;
     $more = resurrection_page_heard('bioinfo', $target);
-    $own = resurrection_page_own($target, $kept);
+    $own = resurrection_page_own(['biotime' => $written] + $target, $kept);
     $art = resurrection_comment_portrait($id, (string)$target['race']) ?? \Resurrection\Ui\Art::portrait('', $name);
     $acts = resurrection_page_heard('bioactions', $target);
 

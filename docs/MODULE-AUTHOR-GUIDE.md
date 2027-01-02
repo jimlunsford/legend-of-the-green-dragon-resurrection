@@ -636,7 +636,7 @@ call (`docs/UI-DESIGN-SPEC.md`, "Commentary"). Draw no list of lines and no box 
   petition's notes, anyone in a block with the reader: `resurrection_posts_from()` and `resurrection_posts_shown()`
   (`lib/posts.php`) are that rule, for your own query too.
 - **A module that deletes lines of `commentary` itself** has nothing more to do: their likes, their reports and the answers to
-  them go at the next daily maintenance, once the line is neither in `commentary` nor in the staff's record of deleted comments.
+  them go at the next daily maintenance, once the line is neither in `commentary` nor in the staff's record of what they took down.
 - **A comment is taken only from a page that still stands** (`addcommentary()`). Where the player may not speak at the place any
   more it is refused with 409, what was typed kept. A module that mutes a player (the hook `insertcomment`) takes the box for a reply away too. A line and a reply are
   asked the same questions in the same order, yours first: from a player you mute each is refused with your words, and what was typed is kept.
@@ -977,10 +977,10 @@ hook that fires (above):
   `link` and `audit` count only as that module's own `runmodule.php?module=mymodule` address: a page with another link is
   left out, and another audit address is dropped. `audit` may be left out; `open` is a whole number. The game calls the
   hook once a page, through `resurrection_moderate_pages()`, and drops what it prints or adds to the navigation; a hook
-  that throws is logged and offers nothing. The page is a row on Moderation and its audit one of the choices under "Show" on the
-  Moderation Record (for staff with the Moderation audit flag); the staff navigation's Moderation entry reads "Moderation,
-  3 reported", the total of every module's `open`; the module's page marks Moderation there and its audit Moderation
-  Record; and Staff Home counts it under Waiting for You. The hook only offers the addresses: the page itself checks the flag
+  that throws is logged and offers nothing. The page is a row on Moderation, under what players reported, and its audit one of the choices under "Show" on its
+  tab Record (for staff with the Moderation audit flag); the staff navigation's Moderation entry reads "Moderation,
+  3 reported", what waits in the game's own list and every module's `open` together; the module's page and its audit mark Moderation
+  there (until maintenance task 99 the audit marked an entry of its own, Moderation Record); and Staff Home counts it under Waiting for You. The hook only offers the addresses: the page itself checks the flag
   on every request, a form's POST included, and calls `superusernav()` for the staff shell
   (`modules/criersboard.php` is the example):
 

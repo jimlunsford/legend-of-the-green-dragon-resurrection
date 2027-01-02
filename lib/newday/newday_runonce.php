@@ -81,6 +81,10 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		$sql = "DELETE FROM " . db_prefix("moderatedcomments") . " WHERE moddate<'".date("Y-m-d H:i:s",strtotime("-".getsetting("expirecontent",180)." days"))."'";
 		db_query($sql);
 		gamelog("Deleted ".db_affected_rows()." old moderated comments.","comment expiration");
+
+		// And the record of what staff took off players' pages (maintenance task 99, lib/moderation_acts.php).
+		db_query("DELETE FROM " . db_prefix("moderatedpages") . " WHERE moddate<?", true, array(date("Y-m-d H:i:s",strtotime("-".getsetting("expirecontent",180)." days"))));
+		gamelog("Deleted ".db_affected_rows()." old records of players' pages.","comment expiration");
 	}
 	// What hangs on a line, a record or an account that is gone by now, whatever let it go (maintenance task 95, lib/posts.php).
 	require_once("lib/posts.php");

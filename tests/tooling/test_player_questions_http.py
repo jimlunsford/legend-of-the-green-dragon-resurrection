@@ -361,14 +361,14 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
             self.query('INSERT INTO commentary (section,author,comment,postdate) VALUES (?,?,?,NOW())', [f'clan-{clan}', author, f'Hall {n} {MARKER}'])
         village = {r['commentid'] for r in self.query('SELECT commentid FROM commentary WHERE comment LIKE ?', ['Village % ' + MARKER])}
         newest = sorted(village, key=int, reverse=True)[:25]
-        browser, page = self.staff_page(['moderate.php'])
+        browser, page = self.staff_page(['moderate.php', 'moderate.php?op=said'])
         listed = re.findall(r"name='comment\[([0-9]+)\]'", page)
         self.assertEqual(sorted(newest), sorted(listed))
         self.assertNotIn('Hall 0 ' + MARKER, text(page))
         self.assertIn("The clan halls' talk isn't in this list: each hall is under Where, for the staff who moderate it. A petition's talk is on the petition.", text(page))
         # The hall is one of the places under Where (a link in the page's navigation until maintenance task 76), and choosing it is a POST.
-        path, status, hall = self.submit(browser, page, lambda action: action == 'moderate.php', {'area': f'clan-{clan}'})
-        self.assertEqual((f'moderate.php?area=clan-{clan}', 200), (path, status))
+        path, status, hall = self.submit(browser, page, lambda action: action == 'moderate.php?op=said', {'area': f'clan-{clan}'})
+        self.assertEqual((f'moderate.php?op=said&area=clan-{clan}', 200), (path, status))
         self.assertEqual(10, len(re.findall(r"name='comment\[([0-9]+)\]'", hall)))
 
     def test_untranslated_texts_reads_the_default_language_for_an_account_without_one(self):

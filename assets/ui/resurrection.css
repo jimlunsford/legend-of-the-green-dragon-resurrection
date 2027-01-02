@@ -3036,6 +3036,8 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-boardtabs { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; }
   .rz-content .rz-boardtabs > a { padding: 0 4px; font-size: 15px; }
   .rz-content .rz-reply .rz-reply-head .button.rz-quiet-press { min-width: var(--touch-target); min-height: var(--touch-target); }
+  .rz-content .rz-modsaid { font-size: 17px; }
+  .rz-content .rz-modacts .button { padding-inline: 12px; }
 }
 
 /*
@@ -3215,6 +3217,34 @@ a.hotmotd { color: var(--accent); }
 .rz-reported { margin: 0 0 20px; padding: 14px 16px; background: var(--raised); border-left: 3px solid var(--input-border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
 .rz-reported-name { font-family: var(--font-display); font-weight: var(--weight-display-bold); }
 .rz-reported-words { margin-top: 4px; }
+
+/*
+  Taking something down (Maintenance task 99; lib/moderation_list.php): whose line it is and where it was said, who reported it and why, and the box that asks why.
+  It opens in a row of Moderation, and from a post's dots on a page of its own, which can be any of the game's: so these stand here and not in the staff's stylesheet.
+*/
+.rz-modhead { color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.rz-modhead > b { color: var(--text); font-size: 17px; }
+.rz-modhead .rz-comment-tag { margin: 0 2px; }
+.rz-modhead :is(.rz-comment-time, .rz-comment-section, .rz-comment-verb) { margin: 0; font-size: 15px; }
+.rz-content .rz-modsaid { margin: 4px 0 0; font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+.rz-content .rz-modunder { margin: 2px 0 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.rz-content .rz-modwhy { margin: 10px 0 0; padding: 0 0 0 12px; border-left: 2px solid var(--accent); list-style: none; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.rz-content .rz-modwhy > li { margin: 0; padding: 0; }
+.rz-modwhy b { color: var(--text); font-weight: var(--weight-ui-medium); }
+.rz-modacts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 0; }
+.rz-content .rz-modacts .button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); margin: 0; }
+.rz-modask { margin: 0; padding: 14px; border: 1px solid var(--input-border); border-radius: var(--radius-control); background: var(--raised); font-family: var(--font-ui); }
+.rz-modask > label:not(.rz-modtick) { display: block; margin: 0 0 6px; color: var(--muted); font-size: 15px; }
+.rz-content .rz-modask .input { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; }
+.rz-content .rz-modask .input[aria-invalid] { border-color: var(--damage); }
+.rz-modtick { display: flex; align-items: center; gap: 10px; min-height: var(--touch-target); margin: 4px 0 0; color: var(--text); font-size: 16px; cursor: pointer; }
+.rz-modtick > input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.rz-modask > .rz-modacts { margin-top: 10px; }
+.rz-modticks { display: flex; flex-wrap: wrap; gap: 0 20px; min-width: 0; margin: -6px 0 8px; padding: 0; border: 0; }
+.rz-content .rz-modwrong { margin: 6px 0 0; color: var(--damage); font-size: 15px; line-height: 1.45; }
+.rz-content .rz-modticks + .rz-modwrong { margin: -4px 0 10px; }
+.rz-content .rz-modline { margin-bottom: 14px; }
+.rz-modask-page { margin-top: 18px; }
 .rz-report > .rz-hint { margin: 0 0 16px; }
 .rz-content .rz-boardcredit { margin: 12px 0 0; }
 .rz-content > .rz-shop-story + .rz-people-links { margin-top: 20px; }

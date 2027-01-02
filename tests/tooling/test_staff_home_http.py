@@ -2,7 +2,7 @@
 
 Staff Home shows what needs attention, in place of 1.1.2's Grotto flavour text, in the parts of maintenance task 74 (docs/UI-DESIGN-SPEC.md,
 "Staff Home"): the update notice as before; "Waiting for You" (petitions, each page a module offers for moderation, bans ending
-this week, what was said today, the staff chat); "The Server Needs These", what the checklist in Settings finds wrong, each with
+this week, what was said today, the staff chat; since maintenance task 99 what players reported too); "The Server Needs These", what the checklist in Settings finds wrong, each with
 the way to put it right, with a line on what works and one on what is off by choice; and "Changed Lately", the game log's last ten
 entries, escaped. Each part shows only to staff whose flags open the page it comes from. The flavour text and the staff chat are on
 their own page, Staff Chat (superuser.php?op=chat), reached from Staff Home.
@@ -435,7 +435,8 @@ class StaffHomeHttpTests(unittest.TestCase):
         check off, then on (not yet run, a release available, up to date); sign-ups open and closed, and the number of accounts."""
         browser, village, home = self.staff_home(ALL)
         before = self.counts(home)
-        self.assertEqual(['Petitions', 'Bans Ending This Week', 'Said Today'], list(before))
+        self.assertEqual(['Petitions', 'Reported by Players', 'Bans Ending This Week', 'Said Today'], list(before))
+        self.assertEqual((0, 'Nothing reported.', 'moderate.php'), before['Reported by Players'], 'it can always be opened')
         self.petitions()
         self.bans()
         self.comments()
@@ -459,7 +460,7 @@ class StaffHomeHttpTests(unittest.TestCase):
         self.assertEqual(before['Said Today'][0] + 4, after['Said Today'][0])
         sections = self.count("SELECT COUNT(DISTINCT section) AS n FROM commentary WHERE postdate>=?", [self.php_eval("echo date('Y-m-d 00:00:00');")])
         self.assertEqual(f'In {sections} place{"" if sections == 1 else "s"}.', after['Said Today'][1])
-        self.assertEqual({'Petitions': 'viewpetition.php', 'Bans Ending This Week': 'user.php?op=removeban&duration=1+week', 'Said Today': 'moderate.php'},
+        self.assertEqual({'Petitions': 'viewpetition.php', 'Bans Ending This Week': 'user.php?op=removeban&duration=1+week', 'Said Today': 'moderate.php?op=said', 'Reported by Players': 'moderate.php'},
                          {name: href for name, (_, _, href) in after.items()})
         # Changed Lately: the last ten entries, newest first, the eleventh gone; who made each and its category.
         name = 'Farmboy ' + ALL
@@ -538,14 +539,14 @@ class StaffHomeHttpTests(unittest.TestCase):
                 self.assertTrue(board['lines'][1].endswith(f' {accounts:,} accounts.'), board['lines'])
 
     def test_each_account_sees_only_its_own_items(self):
-        """TESTS 2: a moderator-only account's Staff Home shows only what was said today and the staff chat; an account with
+        """TESTS 2: a moderator-only account's Staff Home shows only what players reported (maintenance task 99), what was said today and the staff chat; an account with
         every flag but Edit Game Configurations (and megauser) sees the petitions, bans and comments and nothing of the server,
         no game log line and no update notice; an account with only Edit Game Configurations sees the server's needs and the
         game log and no count, and no number of accounts (Edit Users); a translator sees what its flag opens (since maintenance
         task 17): Texts to Translate, and the switch for the T beside every text, a row each since task 82b. The staff chat is everyone's."""
         self.setting('update_check', '0')
         self.log_lines(2)
-        expected = {MODERATOR: (['Said Today'], False), NOCONFIG: (['Petitions', 'Bans Ending This Week', 'Said Today'], False), CONFIG: ([], True), TRANSLATOR: ([], False)}
+        expected = {MODERATOR: (['Reported by Players', 'Said Today'], False), NOCONFIG: (['Petitions', 'Reported by Players', 'Bans Ending This Week', 'Said Today'], False), CONFIG: ([], True), TRANSLATOR: ([], False)}
         for login, (counts, config) in expected.items():
             with self.subTest(login=login):
                 browser, village, home = self.staff_home(login)
@@ -577,11 +578,11 @@ class StaffHomeHttpTests(unittest.TestCase):
         page = 'runmodule.php?module=criersboard&op=staff'
         me = self.accounts[MODERATOR]
         browser, village, home = self.staff_home(MODERATOR)
-        self.assertEqual(['Said Today'], list(self.counts(home)))
+        self.assertEqual(['Reported by Players', 'Said Today'], list(self.counts(home)))
         self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
         try:
             home = self.again(browser, home)
-            self.assertEqual([name, 'Said Today'], list(self.counts(home)))
+            self.assertEqual(['Reported by Players', name, 'Said Today'], list(self.counts(home)))
             self.assertEqual((0, 'Nothing reported.', page), self.counts(home)[name])
             for words in ('First', 'Second'):
                 self.query('INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,0,?,NOW())', [me, words])
@@ -589,6 +590,7 @@ class StaffHomeHttpTests(unittest.TestCase):
                 self.query("INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (?,?,'',NOW(),0)", [item['noticeid'], me + 1000])
             home = self.again(browser, home)
             self.assertEqual((2, 'Reported by players.', page), self.counts(home)[name])
+            self.assertEqual((0, 'Nothing reported.', 'moderate.php'), self.counts(home)['Reported by Players'], 'its own number is the game\'s own alone')
             path, status, body = self.press(browser, home, page)
             self.assertEqual((200, 'rz-page rz-staff'), (status, re.findall(r'<body class="([^"]*)">', body)[0]))
             self.assertEqual(['Moderation, 2 reported'], [item[2] for item in shell.staff_nav(body) if item[5]])
@@ -600,7 +602,7 @@ class StaffHomeHttpTests(unittest.TestCase):
             self.query('DELETE FROM criersboard')
             self.query("UPDATE modules SET active=0 WHERE modulename='criersboard'")
         browser, village, home = self.staff_home(MODERATOR)
-        self.assertEqual(['Said Today'], list(self.counts(home)))
+        self.assertEqual(['Reported by Players', 'Said Today'], list(self.counts(home)))
 
     def test_game_log_markup_shows_as_text(self):
         """TESTS 3: a game log line holding markup, an entity and the game's colour codes shows on Staff Home as its text,
@@ -634,7 +636,8 @@ class StaffHomeHttpTests(unittest.TestCase):
             'user.php': ('Accounts', None),
             'viewpetition.php': (f'Petitions, {waiting} waiting', None),
             'user.php?op=removeban&duration=1+week': ('Bans', 'Every Ban Ending within 1 week'),
-            'moderate.php': ('Moderation', None),
+            'moderate.php': ('Moderation, 0 reported', 'Nothing reported.'),
+            'moderate.php?op=said': ('Moderation, 0 reported', 'Say Something as Staff'),
             'gamelog.php': ('Game Log', None),
             'superuser.php?op=chat': ('Staff Home', None),
             # Maintenance task 17: a translator's Staff home names Texts to Translate, what the translator flag opens.

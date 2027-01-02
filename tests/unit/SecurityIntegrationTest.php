@@ -30,24 +30,32 @@ final class SecurityIntegrationTest extends TestCase
         $rows = db_query('SELECT comment FROM commentary WHERE commentid=?', true, [$id]);
         self::assertSame($text, db_fetch_assoc($rows)['comment']);
         $csrf = []; $token = Csrf::token($csrf);
-        $post = ['removecomment' => (string)$id, 'csrf_token' => $token];
+        $post = ['removecomment' => (string)$id, 'why' => 'Because.', 'csrf_token' => $token];
         $moderator = ['loggedin' => true, 'user' => ['acctid' => 1, 'superuser' => SU_EDIT_COMMENTS]];
         foreach ([[], ['loggedin' => false, 'user' => ['acctid' => 1, 'superuser' => SU_EDIT_COMMENTS]],
                   ['loggedin' => true, 'user' => ['acctid' => 2, 'superuser' => 0]]] as $actor) {
             try { resurrection_delete_comment($actor, $csrf, 'POST', $post); self::fail('Unauthorized deletion.'); }
             catch (\DomainException $error) { self::assertSame('Comment moderation is not authorized.', $error->getMessage()); }
         }
-        foreach ([['GET', $post], ['POST', ['removecomment' => (string)$id]],
-                  ['POST', ['removecomment' => (string)$id, 'csrf_token' => [$token]]]] as [$method, $fields]) {
+        foreach ([['GET', $post], ['POST', ['removecomment' => (string)$id, 'why' => 'Because.']],
+                  ['POST', ['removecomment' => (string)$id, 'why' => 'Because.', 'csrf_token' => [$token]]]] as [$method, $fields]) {
             try { resurrection_delete_comment($moderator, $csrf, $method, $fields); self::fail('Invalid mutation was allowed.'); }
             catch (\DomainException $error) { self::assertSame('Invalid form submission.', $error->getMessage()); }
         }
         foreach (['0', '-1', '1 OR 1=1', '1e0', [$id]] as $invalid) {
-            try { resurrection_delete_comment($moderator, $csrf, 'POST', ['removecomment' => $invalid, 'csrf_token' => $token]); self::fail('Invalid ID was allowed.'); }
+            try { resurrection_delete_comment($moderator, $csrf, 'POST', ['removecomment' => $invalid, 'why' => 'Because.', 'csrf_token' => $token]); self::fail('Invalid ID was allowed.'); }
             catch (\InvalidArgumentException $error) { self::assertNotEmpty($error->getMessage()); }
         }
-        self::assertTrue(resurrection_delete_comment($moderator, $csrf, 'POST', $post));
-        self::assertFalse(resurrection_delete_comment($moderator, $csrf, 'POST', $post));
+        // Nothing goes without a reason (maintenance task 99; until then the number was enough), nor with a ban by somebody who may not ban.
+        foreach ([[], ['why' => ''], ['why' => "  \n"], ['why' => '`4'], ['why' => str_repeat('x', 256)], ['why' => ['x']]] as $reason) {
+            try { resurrection_delete_comment($moderator, $csrf, 'POST', $reason + ['removecomment' => (string)$id, 'csrf_token' => $token]); self::fail('No reason was allowed.'); }
+            catch (\InvalidArgumentException $error) { self::assertNotEmpty($error->getMessage()); }
+        }
+        try { resurrection_delete_comment($moderator, $csrf, 'POST', ['ban' => '1'] + $post); self::fail('Unauthorized ban.'); }
+        catch (\DomainException $error) { self::assertSame('Comment moderation is not authorized.', $error->getMessage()); }
+        self::assertCount(1, db_query('SELECT commentid FROM commentary WHERE commentid=?', true, [$id]));
+        self::assertSame([1, 0], array_slice(array_values(resurrection_delete_comment($moderator, $csrf, 'POST', $post)), 0, 2));
+        self::assertSame([0, 1], array_slice(array_values(resurrection_delete_comment($moderator, $csrf, 'POST', $post)), 0, 2));
         $rows = db_query('SELECT comment FROM moderatedcomments ORDER BY modid DESC LIMIT 1');
         $audit = unserialize(db_fetch_assoc($rows)['comment'], ['allowed_classes' => false]);
         self::assertSame($text, $audit['comment']);
@@ -57,8 +65,9 @@ final class SecurityIntegrationTest extends TestCase
         try { resurrection_restore_comment($moderator, $csrf, 'POST', $restore); self::fail('Non-auditor restored.'); }
         catch (\DomainException $error) { self::assertSame('Comment auditing is not authorized.', $error->getMessage()); }
         $moderator['user']['superuser'] |= SU_AUDIT_MODERATION;
-        self::assertTrue(resurrection_restore_comment($moderator, $csrf, 'POST', $restore));
-        self::assertFalse(resurrection_restore_comment($moderator, $csrf, 'POST', $restore));
+        // The line is the one who presses' own, so no letter goes.
+        self::assertSame([false, false], [resurrection_restore_comment($moderator, $csrf, 'POST', $restore)['told'] ?? null, db_query('SELECT messageid FROM mail WHERE msgto=1 AND subject LIKE ?', true, ['%Staff%something you said%']) !== []]);
+        self::assertNull(resurrection_restore_comment($moderator, $csrf, 'POST', $restore));
         self::assertSame([(int)$id], resurrection_comment_ids([$id => '1']));
         foreach (['1', ['1 OR 1=1' => 1], [-1 => 1]] as $invalid) {
             try { resurrection_comment_ids($invalid); self::fail('Invalid selection accepted.'); }

@@ -302,8 +302,11 @@ class RouteInventoryTests(unittest.TestCase):
         # And, since maintenance task 89, the page that was left, where a page that opens from anywhere waits for a fight (resurrection_staff_stay()).
         self.assertEqual([('badnav.php', '', None), *links(entries)], links(shell))
         self.assertTrue({('superuser.php', '', None), ('user.php', 'removeban', None), ('looteditor.php', '', None),
-                         ('configuration.php', 'webcron', None), ('moderate.php', 'audit', None), ('village.php', '', None)}
+                         ('configuration.php', 'webcron', None), ('moderate.php', '', None), ('village.php', '', None)}
                         <= set(links(shell)))
+        # The record was an entry of its own until maintenance task 99. The one entry Moderation leads there who has the record's flag alone.
+        self.assertNotIn(('moderate.php', 'audit', None), links(shell))
+        self.assertRegex(shell, r"(?s)function resurrection_staff_shell_link\(.*?\? 'moderate\.php\?op=audit' : RESURRECTION_STAFF_ENTRIES\[\$id\]\[2\];")
         self.assertEqual([('weaponeditor.php', '', None)], links("""'weapons' => ['World', 'Weapons', 'weaponeditor.php', 8],"""))
         self.assertRegex('403: installation is a CLI action', DEAD_STATUS)
         self.assertRegex('A web request gets 404 (`X.md`)', DEAD_STATUS)

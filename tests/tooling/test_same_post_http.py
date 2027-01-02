@@ -154,6 +154,14 @@ class SamePostHttpTests(unittest.TestCase):
         address, _, at = headers['Location'].partition('#')
         return self.page(client.request(address)), re.sub(r'[?&]c=[0-9-]+\Z', '', address), at
 
+    def why(self, client, answer, title='Take Down a Post', **more):
+        """The page a moderator's "Take It Down" opens, which asks why (maintenance task 99), answered: the answer to that, where it was sent and what."""
+        asks = self.page(answer, 200, title)
+        address, inside = re.search(r"(?s)<form class='rz-modask rz-modask-page' method='POST' action=\"([^\"]*)\">(.*?)</form>", asks).groups()
+        reason = html.unescape(re.search(r"<input class='input' type='text' id='rz-line-\d+-why' name='why' maxlength='255' autocomplete='off' value=\"([^\"]*)\"", inside)[1])
+        address, fields = html.unescape(address), {**dict(HIDDEN.findall(inside)), 'why': reason, **more}
+        return client.request(address, fields), address, fields
+
     def assertRefused(self, answer, status, words, way, kept=None, label=None):
         """A refused press: the frame, the words, what was typed and the way back to the page, which is there."""
         found, headers, body = answer
@@ -181,7 +189,7 @@ class SamePostHttpTests(unittest.TestCase):
         section, address = {
             'village': ('village', 'village.php'), 'inn': ('inn', 'inn.php?op=converse'), 'gardens': ('gardens', 'gardens.php'), 'tables': ('darkhorse', 'forest.php?op=tables'), 'motd': ('motd', 'motd.php'),
             'waiting': ('waiting', 'clan.php?op=waiting'), 'hall': (f'clan-{clan}', 'clan.php'), 'rock': ('veterans', 'rock.php'), 'lodge': ('hunterlodge', 'lodge.php'), 'shades': ('shade', 'shades.php'),
-            'tent': ('shade', 'gypsy.php?op=talk'), 'staff chat': ('superuser', 'superuser.php?op=chat'), 'petition': (f'pet-{petition}', f'viewpetition.php?op=view&id={petition}'), 'moderation': ('X', 'moderate.php'),
+            'tent': ('shade', 'gypsy.php?op=talk'), 'staff chat': ('superuser', 'superuser.php?op=chat'), 'petition': (f'pet-{petition}', f'viewpetition.php?op=view&id={petition}'), 'moderation': ('X', 'moderate.php?op=said'),
         }.get(place) or (place, 'village.php')
         if place.startswith('village-'):
             self.query("UPDATE modules SET active=1 WHERE modulename IN ('cities','racehuman','raceelf','racedwarf','racetroll')")
@@ -217,14 +225,15 @@ class SamePostHttpTests(unittest.TestCase):
                 body = self.show(me, address)
                 self.assertEqual([['waves.', 'A bell.', 'The first.']], talk.lists(body))
                 self.assertEqual({mine: [], game: [], post: ['An answer.', 'Mine.']}, talk.replies(body))
-                staff = [('removecomment', 'N', 'Delete')] if place == 'staff chat' else []
+                # A moderator's press, on everybody's line but their own, which has "Take Down" (maintenance task 99; "Delete", on their own too, until then).
+                staff = [('removecomment', 'N', 'Take It Down')] if place == 'staff chat' else []
                 theirs = [('press', f'follow:{you}', 'Follow PlaceMaren'), ('press', f'block:{you}', 'Block PlaceMaren')]
                 strip = lambda found: [(name, 'N' if name == 'removecomment' else value, words) for name, value, words in found]  # noqa: E731
                 self.assertEqual([*theirs, ('press', f'report:{post}', 'Report This'), *staff], strip(menu(body, post)))
                 self.assertEqual([*theirs, ('press', f'report:{answers[0]}', 'Report This'), *staff], strip(menu(body, answers[0])))
                 # One's own, said in the open, can be pinned to one's page (maintenance task 98); nothing said at a closed place can.
                 pins = [('press', f'pin:{mine}', 'Pin to Your Page')] if place in self.OPEN else []
-                self.assertEqual([*pins, ('press', f'takedown:{mine}', 'Take Down'), *staff], strip(menu(body, mine)))
+                self.assertEqual([*pins, ('press', f'takedown:{mine}', 'Take Down')], strip(menu(body, mine)))
                 self.assertEqual(staff, strip(menu(body, game)), "the game's own line has no dots but a moderator's")
                 self.assertEqual([(True, '1'), (False, 'Like'), (False, '1'), (False, 'Like'), (False, 'Like')], [heart(body, number) for number in (post, *answers, mine, game)])
                 # A bubble and its box under each post, and none under a reply.
@@ -241,7 +250,7 @@ class SamePostHttpTests(unittest.TestCase):
                 self.assertEqual([f'bio.php?char={who}{end}' for who in (me.acctid, me.acctid, you, you, you, you, me.acctid, me.acctid)], [html.unescape(link) for link in re.findall(r"<a (?:class='rz-post-face' )?href='(bio\.php[^']*)'", re.search(r"(?s)<ul class='rz-comments rz-posts'.*<div class='rz-talkfoot'>", body)[0])])
                 # The same markup at each, but for the place's name, its address and its numbers, what a moderator has more, and the pin, which only what is said in the open has.
                 shape = re.search(r"(?s)<li class='rz-comment[^']*' id='rz-line-\d+'>.*</li>(?=</ul>\s*<div class='rz-talkfoot'>)", body)[0]
-                for pattern, name in ((r"<li><button type='submit' form='[^']*' name='removecomment' value='\d+'>Delete</button></li>", ''), (r"<li><button type='submit' form='[^']*' name='press' value='pin:\d+'>Pin to Your Page</button></li>", ''), (r"(?<=<a class='rz-post-face' href=')bio\.php[^']*", 'PAGE'), (r"<details class='rz-post-more'><summary aria-label='More'><svg(?:(?!</svg>).)*</svg></summary><ul class='rz-post-menu'></ul></details>", ''),
+                for pattern, name in ((r"<li><button type='submit' form='[^']*' name='removecomment' value='\d+'>Take It Down</button></li>", ''), (r"<li><button type='submit' form='[^']*' name='press' value='pin:\d+'>Pin to Your Page</button></li>", ''), (r"(?<=<a class='rz-post-face' href=')bio\.php[^']*", 'PAGE'), (r"<details class='rz-post-more'><summary aria-label='More'><svg(?:(?!</svg>).)*</svg></summary><ul class='rz-post-menu'></ul></details>", ''),
                                       (r'rz-press-[\w-]+', 'rz-press-S'), (r"name='section' value='[^']*'", 'S'), (r"action='[^']*'", 'A'), (r'value="[0-9a-f]{64}"', 'T'), (r"(?<=rz-line-)\d+|(?<=rz-reply-)\d+|(?<=value='[a-z])([a-z]+):\d+", 'N'),
                                       (r"<(?:a href='bio\.php[^']*'|span) class='(?:rz-plain-link )?rz-comment-name'>(.*?)</(?:a|span)>", 'WHO'), (r"<span class='rz-comment-clan.*?</span></span> ?", ''), (r"<img class='rz-comment-portrait'[^>]*>", 'FACE'), (r"datetime='[^']*'>[^<]*", 'WHEN')):
                     shape = re.sub(pattern, name, shape)
@@ -353,13 +362,14 @@ class SamePostHttpTests(unittest.TestCase):
                 body = self.show(me, address)
 
                 # Block: neither sees the other, but where the staff work together; and Unblock beside it.
-                self.query('INSERT INTO account_follows (follower,followed,followdate) VALUES (?,?,NOW())', [you, me.acctid])
+                # It takes this player's own follow away. The other's of them stands, and nothing tells them (maintenance task 99; both went until then).
+                self.query('INSERT INTO account_follows (follower,followed,followdate) VALUES (?,?,NOW()),(?,?,NOW())', [you, me.acctid, me.acctid, you])
                 answer, sent, fields = self.press(me, body, f'block:{you}')
                 body, back, at = self.after(me, answer)
                 self.assertEqual((here + 'refresh=1', 'rz-talk', [(NEITHER.format(name), [(f'unblock:{you}', 'Unblock')])]), (back, at, said(body)))
                 self.assertEqual(([['Mine.']] if hides else [['Mine.', 'The first.']]), talk.lists(body))
                 self.after(me, me.request(sent, fields))
-                self.assertEqual(([(me.acctid, you)], []), (self.pairs('account_blocks', 'blocker', 'blocked'), self.pairs('account_follows', 'follower', 'followed')))
+                self.assertEqual(([(me.acctid, you)], [(you, me.acctid)]), (self.pairs('account_blocks', 'blocker', 'blocked'), self.pairs('account_follows', 'follower', 'followed')))
                 body, _, _ = self.after(me, self.press(me, body, f'unblock:{you}')[0])
                 self.assertEqual(([(f'You unblocked {name}.', [])], [['Mine.', 'The first.']], []), (said(body), talk.lists(body), self.pairs('account_blocks', 'blocker', 'blocked')))
 
@@ -425,20 +435,29 @@ class SamePostHttpTests(unittest.TestCase):
         # The event is there for who just walks in.
         self.assertIn('Something Special!', self.show(me, 'gardens.php'))
 
-    def test_deleting_from_the_dots(self):
+    def test_taking_down_from_the_dots(self):
+        """A moderator's "Take It Down": a page asks why, and its answer takes the line down and opens the place where it was, with what was done over the box. Until maintenance task 99 it was "Delete",
+        which did it at once and said nothing; a form from then gets the page too."""
         keeper, you = self.player('DotsKeeper', superuser=EDIT_COMMENTS), self.someone('DotsMaren')
         post = self.says('village', you, 'The post.')
         answer, game = self.says('village', you, 'The answer.', 4, post), self.says('village', 0, '/gameA bell.', 3)
         body = self.show(keeper, 'village.php')
         for number, at in ((answer, f'rz-line-{post}'), (game, 'rz-talk'), (post, 'rz-talk')):
-            self.assertIn(('removecomment', str(number), 'Delete'), menu(body, number))
+            self.assertIn(('removecomment', str(number), 'Take It Down'), menu(body, number))
             pressed, sent, fields = self.press(keeper, body, str(number), 'removecomment')
+            before = self.stored()
+            pressed, _, answered = self.why(keeper, pressed, 'Take Down a Reply' if number == answer else 'Take Down a Post')
+            self.assertEqual("It broke the game's rules.", answered['why'])
+            self.assertEqual(len(before['commentary']) - 1, len(self.stored()['commentary']), 'the page that asks takes nothing down')
             body, back, where = self.after(keeper, pressed)
             self.assertEqual(('village.php?refresh=1', at, None), (back, where, line(body, number)))
+            self.assertEqual([('Taken down.' + ('' if number == game else ' A letter tells Page DotsMaren why.'), [])], said(body))
         self.assertEqual([], talk.lists(body))
         self.assertEqual([post, answer, game], [int(found['commentid']) for found in self.query('SELECT commentid FROM moderatedcomments ORDER BY commentid')], 'each is in the record')
-        self.assertEqual(303, keeper.request(sent, fields)[0], 'one that is gone already changes nothing')
-        self.assertEqual(3, len(self.query('SELECT modid FROM moderatedcomments')))
+        for again in (fields, answered):
+            self.show(keeper, 'village.php')
+            self.assertRefused(keeper.request(sent, again), 404, "That isn't here any more." + NOTHING, 'village.php?refresh=1')
+        self.assertEqual(3, len(self.query('SELECT modid FROM moderatedcomments')), 'one that is gone already changes nothing')
 
     # The refusals ---------------------------------------------------------------------------------------------------
 

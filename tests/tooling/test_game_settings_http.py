@@ -75,7 +75,7 @@ CHANGES = {
     'daysperday': ('5', '3', 'A game day will last 4 hours 48 minutes (now 6 hours).'),
     'gameoffsetseconds': ('3600', '7200', 'The next new day will begin at '),
     'oldmail': ('13', '1', 'Daily maintenance will delete player mail, read or unread, older than 13 days.'),
-    'expirecontent': ('179', '1', "Daily maintenance will delete news, deleted comments and what was said at closed places (the clan halls, the Rock, the Hunter's Lodge, the Shades, Staff Chat and the notes on petitions) older than 179 days"),
+    'expirecontent': ('179', '1', "Daily maintenance will delete news, the record of what staff took down and what was said at closed places (the clan halls, the Rock, the Hunter's Lodge, the Shades, Staff Chat and the notes on petitions) older than 179 days"),
     'expiretrashacct': ('2', '3', 'Account expiry will delete accounts made more than 2 days ago that have never signed in: '),
     'expirenewacct': ('5', '1', 'Account expiry will delete level 1 accounts with no dragon kills that have not signed in for 5 days: '),
     'expireoldacct': ('15', '1', 'Account expiry will delete accounts that have not signed in for 15 days: '),
