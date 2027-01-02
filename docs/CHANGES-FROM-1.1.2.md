@@ -3625,5 +3625,7 @@ The last of the one feed's seven tasks (`CLAUDE.md`, "The one feed"; `docs/histo
 | An address of the old board, in an open tab or kept | n/a | The board | "No longer active", with a way back into the game, for the living and the dead | It is answered as every module's that isn't there | `test_an_old_address_of_the_board_says_that_it_is_gone` |
 | The step `0014-criersboard` | n/a | Installed the module | Does nothing | Its file is gone | `testTheOldBoardsOwnStepDoesNothingAnyMore` |
 | The database | n/a | 57 tables | 51: the module's six are gone | | `testTheOldBoardsStepStoppedAnywhereHasMovedEverythingOrNothing` |
+| A name in the last line of a post, on a phone | n/a | Its tap area covered 15 of the 44 pixels of the heart or the bubble under it | The button has all of its 44 pixels, the name what is left | A tap on the heart opened a player's page | In a browser, `tests/browser/names.py`, at 320 and 390 |
+| What a post's dots, the lines over a box and the staff's pages under an account call a "Page" whose stored name is "Pageant" | "ant", wherever the name was cut so | "ant" | "Pageant", as "@" calls them | The title is taken off the front of a name alone | `testThePagesCallAPlayerByThatNameToo` |
 
 Gone from the language of a host's translation: everything under "module-criersboard".

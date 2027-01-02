@@ -1303,7 +1303,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     has it in gold and no link, as the speaker's name is none for them. Once the player is gone or while they are locked it is plain words, and so it is at a closed place, in the staff's
     lists, the letters, the record and the preview.
   - **On a phone** every button is a target of 44px, and nothing scrolls sideways at 320px. A post with one line of words is 104px tall at every width. A name in the words is a target of 44px
-    too, 4px over its line and 16px under it, over what stands there, so the line is as tall as any other.
+    too, 4px over its line and 16px under it, over what stands there, so the line is as tall as any other. Only a button under the words lies over it: where a name in the last line stands over the
+    heart or the bubble, the button has all of its 44px and the name what is left (maintenance task 101; before: the name took 15 of them).
   Moderation's lists keep the row as it was, byte for byte.
 
   The talk form (the composer): over the list since maintenance task 96 (before: under it), its label (the page's message, for example "Speak" in the village) on its own line, in

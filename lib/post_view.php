@@ -110,15 +110,14 @@ function resurrection_post_likes(int $line): array {
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * A player's name without its title, as plain text: what the dots and the line over the box call them.
+ * A player's name without its title, as plain text: what the dots and the line over the box call them. It is the one "@" calls them by (maintenance task 101; until then a "Page" stored as
+ * "Pageant" was "ant").
  *
  * @param array<string, mixed> $account its name, title and ctitle
  */
 function resurrection_post_name(array $account): string {
     require_once __DIR__ . '/names.php';
-    $account = ['name' => (string)($account['name'] ?? ''), 'title' => (string)($account['title'] ?? ''), 'ctitle' => (string)($account['ctitle'] ?? '')];
-    $name = trim((string)full_sanitize((string)get_player_basename($account)));
-    return $name !== '' ? $name : trim((string)full_sanitize($account['name']));
+    return resurrection_shown_name($account);
 }
 
 /**

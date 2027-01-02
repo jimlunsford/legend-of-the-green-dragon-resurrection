@@ -2806,13 +2806,15 @@ a.rz-at:hover, a.rz-at:focus-visible { color: var(--accent-hover); text-decorati
   /* A post's buttons (maintenance task 96): full targets, and the row no taller for it. */
   .rz-post-more { margin: -11px -12px -11px -2px; }
   .rz-post-more > summary { width: var(--touch-target); height: var(--touch-target); }
-  .rz-content .rz-post-act { min-width: var(--touch-target); min-height: var(--touch-target); margin: 0 0 -10px; }
+  /* Where a name in the last line of the words (.rz-at, below) lies over one, the button is on top: all of its 44 pixels are its own (maintenance task 101). */
+  .rz-content .rz-post-act { position: relative; min-width: var(--touch-target); min-height: var(--touch-target); margin: 0 0 -10px; }
   .rz-content .rz-post-all { min-height: var(--touch-target); min-width: var(--touch-target); padding: 0; margin: -6px 0; }
   .rz-content .rz-poweredby { margin: -8px 0 -8px auto; }
   /* The portrait's link (Maintenance task 97) is a tap target too, and takes no more room than the portrait. */
   .rz-content a.rz-post-face { box-sizing: border-box; min-width: 0; min-height: 0; margin: -2px -6px; padding: 2px 6px; }
   .rz-content .rz-post-replies a.rz-post-face { margin: -7px -9px; padding: 7px 9px; }
-  /* So is a name in the words (maintenance task 100): more of it under the line than over it, where the speaker's name is, and the line as it was. */
+  /* So is a name in the words (maintenance task 100): more of it under the line than over it, where the speaker's name is, and the line as it was;
+     a button of the row under it that it lies over keeps its own (maintenance task 101). */
   .rz-content a.rz-at { position: relative; margin: 0 -8px; padding: 6px 8px 18px; }
   .rz-poweredby a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
   /* A form's buttons (a shop's item buttons among them) are at least a tap target wide. */

@@ -72,11 +72,11 @@ function resurrection_account_name(array $row): string {
 }
 
 /**
- * The player's name without its title, as plain text, as the staff speak of them.
+ * The player's name without its title, as plain text, as the staff speak of them: a title that the name only begins with stays (resurrection_shown_name(), maintenance task 101).
  * @param array<string, mixed> $row
  */
 function resurrection_account_short_name(array $row): string {
-    $name = trim((string)full_sanitize((string)get_player_basename($row)));
+    $name = resurrection_shown_name($row);
     return $name === '' ? resurrection_account_name($row) : $name;
 }
 

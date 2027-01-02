@@ -54,6 +54,7 @@ $likes = static function (array $line, int $count, bool $rowan = false) use ($wh
 for ($n = 0; $n < 26; $n++) $says(['village','inn','gardens'][$n % 3], ['Hespera','Oswin'][$n % 2], "An older word, number $n.", 2000 - $n);
 $a = $says('at-forest','Rowan','Looking for two for the hunt at dusk. Level 8 and up. Bring your own potions.',61); $likes($a, 3);
 $says('at-forest','Corwin','I am in. Level 9, and I have potions.',30,[],$a);
+$likes($says('gardens','Corwin','@Maren!',90,['Maren']), 12);
 $b = $says('inn','Hespera','Who took my chair?',42); $likes($b, 3, true);
 $likes($says('inn','Brannock','Ask @Rowan. He was in it at noon.',15,['Rowan'],$b), 2);
 $likes($says('village','Oswin','Is it true that @Hespera has nine dragons?',12,['Hespera']), 1);

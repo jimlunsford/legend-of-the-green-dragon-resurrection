@@ -92,6 +92,26 @@ const holds = (step, found) => check(step, found, true);
       holds(n(`${name}: nothing is wider than the page`), await fits(page));
       if (phone) check(n(`${name}: every control is a target of 44px, and its middle is reached`), [await small(page), await covered(page)], [[], []]);
     }
+    // Where a name in the last line of the words stands over a button of the row under them, the button has all of its 44 pixels, and the name what is left: what a finger hits at each pixel of the two
+    // (maintenance task 101; until then a name took 15 of the 44 from the heart under it).
+    if (phone) {
+      await go(page, '.rz-feedtabs a:has-text("Everyone")');
+      const reach = await page.evaluate(() => {
+        const found = [];
+        for (const act of document.querySelectorAll('ul.rz-posts .rz-post-act')) {
+          act.scrollIntoView({ block: 'center' });
+          const b = act.getBoundingClientRect(), name = [...document.querySelectorAll('ul.rz-posts a.rz-at')].find((a) => { const r = a.getBoundingClientRect(); return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; });
+          if (!name) continue;
+          const rows = (r, e, x) => [...Array(Math.round(r.height)).keys()].filter((y) => e.contains(document.elementFromPoint(x + .5, r.top + y + .5))).length;
+          const n = name.getBoundingClientRect(), x = Math.round(Math.max(n.left, b.left) + (Math.min(n.right, b.right) - Math.max(n.left, b.left)) / 2);
+          found.push([name.textContent, act.matches('button') ? 'heart' : 'bubble', `${rows(b, act, x)} of ${Math.round(b.height)}`, `${rows(n, name, x)} of ${Math.round(n.height)}`]);
+        }
+        scrollTo(0, 0);
+        return found;
+      });
+      check(n('a name over a button takes nothing of it'), [reach.length > 0, reach.filter(([, , button]) => button !== '44 of 44'), reach.filter(([, , , name]) => parseInt(name) < 24)], [true, [], []]);
+      console.error(`${width}: a name over a button, the pixels of each that a finger reaches: ${JSON.stringify(reach)}`);
+    }
     // A name opens that player's page, whose way back is the tab.
     page.asked.length = 0;
     await go(page, `${maren} .rz-at:text-is("@Brannock")`);
