@@ -759,6 +759,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT99-20270101.md](history/maintenance/MAINT99-20270101.md): maintenance task 99, the staff's side: the eleven parts with their files and
   tests, what one press writes, whose a line is in SQL as in PHP, what tells of who reported and of whom a player follows or blocks, what the upgrade step adds, every test
   that changed with why, the numbers, what was chosen and what was found and left alone (2027-01-01).
+- [MAINT100-20270102.md](history/maintenance/MAINT100-20270102.md): maintenance task 100, @Name: the eight parts with their files and tests, which names call
+  whom and which don't, how a name is kept and shown, what nobody may learn of it, every test that changed with why, the numbers, what was chosen and what was found and
+  left alone (2027-01-02).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

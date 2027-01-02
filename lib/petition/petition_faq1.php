@@ -92,6 +92,7 @@ resurrection_help_ask($asked, "`^19. What's the Feed?`n");
 resurrection_help_say($asked, "`@It's The Crier's Board: everything players say in the open, all in one place, the newest first.`n");
 resurrection_help_say($asked, "Once you're signed in it's at the top of every page, or at the bottom on a phone.");
 resurrection_help_say($asked, "You can post there, like and answer what others say, and follow the players you want to hear from.");
-resurrection_help_say($asked, "A number on it says how many new replies your own posts have.`n`n");
+resurrection_help_say($asked, "To call somebody in the open, write @ and their name without the title, like @Rowan. It lands in their Replies.");
+resurrection_help_say($asked, "A number on it says how many new posts and replies answer you or name you.`n`n");
 rawoutput(resurrection_help_questions($asked, true));
 ?>

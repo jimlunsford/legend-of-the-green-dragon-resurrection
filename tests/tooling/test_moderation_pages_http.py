@@ -1424,6 +1424,11 @@ class ModerationPagesHttpTests(unittest.TestCase):
                 # A moderator's press was "Delete" until maintenance task 99. None of these lines is the moderator's own, which has it no more.
                 self.assertEqual(len(re.findall(r'''name=.removecomment.''', talk)), talk.count(">Take It Down</button>"), address)
                 talk = talk.replace(">Take It Down</button>", ">Delete</button>")
+                # A box at a public place has the list of players while a name is written since maintenance task 100, the place's own and each reply's; at a closed one none has.
+                boxes = talk.count("id='inputinsertcommentary'") + talk.count("name='reply'")
+                self.assertGreater(boxes, 0, address)
+                self.assertEqual(0 if address.startswith(('rock.php', 'superuser.php', 'viewpetition.php')) else boxes, talk.count('data-rz-names'), address)
+                talk = talk.replace("data-rz-names='chatfeed.php'\nsize='40'", "size='40'").replace(" maxlength='280' data-rz-names='chatfeed.php'>", " maxlength='280'>")
                 found[f'{who} {address}'] = self.before98(talk, '/' + address)
         return found
 
@@ -1445,7 +1450,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
     def test_the_talk_of_every_other_page_is_byte_for_byte_as_it_was(self):
         """tests/fixtures/talk-maintenance-96.json has a hash of each, made by this test on the code of maintenance task 96, which drew the talk anew. Until
         then it was talk-662c94e.json, from the code before task 76, which changed Moderation alone. Maintenance task 97 added two things to the list's own tag, and nothing else, and
-        task 99 named a moderator's press "Take It Down"."""
+        task 99 named a moderator's press "Take It Down"; task 100 marked the boxes that have the list of players, which talks() counts and takes out."""
         found = {page: {'length': len(talk), 'sha256': hashlib.sha256(talk.encode()).hexdigest()} for page, talk in self.talks().items()}
         self.assertEqual(json.loads(RECORD.read_text())['pages'], found)
         self.assertEqual(14, len(found))

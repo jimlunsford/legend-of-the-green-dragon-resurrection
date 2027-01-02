@@ -60,6 +60,12 @@
     button, which the page has only then (noscript), shows what is new.
   - data-rz-feed-tab="following" and data-rz-feed-page on the feed's list (maintenance task 97, lib/feed.php): its questions are
     POSTs with the form token, so that no address names a post, and "See All" is a button of the page's form there.
+  - data-rz-names="chatfeed.php" on the box of a place where a name calls somebody, a reply's too (maintenance task 100, lib/post_names.php): 200 ms after the
+    last key, with the caret after "@" and at least one letter or digit, it asks that address, on this origin, whose name begins so, by a POST with the form
+    token, so that no address names a player, and an answer that comes late is thrown away. Under the box stands the list, a combobox's: the arrows go through it, Enter,
+    Tab, a press or a tap takes one, Escape closes it, and so does the box when it loses the focus. What is taken stands in the place of what was typed of the name,
+    with a space after it, within the box's maxlength. With any other answer, no network, or a browser that can't read the letters of a name, there is no list, and
+    a name is typed whole. The markup of its rows is the answer's.
   - data-rz-ago-now, -m, -h and -d on the same list (maintenance task 55): the words of a comment's age, for a player who
     reads Relative Time. After each answer the script writes every age in the list anew from the server's time in it
     ("now"), never from this browser's clock, into the text that is there: the list announces additions, so a screen
@@ -287,6 +293,190 @@
     if (field && field.nodeType === 1 && field.hasAttribute('data-rz-preview')) { preview(field); }
   });
 
+  // The list of players while a name is written (maintenance task 100): data-rz-names on a box.
+  var NAMES_WAIT = 200;
+  var LETTER = '[\\p{L}\\p{M}\\p{Nd}]';
+  // A name up to the caret, the rest of it after the caret, and what stands before its "@": a letter, unless it is a color mark's.
+  var NAME_TYPED = null, NAME_REST, LETTER_LAST, COLOR_LAST = /`[0-7~!@#$%^&)eEgGjJkKlLmMpPqQRTtVvxXyY]$/;
+  try {
+    NAME_REST = new RegExp('^' + LETTER + '*', 'u');
+    LETTER_LAST = new RegExp(LETTER + '$', 'u');
+    NAME_TYPED = new RegExp('@([\\p{L}\\p{Nd}]' + LETTER + '*)$', 'u');
+  } catch (err) { /* no list in this browser */ }
+  // The open list, its box, and the question that is waited for: a later one, or none, makes an answer a late one.
+  var names = { list: null, field: null, timer: null, asked: 0 };
+
+  // The name the caret stands in, as the server reads one: where its "@" is, where it ends, and what is typed of it up to the caret; null for none.
+  function nameAt(field) {
+    var caret = field.selectionStart;
+    if (caret === null || caret !== field.selectionEnd) { return null; }
+    var typed = NAME_TYPED.exec(field.value.slice(0, caret));
+    if (!typed) { return null; }
+    var before = field.value.slice(0, typed.index);
+    if (/`$/.test(before) || (LETTER_LAST.test(before) && !COLOR_LAST.test(before))) { return null; }
+    return { at: typed.index, end: caret + NAME_REST.exec(field.value.slice(caret))[0].length, typed: typed[1] };
+  }
+
+  function namesOf(list) { return Array.prototype.slice.call(list.children); }
+
+  function namesChosen() { return names.list.querySelector('li[aria-selected="true"]'); }
+
+  function namesChoose(row) {
+    namesOf(names.list).forEach(function (one) { one.setAttribute('aria-selected', String(one === row)); });
+    names.field.setAttribute('aria-activedescendant', row.id);
+  }
+
+  // The box is a combobox from its first focus on, and beside it is the line that says how many there are.
+  function namesReady(field) {
+    var form = field.form;
+    if (field.getAttribute('role') !== 'combobox') {
+      field.setAttribute('role', 'combobox');
+      field.setAttribute('aria-autocomplete', 'list');
+      field.setAttribute('aria-haspopup', 'listbox');
+      field.setAttribute('aria-expanded', 'false');
+      field.setAttribute('autocomplete', 'off');
+    }
+    var said = form.querySelector('.rz-atsaid');
+    if (!said) {
+      said = document.createElement('span');
+      said.className = 'rz-sr rz-atsaid';
+      said.setAttribute('role', 'status');
+      form.appendChild(said);
+    }
+    return said;
+  }
+
+  // No list, and no answer that is still to come.
+  function namesClose() {
+    names.asked++;
+    if (names.timer) { clearTimeout(names.timer); names.timer = null; }
+    if (!names.list) { return; }
+    names.list.parentNode.removeChild(names.list);
+    names.list = null;
+    names.field.setAttribute('aria-expanded', 'false');
+    names.field.removeAttribute('aria-controls');
+    names.field.removeAttribute('aria-activedescendant');
+    namesReady(names.field).textContent = '';
+  }
+
+  // Right under the box, and in sight: over the phone's bar and the keyboard, as far as the box itself stays.
+  function namesPlace(field, list) {
+    list.style.left = field.offsetLeft + 'px';
+    list.style.top = (field.offsetTop + field.offsetHeight + 6) + 'px';
+    var bar = document.querySelector('.rz-tabbar');
+    var top = bar ? bar.getBoundingClientRect() : null;
+    var floor = top && top.height > 0 ? top.top : window.innerHeight;
+    if (window.visualViewport) { floor = Math.min(floor, window.visualViewport.offsetTop + window.visualViewport.height); }
+    var over = list.getBoundingClientRect().bottom + 6 - floor;
+    if (over > 0) { window.scrollBy(0, Math.min(over, Math.max(0, field.getBoundingClientRect().top - 6))); }
+  }
+
+  function namesOpen(field, found, words) {
+    var said = namesReady(field);
+    namesClose();
+    var list = document.createElement('ul');
+    list.className = 'rz-atlist';
+    list.id = 'rz-names';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', String(words.list || ''));
+    // A reply's stands in the list of the posts, which announces what comes in: its rows are no posts.
+    list.setAttribute('aria-live', 'off');
+    found.forEach(function (one, n) {
+      var row = document.createElement('li');
+      row.id = 'rz-name-' + n;
+      row.setAttribute('role', 'option');
+      row.setAttribute('data-rz-name', one.name);
+      row.innerHTML = one.html;
+      list.appendChild(row);
+    });
+    names.list = list;
+    names.field = field;
+    field.form.appendChild(list);
+    field.setAttribute('aria-expanded', 'true');
+    field.setAttribute('aria-controls', list.id);
+    namesChoose(list.firstChild);
+    said.textContent = String(words.count || '');
+    namesPlace(field, list);
+  }
+
+  // The name in the place of what was typed of it, with a space; without the space, or not at all, where the box has no room.
+  function namesTake(row) {
+    var field = names.field, word = nameAt(field), name = '@' + row.getAttribute('data-rz-name');
+    namesClose();
+    if (!word) { return; }
+    var before = field.value.slice(0, word.at), after = field.value.slice(word.end), most = field.maxLength > 0 ? field.maxLength : Infinity;
+    var put = name + ' ', rest = after.replace(/^ /, '');
+    if ((before + put + rest).length > most) { put = name; rest = after; }
+    if ((before + put + rest).length > most) { return; }
+    field.value = before + put + rest;
+    field.setSelectionRange(before.length + put.length, before.length + put.length);
+    if (field.hasAttribute('data-rz-preview')) { preview(field); }
+    field.focus();
+  }
+
+  function namesAsk(field) {
+    var word = nameAt(field);
+    var address = feedAddress(field, 'data-rz-names');
+    var token = field.form.querySelector('input[name="csrf_token"]');
+    if (!word || !address || !token) { namesClose(); return; }
+    var mine = ++names.asked;
+    var answered = function (answer) {
+      if (mine !== names.asked) { return; }
+      var found = answer && Array.isArray(answer.names) ? answer.names.filter(function (one) { return one && typeof one.name === 'string' && typeof one.html === 'string'; }) : [];
+      if (!found.length || document.activeElement !== field || !nameAt(field)) { namesClose(); return; }
+      namesOpen(field, found, answer.words || {});
+    };
+    window.fetch(address.href, { method: 'POST', credentials: 'include', redirect: 'manual', cache: 'no-store',
+      headers: { 'Accept': 'application/json' }, body: new URLSearchParams({ csrf_token: token.value, names: word.typed }) })
+      .then(feedAnswer).then(answered, function () { answered(null); });
+  }
+
+  // A key more or less: what no longer fits leaves the list at once, and the next question is put once the keys rest.
+  function namesTyped(field) {
+    var word = nameAt(field);
+    if (names.timer) { clearTimeout(names.timer); names.timer = null; }
+    names.asked++;
+    if (!word) { namesClose(); return; }
+    if (names.list && names.field === field) {
+      namesOf(names.list).forEach(function (row) {
+        if (row.getAttribute('data-rz-name').toLowerCase().indexOf(word.typed.toLowerCase()) !== 0) { names.list.removeChild(row); }
+      });
+      if (!names.list.firstChild) { namesClose(); } else if (!namesChosen()) { namesChoose(names.list.firstChild); }
+    }
+    names.timer = setTimeout(function () { names.timer = null; namesAsk(field); }, NAMES_WAIT);
+  }
+
+  function namesField(node) { return NAME_TYPED && window.fetch && node && node.nodeType === 1 && node.hasAttribute('data-rz-names') && node.form ? node : null; }
+
+  document.addEventListener('focusin', function (e) { var field = namesField(e.target); if (field) { namesReady(field); } });
+  document.addEventListener('focusout', function (e) { if (namesField(e.target)) { namesClose(); } });
+  document.addEventListener('input', function (e) { var field = namesField(e.target); if (field) { namesReady(field); namesTyped(field); } });
+
+  document.addEventListener('keydown', function (e) {
+    if (!names.list || e.target !== names.field || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) { return; }
+    var rows = namesOf(names.list), chosen = namesChosen();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      namesChoose(rows[(rows.indexOf(chosen) + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length]);
+    } else if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) {
+      namesTake(chosen);
+    } else if (e.key === 'Escape') {
+      namesClose();
+    } else { return; }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  });
+
+  // The caret left the name by a key or a click: no list for it any more.
+  ['keyup', 'click'].forEach(function (name) {
+    document.addEventListener(name, function (e) { if (names.list && e.target === names.field && !nameAt(names.field)) { namesClose(); } });
+  });
+
+  // The box keeps the focus while one of the list is pressed.
+  document.addEventListener('mousedown', function (e) { if (closest(e.target, '.rz-atlist')) { e.preventDefault(); } });
+  document.addEventListener('click', function (e) {
+    var row = names.list && closest(e.target, '.rz-atlist > li');
+    if (row) { namesTake(row); }
+  });
 
   // The chat feed (maintenance task 37): data-rz-feed on a talk's list, read in ready().
   var FEED_EVERY = 15000;

@@ -16,7 +16,7 @@ use Resurrection\Security\Csrf;
  */
 final class PostsTest extends TestCase
 {
-    private const array TABLES = ['commentary_likes', 'commentary_reports', 'commentary_taken', 'account_follows', 'account_blocks', 'account_feed', 'account_pages', 'account_page_reports', 'moderatedpages'];
+    private const array TABLES = ['commentary_likes', 'commentary_reports', 'commentary_names', 'commentary_taken', 'account_follows', 'account_blocks', 'account_feed', 'account_pages', 'account_page_reports', 'moderatedpages'];
     /** The game's own closed places; the Shades' section is the gypsy's tent's too. */
     private const array CLOSED = ['clan-3', 'veterans', 'hunterlodge', 'shade', 'superuser', 'pet-5'];
     private const array VILLAGES = ['village-Human', 'village-Elf', 'village-Dwarf', 'village-Troll'];
@@ -147,6 +147,7 @@ final class PostsTest extends TestCase
     }
 
     private static function like(int $line, int $who): void { db_query('INSERT INTO commentary_likes (commentid,acctid,likedate) VALUES (?,?,NOW())', true, [$line, $who]); }
+    private static function calls(int $line, int $who): void { db_query("INSERT INTO commentary_names (commentid,acctid,name) VALUES (?,?,'x')", true, [$line, $who]); }
     private static function report(int $line, int $who, int $closed = 0): void { db_query("INSERT INTO commentary_reports (commentid,reporter,reason,reportdate,closed) VALUES (?,?,'',NOW(),?)", true, [$line, $who, $closed]); }
     private static function blocks(int $who, int $whom): void { db_query('INSERT INTO account_blocks (blocker,blocked,blockdate) VALUES (?,?,NOW())', true, [$who, $whom]); }
     private static function follows(int $who, int $whom): void { db_query('INSERT INTO account_follows (follower,followed,followdate) VALUES (?,?,NOW())', true, [$who, $whom]); }
@@ -1270,7 +1271,7 @@ final class PostsTest extends TestCase
         $otherPost = self::line($other, 'x');
         $reply = self::line($gone, 'x', $otherPost);
         $beside = self::line($third, 'x', $otherPost);
-        foreach ([$post, $onTheirs, $otherPost, $reply, $beside] as $line) foreach ([$gone, $other, $third] as $who) { self::like($line, $who); self::report($line, $who); }
+        foreach ([$post, $onTheirs, $otherPost, $reply, $beside] as $line) foreach ([$gone, $other, $third] as $who) { self::like($line, $who); self::report($line, $who); self::calls($line, $who); }
         foreach ([[$gone, $other], [$other, $gone], [$other, $third]] as [$one, $two]) { self::follows($one, $two); self::blocks($one, $two); }
         foreach ([$gone, $other] as $who) {
             db_query('INSERT INTO commentary_taken (author,postdate) VALUES (?,NOW())', true, [$who]);
@@ -1293,6 +1294,8 @@ final class PostsTest extends TestCase
         self::assertSame([$otherPost, $beside], $this->lines());
         self::assertSame([[$otherPost, $other], [$otherPost, $third], [$beside, $other], [$beside, $third]], self::pairs('commentary_likes', 'commentid', 'acctid'));
         self::assertSame([[$otherPost, $other], [$otherPost, $third], [$beside, $other], [$beside, $third]], self::pairs('commentary_reports', 'commentid', 'reporter'));
+        // Whom their lines call, and every calling of them (Maintenance task 100).
+        self::assertSame([[$otherPost, $other], [$otherPost, $third], [$beside, $other], [$beside, $third]], self::pairs('commentary_names', 'commentid', 'acctid'));
         self::assertSame([[$other, $third]], self::pairs('account_follows', 'follower', 'followed'));
         self::assertSame([[$other, $third]], self::pairs('account_blocks', 'blocker', 'blocked'));
         self::assertSame([(string)$other], array_map('strval', array_column(db_query('SELECT author FROM commentary_taken'), 'author')));
@@ -1315,11 +1318,12 @@ final class PostsTest extends TestCase
         $lost = self::line($two, 'x', $base);
         $this->kept(['commentid' => $base + 1, 'parent' => 0]);
         $waits = self::line($two, 'x', $base + 1);
-        foreach ([$post, $reply, $lost, $waits, $base, $base + 1] as $line) { self::like($line, $one); self::report($line, $two); }
-        // Of accounts that are gone: a like, a report, and a follow and a block either way.
+        foreach ([$post, $reply, $lost, $waits, $base, $base + 1] as $line) { self::like($line, $one); self::report($line, $two); self::calls($line, $two); }
+        // Of accounts that are gone: a like, a report, a calling of them, and a follow and a block either way.
         $nobody = 4294967000;
         self::like($post, $nobody);
         self::report($post, $nobody);
+        self::calls($post, $nobody);
         foreach ([[$one, $two], [$one, $nobody], [$nobody, $one]] as [$a, $b]) { self::follows($a, $b); self::blocks($a, $b); }
         foreach ([$one, $nobody] as $who) db_query('INSERT INTO account_feed (acctid,repliesseen) VALUES (?,7)', true, [$who]);
         // Pages of one who is there, pinned to what is, of one whose pin is to nothing, and of one who is gone; and reports either way.
@@ -1333,6 +1337,7 @@ final class PostsTest extends TestCase
             self::assertSame([$post, $reply, $waits], $this->lines(), $time);
             self::assertSame([[$post, $one], [$reply, $one], [$waits, $one], [$base + 1, $one]], self::pairs('commentary_likes', 'commentid', 'acctid'), $time);
             self::assertSame([[$post, $two], [$reply, $two], [$waits, $two], [$base + 1, $two]], self::pairs('commentary_reports', 'commentid', 'reporter'), $time);
+            self::assertSame([[$post, $two], [$reply, $two], [$waits, $two], [$base + 1, $two]], self::pairs('commentary_names', 'commentid', 'acctid'), $time);
             self::assertSame([[$one, $two]], self::pairs('account_follows', 'follower', 'followed'), $time);
             self::assertSame([[$one, $two]], self::pairs('account_blocks', 'blocker', 'blocked'), $time);
             self::assertSame([[$one, 7]], self::pairs('account_feed', 'acctid', 'repliesseen'), $time);

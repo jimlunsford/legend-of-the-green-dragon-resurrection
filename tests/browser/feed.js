@@ -66,11 +66,11 @@ const holds = (step, found) => check(step, found, true);
     // The button and the tab, on the village.
     await shot(page, `village-${width}`);
     if (phone) {
-      check(n('the tabs of the village'), await words(page, '.rz-tabbar .rz-tab-label'), ['Go', 'FeedFeed: 2 new replies', 'Character', 'More']);
+      check(n('the tabs of the village'), await words(page, '.rz-tabbar .rz-tab-label'), ['Go', 'FeedFeed: 2 new', 'Character', 'More']);
       check(n('its number, and the header has Mail alone'), [await words(page, `${tab} .rz-tabmark`), await page.isVisible(button), await page.isVisible('.rz-phonehead .rz-control-mail')], [['2'], false, true]);
     } else {
       check(n("the button is the header's first, with its number and its words"), [await page.$$eval('.rz-header-actions > a', (all) => all.map((a) => a.getAttribute('href'))), await page.getAttribute(button, 'aria-label'), await words(page, `${button} .rz-badge`), await page.isVisible('.rz-tabbar')],
-        [['feed.php', 'mail.php', 'motd.php', 'petition.php'], 'Feed: 2 new replies', ['2'], false]);
+        [['feed.php', 'mail.php', 'motd.php', 'petition.php'], 'Feed: 2 new', ['2'], false]);
     }
     const village = await page.$eval('h1', (h) => h.textContent);
     await go(page, phone ? tab : button);

@@ -97,7 +97,7 @@ function resurrection_account_mail_schema(): array {
 }
 
 /**
- * The one feed's tables, five of maintenance task 95 (lib/posts.php) and one of task 97: who likes which line, who reported which and why, the times of the
+ * The one feed's tables, five of maintenance task 95 (lib/posts.php), one of task 97 and one of task 100: who likes which line, who reported which and why, the times of the
  * lines their authors took down, and who follows and who blocks whom. The reports', the follows' and the blocks' are The Crier's Board's
  * (modules/criersboard.php), made for the core. upgrades/0018-one-feed-ground.php holds its own literal copy, because a step on main never
  * changes; the columns the talk's own two tables have since then are in lib/all_tables.php.
@@ -121,6 +121,14 @@ function resurrection_posts_schema(): array {
             'key-PRIMARY' => ['name' => 'PRIMARY', 'type' => 'primary key', 'unique' => '1', 'columns' => 'commentid,reporter'],
             'key-open' => ['name' => 'open', 'type' => 'key', 'columns' => 'closed,commentid'],
             'key-reporter' => ['name' => 'reporter', 'type' => 'key', 'columns' => 'reporter,closed'],
+        ],
+        // Whom a line calls, and the name as it was typed (maintenance task 100, upgrades/0023-names-called.php, lib/post_names.php).
+        'commentary_names' => [
+            'commentid' => ['name' => 'commentid', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'acctid' => ['name' => 'acctid', 'type' => 'int(11) unsigned', 'default' => '0'],
+            'name' => ['name' => 'name', 'type' => 'varchar(60)', 'default' => ''],
+            'key-PRIMARY' => ['name' => 'PRIMARY', 'type' => 'primary key', 'unique' => '1', 'columns' => 'commentid,acctid'],
+            'key-player' => ['name' => 'player', 'type' => 'key', 'columns' => 'acctid,commentid'],
         ],
         'commentary_taken' => [
             'takenid' => ['name' => 'takenid', 'type' => 'int(11) unsigned', 'extra' => 'auto_increment'],

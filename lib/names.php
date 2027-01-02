@@ -115,4 +115,26 @@ function resurrection_colored_name(string $name, ?array $old=null): string {
 	return ($title === '' ? '' : $title . ' ') . $name . '`0';
 }
 
+/**
+ * A text without its color marks, as appoencode() draws it: a doubled mark is one that shows, and so does a mark before a letter that is no code's.
+ */
+function resurrection_name_plain(string $text): string {
+	return trim((string)preg_replace('/`(?:(`)|[0-7~!@#$%^&)eEgGjJkKlLmMpPqQRTtVvxXyYbich])/', '$1', $text));
+}
+
+/**
+ * A player's name as the game shows it, without the title and the colors (maintenance task 100: what "@Rowan" calls them by, lib/post_names.php). The title is the
+ * one they show, and it is taken off the front of accounts.name alone, where a space and a name follow it. get_player_basename() looks for it anywhere, so that of
+ * the "Page" named "Pageant", whose title was left out of the name, it gives "ant".
+ *
+ * @param array<string, mixed> $account its name, title and ctitle
+ */
+function resurrection_shown_name(array $account): string {
+	$name = resurrection_name_plain((string)($account['name'] ?? ''));
+	$title = resurrection_name_plain((string)get_player_title(['title' => (string)($account['title'] ?? ''), 'ctitle' => (string)($account['ctitle'] ?? '')]));
+	if ($title === '' || !str_starts_with($name, $title)) return $name;
+	$rest = substr($name, strlen($title));
+	return preg_match('/\A\s+\S/u', $rest) === 1 ? trim($rest) : $name;
+}
+
 ?>

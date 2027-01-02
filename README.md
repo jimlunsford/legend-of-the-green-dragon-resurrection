@@ -203,11 +203,10 @@ comes back, and decides what ships.
 
 Featured projects:
 
-- **[Free Country](https://github.com/jimlunsford/freecountry):** A free-to-play browser game for phones. Columbus,
-  Indiana, has fallen to an invasion, and you stayed to fight to take it back. Each day you patrol, fight, and level up,
-  working toward the bosses who hold the town. In development. Launching at
-  [freecountrygame.com](https://freecountrygame.com/). [How it's
-  built](https://jimlunsford.com/free-country-the-game-im-building/).
+- **[Free Country](https://github.com/jimlunsford/freecountry):** A free browser game about war and survival, told in text
+  and pictures. They invaded the country. Take it back, town by town, starting in Columbus, Indiana. In development.
+  Launching at [freecountrygame.com](https://freecountrygame.com/). [Build
+  notes](https://jimlunsford.com/tag/free-country/).
 - **[Bonumark Stream](https://github.com/jimlunsford/bonumarkstream):** An open-source microblogging and independent
   publishing platform built with PHP and MariaDB. Features include content portability, customizable themes, and
   optional ActivityPub federation. [Project website](https://bonumark.org/).

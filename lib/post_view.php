@@ -17,6 +17,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  *   beside the name, and "See All" a button. What a page mixes of several places is the feed's own: its form, its token and its way back.
  * - Since maintenance task 98 a name and a portrait are a link to that player's page wherever the post stands, in what comes in by itself and under the Message of the
  *   Day too, and a player's page (lib/player_page.php) draws its posts as the feed does, the pinned one first. The dots of one's own post pin it there.
+ * - Since maintenance task 100 a name in the words that calls somebody, "@Rowan", is a link to their page too (lib/post_names.php), at a public place. In the feed's tab
+ *   Replies a line that names the reader says "Named you" after its time.
  */
 
 /** From this many replies on, the first is shown and a link to all of them. */
@@ -63,14 +65,14 @@ function resurrection_posts_marks(array $numbers): string {
 /**
  * What hangs on these posts, each asked for once however many they are: how many replies each holds and how many of them the reader sees, the
  * replies that are shown, the oldest first (one or two whole, from three on the first; all of a post in $open), and of each post and each reply
- * shown how many like it and whether the reader does.
+ * shown how many like it and whether the reader does, and, with $names, whom it calls (maintenance task 100).
  *
  * @param list<int> $posts
  * @param list<int> $open
- * @return array{held: array<int, int>, seen: array<int, int>, replies: array<int, list<array<string, mixed>>>, likes: array<int, array{0: int, 1: bool}>}
+ * @return array{held: array<int, int>, seen: array<int, int>, replies: array<int, list<array<string, mixed>>>, likes: array<int, array{0: int, 1: bool}>, calls: array<int, array<array-key, int>>}
  */
-function resurrection_posts_hanging(array $posts, array $open = []): array {
-    $hanging = ['held' => [], 'seen' => [], 'replies' => [], 'likes' => []];
+function resurrection_posts_hanging(array $posts, array $open = [], bool $names = false): array {
+    $hanging = ['held' => [], 'seen' => [], 'replies' => [], 'likes' => [], 'calls' => []];
     if ($posts === []) return $hanging;
     $shown = [];
     foreach (db_query('SELECT r.parent, COUNT(*) AS held, SUM(r.seen) AS seen, MIN(CASE WHEN r.seen=1 THEN r.commentid END) AS oldest, MAX(CASE WHEN r.seen=1 THEN r.commentid END) AS newest FROM (SELECT c.parent, c.commentid, CASE WHEN '
@@ -89,6 +91,7 @@ function resurrection_posts_hanging(array $posts, array $open = []): array {
     foreach (db_query('SELECT commentid, COUNT(*) AS likes, SUM(acctid=?) AS mine FROM ' . db_prefix('commentary_likes') . ' WHERE commentid IN (' . resurrection_posts_marks($lines) . ') GROUP BY commentid', true, [resurrection_posts_reader()[0], ...$lines]) as $row) {
         $hanging['likes'][(int)$row['commentid']] = [(int)$row['likes'], (int)$row['mine'] > 0];
     }
+    if ($names) $hanging['calls'] = resurrection_names_of($lines);
     return $hanging;
 }
 
@@ -149,13 +152,14 @@ function resurrection_post_going(array $line): string {
  *
  * For the feed (maintenance task 97) $feed has the names of its places by their sections ('places'), what its forms hand on, so that a press comes back to the
  * tab and the page it was made on ('fields'), and whether the reader is dead and has no bubble ('dead'); its section is RESURRECTION_FEED, a player's page's is
- * RESURRECTION_PLAYER_PAGE. On one's own page 'pinned' is the post that is pinned there, and 'pin' the one drawn so on anybody's (maintenance task 98).
+ * RESURRECTION_PLAYER_PAGE. On one's own page 'pinned' is the post that is pinned there, and 'pin' the one drawn so on anybody's (maintenance task 98). 'names' is whether
+ * a line that names the reader says so: in Replies (maintenance task 100).
  *
  * @param string|false $links the end of the address of an author's page (resurrection_page_address()), or false where a name is no link: a visitor's
  * @param string $page what the address of this page of the talk has before its own ("comscroll=2&")
  * @param string|null $at the talk's address, where it isn't this request's: the chat feed's
- * @param array{places: array<string, string>, fields: array<string, string>, dead: bool, pinned?: int, pin?: int}|null $feed
- * @return array{section: string, signed: bool, staff: bool, links: string|false, named: bool, page: string, at: ?string, feed: array{places: array<string, string>, fields: array<string, string>, dead: bool, pinned?: int, pin?: int}|null}
+ * @param array{places: array<string, string>, fields: array<string, string>, dead: bool, pinned?: int, pin?: int, names?: bool}|null $feed
+ * @return array{section: string, signed: bool, staff: bool, links: string|false, named: bool, page: string, at: ?string, feed: array{places: array<string, string>, fields: array<string, string>, dead: bool, pinned?: int, pin?: int, names?: bool}|null}
  */
 function resurrection_post_view(string $section, string|false $links, bool $named = false, string $page = '', ?string $at = null, ?array $feed = null): array {
     global $session;
@@ -179,7 +183,7 @@ function resurrection_post_hidden(array $fields): string {
  * answer it, it makes twelve letters (resurrection_post_told()), which the page's list has for each post and the script sends with its question: the chat feed
  * leaves out a post that is still like that.
  *
- * @param array{held: array<int, int>, seen: array<int, int>, replies: array<int, list<array<string, mixed>>>, likes: array<int, array{0: int, 1: bool}>} $hanging
+ * @param array{held: array<int, int>, seen: array<int, int>, replies: array<int, list<array<string, mixed>>>, likes: array<int, array{0: int, 1: bool}>, calls: array<int, array<array-key, int>>} $hanging
  * @param array<string, mixed> $view resurrection_post_view()'s
  */
 function resurrection_post_like_now(int $id, string $words, array $hanging, array $view): string {
@@ -276,16 +280,29 @@ const RESURRECTION_POST_UNDER = '<!--rz-post-under-->';
  * The portrait opens its author's page as the name does, where there is one. In the feed a post has one line more, its place and its time in place of the time beside
  * the name, and before them, on the one that is pinned to this page, the pin and "Pinned".
  *
+ * $calls is whom the line calls (resurrection_names_of()): their names in it are links, where the place is public now (maintenance task 100). Where the feed says so,
+ * "Named you" follows the time of one that names the reader and that somebody else said.
+ *
  * @param array<string, mixed> $view resurrection_post_view()'s
  * @param array<string, mixed> $row resurrection_posts_read()'s
+ * @param array<array-key, int> $calls
  * @return array{id: int, class: string, html: string}
  */
-function resurrection_post_row(array $view, array $row, string $under): array {
+function resurrection_post_row(array $view, array $row, string $under, array $calls): array {
     $author = $row['acctid'] !== null;
     $links = $author ? $view['links'] : false;
-    $parts = resurrection_comment_parts($row, $links, $view['named']);
+    if ($calls !== [] && !resurrection_post_public((string)$row['section'])) $calls = [];
+    $parts = resurrection_comment_parts($row + ($calls === [] ? [] : ['calls' => ['to' => $calls, 'links' => $view['links']]]), $links, $view['named']);
     $feed = $view['feed'] ?? null;
     ['head' => $head, 'portrait' => $portrait] = $parts;
+    $reader = resurrection_posts_reader()[0];
+    if (!empty($feed['names']) && (int)$row['author'] !== $reader && in_array($reader, $calls, true)) {
+        // It is no part of the time, which the page's script writes anew.
+        $head = array_slice($head, 0, count($head) - count($parts['meta']));
+        $parts['meta'][] = "<span class='rz-named'>" . resurrection_comment_attribute((string)translate_inline('Named you')) . '</span>';
+        if ((int)$row['parent'] !== 0) $parts['meta'] = ["<span class='rz-named-when'>" . implode(' &middot; ', $parts['meta']) . '</span>'];
+        $head = [...$head, ...$parts['meta']];
+    }
     $from = '';
     if ($feed !== null && (int)$row['parent'] === 0) {
         $head = array_slice($head, 0, count($head) - count($parts['meta']));
@@ -317,7 +334,7 @@ function resurrection_posts_prepare(): void {
  * The first step: each post's row and its replies' rows, as the hook gets them.
  *
  * @param list<array<string, mixed>> $rows
- * @param array{held: array<int, int>, seen: array<int, int>, replies: array<int, list<array<string, mixed>>>, likes: array<int, array{0: int, 1: bool}>} $hanging
+ * @param array{held: array<int, int>, seen: array<int, int>, replies: array<int, list<array<string, mixed>>>, likes: array<int, array{0: int, 1: bool}>, calls: array<int, array<array-key, int>>} $hanging
  * @param array<string, mixed> $view resurrection_post_view()'s
  * @return list<array<string, mixed>>
  */
@@ -325,7 +342,7 @@ function resurrection_posts_built(array $rows, array $hanging, array $view): arr
     resurrection_posts_prepare();
     $posts = [];
     foreach ($rows as $row) {
-        $post = resurrection_post_row($view, $row, RESURRECTION_POST_UNDER);
+        $post = resurrection_post_row($view, $row, RESURRECTION_POST_UNDER, $hanging['calls'][(int)$row['commentid']] ?? []);
         $hangs = resurrection_post_hangs($view, $post['id'], $hanging);
         $posts[] = $post + $hangs + ['section' => (string)$row['section'], 'now' => resurrection_post_like_now($post['id'], (string)$row['comment'], $hanging, $view)];
     }
@@ -336,7 +353,7 @@ function resurrection_posts_built(array $rows, array $hanging, array $view): arr
  * What hangs on one post, as the steps after the first need it.
  *
  * @param array<string, mixed> $view resurrection_post_view()'s
- * @param array{held: array<int, int>, seen: array<int, int>, replies: array<int, list<array<string, mixed>>>, likes: array<int, array{0: int, 1: bool}>} $hanging
+ * @param array{held: array<int, int>, seen: array<int, int>, replies: array<int, list<array<string, mixed>>>, likes: array<int, array{0: int, 1: bool}>, calls: array<int, array<array-key, int>>} $hanging
  * @return array<string, mixed>
  */
 function resurrection_post_hangs(array $view, int $id, array $hanging): array {
@@ -345,7 +362,7 @@ function resurrection_post_hangs(array $view, int $id, array $hanging): array {
     foreach ($hanging['replies'][$id] ?? [] as $reply) {
         $line = (int)$reply['commentid'];
         $heart = resurrection_post_heart($view, $line, $hanging['likes'][$line] ?? [0, false]);
-        $replies[] = resurrection_post_row($view, $reply, $heart === '' ? '' : "<div class='rz-post-acts'>" . $heart . '</div>');
+        $replies[] = resurrection_post_row($view, $reply, $heart === '' ? '' : "<div class='rz-post-acts'>" . $heart . '</div>', $hanging['calls'][$line] ?? []);
     }
     return ['id' => $id, 'printed' => '', 'replies' => $replies, 'likes' => $hanging['likes'][$id] ?? [0, false], 'seen' => $hanging['seen'][$id] ?? 0, 'held' => $hanging['held'][$id] ?? 0];
 }
@@ -420,7 +437,8 @@ function resurrection_post_under(array $post, array $view, bool $speaks): string
 }
 
 /**
- * The bubble that opens a box for a reply: one line, with a token that is used once and a form of its own, so that Enter sends the reply.
+ * The bubble that opens a box for a reply: one line, with a token that is used once and a form of its own, so that Enter sends the reply. At a public place, and so
+ * everywhere in the feed, it has the list of players while a name is written (maintenance task 100).
  *
  * @param array<string, mixed> $view resurrection_post_view()'s
  */
@@ -429,7 +447,8 @@ function resurrection_post_reply_box(array $view, int $id, string $bubble): stri
     require_once __DIR__ . '/player_mutation.php';
     return "<details class='rz-post-reply'><summary class='rz-post-act'>" . $bubble . "</summary><form method='POST' action='" . resurrection_comment_attribute($view['at'] ?? resurrection_talk_posts_to()) . "' autocomplete='off'>"
         . resurrection_action_fields('talk-reply-' . $view['section'], (string)(int)$session['user']['acctid']) . resurrection_post_hidden(['section' => $view['section'], 'press' => 'reply:' . $id] + ($view['feed']['fields'] ?? []))
-        . "<label for='rz-reply-" . $id . "' class='rz-sr'>" . resurrection_comment_attribute((string)sprintf_translate('Your reply (%s letters at most)', RESURRECTION_COMMENT_LENGTH)) . "</label><input type='text' id='rz-reply-" . $id . "' name='reply' maxlength='" . RESURRECTION_COMMENT_LENGTH . "'>"
+        . "<label for='rz-reply-" . $id . "' class='rz-sr'>" . resurrection_comment_attribute((string)sprintf_translate('Your reply (%s letters at most)', RESURRECTION_COMMENT_LENGTH)) . "</label><input type='text' id='rz-reply-" . $id . "' name='reply' maxlength='" . RESURRECTION_COMMENT_LENGTH . "'"
+        . (($view['feed'] ?? null) !== null || resurrection_post_public($view['section']) ? " data-rz-names='chatfeed.php'" : '') . '>'
         . "<button type='submit' class='" . resurrection_button_class(true) . "'" . resurrection_button_once() . '>' . resurrection_comment_attribute((string)translate_inline('Reply')) . '</button></form></details>';
 }
 

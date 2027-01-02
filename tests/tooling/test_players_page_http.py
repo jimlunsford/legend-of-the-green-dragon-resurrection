@@ -1024,7 +1024,7 @@ class PlayersPageHttpTests(unittest.TestCase):
                 "$more=$asked()-$before-$one;echo json_encode([$first,$again,$one>0,$more]);" % me.acctid)
         self.assertEqual([2, [2, 2], True, 0], json.loads(self.game(code).splitlines()[-1]))
         body = self.show(me, 'village.php')
-        self.assertEqual(((2, 'Feed: 2 new replies', True, False), (2, 'Feed: 2 new replies', False)), (feeds.button(body), feeds.tab(body)))
+        self.assertEqual(((2, 'Feed: 2 new', True, False), (2, 'Feed: 2 new', False)), (feeds.button(body), feeds.tab(body)))
         for page in (self.theirs(me, you), self.page(me.request('mail.php'))):
             self.assertEqual(2, feeds.button(page)[0])
             self.assertFalse(feeds.button(page)[3], 'a player\'s page is not the feed')
