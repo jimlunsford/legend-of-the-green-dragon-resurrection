@@ -1,13 +1,13 @@
-"""Moderation, its record, what players put on their own page, and the Crier's Board's two pages for staff over HTTP (maintenance task 76;
+"""Moderation, its record and what players put on their own page over HTTP (maintenance task 76;
 docs/history/maintenance/MAINT76-20261228.md). Moderation is one page with four tabs since maintenance task 99: the talk is Everything Said, and what were Bios and
 Mottos and Links are Players' Pages. What is new in it is in test_staffs_side_http.py.
 
 - The places: what each flag is offered under "Where", and that a place it is not offered is refused, whether the choice asks for it or an
   address does.
-- What a press does and says: taking down, with a ban and without, putting back, stopping somebody's motto or words and letting them write again, and the board's own
-  taking down and keeping, each back on the page it was made on by a 303, whatever is gone, changed or refused meanwhile.
+- What a press does and says: taking down, with a ban and without, putting back, stopping somebody's motto or words and letting them write again, each
+  back on the page it was made on by a 303, whatever is gone, changed or refused meanwhile. A page of a module's own (offering_module.py) is led to and back from.
 - The ways back from a player's page, a paper since maintenance task 98: to the place and the page of it that was left, or to the account with its petition.
-- The hooks of the list; the lists of Everything Said and of The Crier's Board byte for byte as they were at 1eab5f5 (tests/fixtures/rows-1eab5f5.json), and the talk
+- The hooks of the list; the lists of Everything Said byte for byte as they were at 1eab5f5 (tests/fixtures/rows-1eab5f5.json), and the talk
   of every other page as maintenance task 96 drew it (tests/fixtures/talk-maintenance-96.json), but for a moderator's press in a post's dots.
 - The pages in an older template and in the safe frame.
 - Taking a line down asks for the place it was said in, from Moderation and by a post's "Take It Down" on any page; the record opens for its own flag alone; and a
@@ -25,6 +25,7 @@ import unittest
 import urllib.parse
 from pathlib import Path
 
+import offering_module as offering
 import test_dragon_pages_http as dragon
 import test_fight_page_http as fights
 from test_account_mail_http import text
@@ -62,8 +63,6 @@ GAME = [('village', 'Degolburg Square'), ('superuser', 'Staff Chat'), ('shade', 
         # The eight without a talk of their own, where a post from the feed stands (maintenance task 97).
         ('at-forest', 'The Forest'), ('at-healer', "Healer's Hut"), ('at-bank', 'Ye Olde Bank'), ('at-weapons', "MightyE's Weaponry"), ('at-armor', 'Pegasus Armor'), ('at-stables', "Merick's Stables"), ('at-training', "Bluspring's Warrior Training"),
         ('at-mercenaries', 'Mercenary Camp')]
-BOARD = 'runmodule.php?module=criersboard&op=staff'
-BOARD_RECORD = BOARD + 'audit'
 SAID = 'moderate.php?op=said'
 PAGES = 'moderate.php?op=pages'
 THE_RECORD = 'moderate.php?op=audit'
@@ -226,10 +225,12 @@ class ModerationPagesHttpTests(unittest.TestCase):
         cls.query("INSERT INTO modules (modulename,formalname,category,active,version) VALUES (?,'Moderation Fixture','Tests',1,'1')", [MODULE])
         for hook in HOOKS:
             cls.query("INSERT INTO module_hooks (modulename,location,`function`,priority,whenactive) VALUES (?,?,?,100,'')", [MODULE, hook, MODULE + '_dohook'])
+        offering.install(ROOT, cls.query)
 
     @classmethod
     def tearDownClass(cls):
         try:
+            offering.uninstall(ROOT, cls.query)
             cls.file.unlink()
             for table in ('module_hooks', 'modules'):
                 cls.query(f'DELETE FROM {table} WHERE modulename=?', [MODULE])
@@ -245,7 +246,8 @@ class ModerationPagesHttpTests(unittest.TestCase):
     def setUp(self):
         fights.FightPageHttpTests.__dict__['setUp'](self)
         self.query('UPDATE modules SET active=1 WHERE modulename IN (?,?)', [MODULE, 'gallery'])
-        self.query('UPDATE modules SET active=0 WHERE modulename IN (?,?,?)', ['criersboard', 'darkhorse', 'cities'])
+        self.query('UPDATE modules SET active=0 WHERE modulename IN (?,?,?)', [offering.NAME, 'darkhorse', 'cities'])
+        offering.waiting(self.query, 0)
         self.hooks = Path(self.config).parent / 'hooks.txt'
         for name, value in (('fixture_mode_does', ''), ('fixture_mode_file', str(self.hooks)), ('fixture_mode_closed', ''), ('officermoderate', 0), ('comment_post_limit', 100), ('postinglimit', 1),
                             ('villagename', 'Degolburg'), ('innname', "The Boar's Head Inn")):
@@ -257,7 +259,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
         fights.FightPageHttpTests.__dict__['tearDown'](self)
 
     def clear(self):
-        for table in ('commentary', 'moderatedcomments', 'bans', 'clans', 'petitions', 'criersboard', 'criersboard_audit', 'criersboard_blocks', 'criersboard_follows', 'criersboard_pins', 'criersboard_reports', 'account_pages', 'account_page_reports', 'commentary_reports',
+        for table in ('commentary', 'moderatedcomments', 'bans', 'clans', 'petitions', 'account_pages', 'account_page_reports', 'commentary_reports',
                       'moderatedpages'):
             self.query(f'DELETE FROM {table}')
         self.query("UPDATE accounts SET bio='',biotime=NULL WHERE bio>''")
@@ -326,7 +328,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
 
     def world(self, *without):
         """All a moderator's press could write, but for the time an account was last seen and what a page keeps of its own."""
-        found = self.stored('commentary', 'moderatedcomments', 'moderatedpages', 'commentary_reports', 'account_page_reports', 'account_pages', 'bans', 'debuglog', 'mail', 'accounts', 'module_userprefs', 'criersboard', 'criersboard_audit', 'criersboard_reports', 'clans')
+        found = self.stored('commentary', 'moderatedcomments', 'moderatedpages', 'commentary_reports', 'account_page_reports', 'account_pages', 'bans', 'debuglog', 'mail', 'accounts', 'module_userprefs', 'clans')
         for row in found['accounts']:
             for column in ('laston', 'lasthit', 'gentime', 'gentimecount', 'gensize', 'allowednavs', 'restorepage', *without):
                 row.pop(column, None)
@@ -419,17 +421,17 @@ class ModerationPagesHttpTests(unittest.TestCase):
         """A player and a visitor as before: 403 in plain words from each page, and nobody without the record's flag reads it. Whoever has that
         flag alone reads it since maintenance task 89 (until then the moderation flag was asked for first), and no other page here."""
         player, keeper, reader = self.player('ModePlayer'), self.staff(flags=COMMENTS), self.staff('ModeReader', AUDIT)
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        offering.turn(self.query, 1)
         presses = ('moderate.php?op=commentdelete&area=&comscroll=0', 'moderate.php?op=takedown', 'moderate.php?op=keep', 'moderate.php?op=write')
-        for client, addresses in ((player, ('moderate.php', SAID, PAGES, THE_RECORD, THE_RECORD + '&subop=undelete', *presses, 'bios.php', MOTTOS, BOARD, BOARD_RECORD)), (keeper, (THE_RECORD, THE_RECORD + '&subop=undelete', BOARD_RECORD)),
-                                  (reader, ('moderate.php', SAID, PAGES, 'moderate.php?area=inn', listed('inn'), *presses, 'moderate.php?op=Audit', 'bios.php', MOTTOS, BOARD))):
+        for client, addresses in ((player, ('moderate.php', SAID, PAGES, THE_RECORD, THE_RECORD + '&subop=undelete', *presses, 'bios.php', MOTTOS, offering.PAGE, offering.RECORD)), (keeper, (THE_RECORD, THE_RECORD + '&subop=undelete', offering.RECORD)),
+                                  (reader, ('moderate.php', SAID, PAGES, 'moderate.php?area=inn', listed('inn'), *presses, 'moderate.php?op=Audit', 'bios.php', MOTTOS, offering.PAGE))):
             for address in addresses:
                 for fields in (None, {'area': 'inn'}):
                     with self.subTest(login=client.acctid, address=address, posted=fields is not None):
                         self.allow(client.acctid, address)
                         status, _, body = client.request(address, fields)
                         self.assertEqual((403, 'This action is not authorized.'), (status, body))
-        self.show(reader, BOARD_RECORD, "Crier's Board Record")
+        self.show(reader, offering.RECORD, offering.RECORD_TITLE)
         self.show(reader, THE_RECORD, 'Moderation')
         visitor = Browser(self.port)
         for address in ('moderate.php', SAID, PAGES, THE_RECORD, 'bios.php'):
@@ -461,25 +463,21 @@ class ModerationPagesHttpTests(unittest.TestCase):
     def test_the_modules_own_pages_stand_under_what_was_reported(self):
         """A row for each page a module offers moderators: its name, how many wait, "Open"; right for none, one and many. Under the list on Reported since maintenance task 99
         (until then under the choice of the place), and counted in the tab; on no other tab."""
-        keeper, author = self.staff(flags=COMMENTS), self.someone('ModePinner')
+        keeper = self.staff(flags=COMMENTS)
         self.assertEqual([], rows(self.show(keeper, 'moderate.php')))
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        offering.turn(self.query, 1)
         for count, line in ((0, 'Nothing reported.'), (1, 'Reported by players.'), (3, 'Reported by players.')):
             with self.subTest(waiting=count):
-                self.query('DELETE FROM criersboard')
-                self.query('DELETE FROM criersboard_reports')
-                for n in range(count):
-                    self.query("INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,0,?,NOW())", [author, f'Pinned {n}'])
-                    self.query("INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) SELECT MAX(noticeid),?,'',NOW(),0 FROM criersboard", [keeper.acctid])
+                offering.waiting(self.query, count)
                 for address in (SAID, listed('inn'), PAGES):
                     self.assertEqual([], rows(self.show(keeper, address)))
                 body = self.show(keeper, 'moderate.php')
                 [row] = rows(body)
-                self.assertEqual(("The Crier's Board", [line], str(count), ['Open']), (row['name'], row['lines'], row['number'], row['acts']))
+                self.assertEqual((offering.CALLED, [line], str(count), ['Open']), (row['name'], row['lines'], row['number'], row['acts']))
                 self.assertIn(f"<span class='rz-sr'>{count} waiting</span>", row['part'])
                 self.assertEqual(['Nothing reported.'], notes(body), 'nothing of the game\'s own is')
                 self.assertIn('Reported' + (f' {count}' if count else '') + ' Everything Said', words(body))
-        self.page(keeper.request(html.unescape(re.search(r'<a class="button" href="([^"]+)"', row['part'])[1])), 200, "Crier's Board Reports")
+        self.page(keeper.request(html.unescape(re.search(r'<a class="button" href="([^"]+)"', row['part'])[1])), 200, offering.TITLE)
 
     # The list -------------------------------------------------------------------------------------------------------
 
@@ -936,9 +934,9 @@ class ModerationPagesHttpTests(unittest.TestCase):
         self.assertEqual([THE_RECORD], chosen)
         body = self.go(keeper, THE_RECORD, {'show': f'{THE_RECORD}&moderator={other}'}, f'{THE_RECORD}&moderator={other}', 'Moderation')
         self.assertEqual((["This can't be read, so it can't be put back.", 'Gold!'], [f'{THE_RECORD}&moderator={other}']), ([row['words'] for row in items(body)], choice(body, 'show')[1]))
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
-        self.assertIn(('Modules', BOARD_RECORD, "The Crier's Board"), choice(self.show(keeper, THE_RECORD), 'show')[0])
-        self.go(keeper, THE_RECORD, {'show': BOARD_RECORD}, BOARD_RECORD, "Crier's Board Record")
+        offering.turn(self.query, 1)
+        self.assertIn(('Modules', offering.RECORD, offering.CALLED), choice(self.show(keeper, THE_RECORD), 'show')[0])
+        self.go(keeper, THE_RECORD, {'show': offering.RECORD}, offering.RECORD, offering.RECORD_TITLE)
         for sent in ('village.php', THE_RECORD + '&moderator=7777777', 'https://example.org/', ''):
             self.allow(keeper.acctid, THE_RECORD)
             self.assertEqual("That isn't a record this page has. Nothing was changed.", self.assertSmall(keeper.request(THE_RECORD, {'show': sent}), 400, 'Back to the Record', THE_RECORD))
@@ -1205,144 +1203,6 @@ class ModerationPagesHttpTests(unittest.TestCase):
         self.assertIn('Their page changed since you opened this.', words(self.page(self.take(keeper, fields, 'links'), 400, 'Moderation')))
         self.assertEqual(({'link2': 'https://example.net/other'}, before), (held(corwin), self.world()))
 
-    # The board ------------------------------------------------------------------------------------------------------
-
-    def pin(self, author, notice, parent=0, minutes=20):
-        self.query('INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,?,?,?)', [author, parent, notice, self.at(minutes)])
-        return int(self.query('SELECT MAX(noticeid) AS n FROM criersboard')[0]['n'])
-
-    def reports(self, item, *who):
-        for n, (reporter, reason) in enumerate(who):
-            self.query('INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (?,?,?,?,0)', [item, reporter, reason, self.at(10 - n)])
-
-    def press(self, client, act, item, page=BOARD, status=303, **more):
-        """A press of the board's staff, from the page that shows it: the page after, or the refusal."""
-        body = self.show(client, page)
-        forms = Forms()
-        forms.feed(body)
-        fields = next(dict(fields) for action, fields in forms.forms if bare(action) == page and dict(fields).get('act') == act)
-        answer = client.request(page, {**fields, 'id': str(item), **more})
-        if status != 303:
-            return self.page(answer, status)
-        self.assertEqual((303, page), (answer[0], answer[1].get('Location')), words(answer[2])[:900])
-        return self.page(client.request(page), 200)
-
-    def test_the_boards_reports(self):
-        """What is reported, the most reports first, each with who reported it and why; then the newest; and what "Take It Down" and "Keep It" do."""
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
-        keeper = self.staff(flags=COMMENTS | ACCOUNTS | AUDIT)
-        body = self.show(keeper, BOARD, "Crier's Board Reports")
-        self.assertEqual((('Moderation', 'moderate.php'), ['Nothing on the board is reported.', 'Nothing is pinned on the board.', 'What you take down goes in the moderation record, and you can put it back.'], []), (wayout(body), notes(body), rows(body)))
-        self.assertNotIn('waiting', content(body))
-        self.assertNotIn('rz-pagenav', body)
-        grub, maren, one, two = (self.someone(login) for login in ('ModeGrub', 'ModeMaren', 'ModeOne', 'ModeTwo'))
-        gold = self.pin(grub, 'Buy <b>gold</b> `4here`0.', minutes=61)
-        hunts = self.pin(maren, 'Looking for a clan.', minutes=60 * 25)
-        reply = self.pin(grub, 'Mine is good.', hunts, minutes=5)
-        self.reports(reply, (one, ''))
-        self.reports(gold, (one, 'Selling "gold" & <i>more</i>'), (two, ''), (99999999, 'Me too.'))
-        body = self.show(keeper, BOARD)
-        reported, newest = rows(body)[:2], rows(body)[2:]
-        self.assertIn("<div class='rz-shead'><h2>Reported</h2><span>2 waiting</span></div>", body)
-        self.assertEqual([('Page ModeGrub', ['"Buy <b>gold</b> here."', 'A notice, pinned 1 hour ago.', '3 reports:', 'Page ModeOne: "Selling "gold" & <i>more</i>"', 'Page ModeTwo: no reason given', 'a deleted character: "Me too."']),
-                          ('Page ModeGrub', ['"Mine is good."', 'A reply, pinned 5 minutes ago.', '1 report:', 'Page ModeOne: no reason given'])], [(row['name'], row['lines']) for row in reported])
-        self.assertEqual([['Take It Down', 'Take It Down', 'More', 'Keep It', 'Their Account']] * 2, [row['acts'] for row in reported])
-        self.assertEqual([('Page ModeGrub', 'A reply, pinned 5 minutes ago.', ['Take It Down'] * 2), ('Page ModeGrub', 'A notice, pinned 1 hour ago.', ['Take It Down'] * 2), ('Page ModeMaren', 'A notice, pinned 1 day ago.', ['Take It Down'] * 2)],
-                         [(row['name'], row['lines'][1], row['acts']) for row in newest])
-        self.assertTrue(all(row['picture'] for row in rows(body)))
-        self.assertNotIn('<b>gold', body)
-        boxes = re.findall(r"<label for='([^']+)'>Reason</label><input type='text' id='([^']+)' name='reason' maxlength='255' required", body)
-        self.assertEqual((5, 5), (len(boxes), len({box for box, field in boxes if box == field})), 'each box has its label and a name of its own')
-        # Without the Accounts flag there is no way to an account.
-        plain = self.show(self.staff('ModePlain', COMMENTS), BOARD)
-        self.assertEqual(['Take It Down', 'Take It Down', 'More', 'Keep It'], rows(plain)[0]['acts'])
-        self.assertNotIn('user.php', content(plain))
-        # Keep It closes the reports and leaves it up; a second time there is none.
-        body = self.press(keeper, 'keep', reply)
-        self.assertEqual((['Kept. Its reports are closed.'], 1), (done(body), body.count('<span>1 waiting</span>')))
-        self.assertEqual([str(keeper.acctid)], [str(row['closed']) for row in self.query('SELECT closed FROM criersboard_reports WHERE item=?', [reply])])
-        before = self.world()
-        self.assertIn('That has no open report. Nothing was changed.', words(self.press(keeper, 'keep', reply, status=409)))
-        # A reason is needed, of 255 letters at the most, and is kept to copy.
-        for reason, why in (('', 'write the reason first'), ('  `4 ', 'write the reason first'), ('é' * 256, 'the reason is longer than 255 characters')):
-            body = self.press(keeper, 'remove', gold, status=400, reason=reason)
-            self.assertIn(f'That was not removed: {why}. Nothing was changed.', words(body))
-            self.assertRegex(body, r'<div class="rz-next"><a href="runmodule\.php\?module=criersboard&amp;op=staff')
-        self.assertEqual(before, self.world())
-        body = self.press(keeper, 'remove', gold, reason='é' * 255)
-        self.assertEqual(['Taken down. Its author reads that staff removed it, and nobody else sees it.'], done(body))
-        self.assertEqual([(str(gold), str(keeper.acctid), 'é' * 255, '3')], [tuple(str(row[column]) for column in ('item', 'moderator', 'reason', 'reports')) for row in self.query('SELECT item,moderator,reason,reports FROM criersboard_audit')])
-        self.assertIn('Nothing on the board is reported.', notes(body))
-        self.assertIn('That was not removed: it is no longer on the board. Nothing was changed.', words(self.press(keeper, 'remove', gold, status=409, reason='Again.')))
-        self.assertEqual([f"Knight ModeKeeper`0 {what} on the Crier's Board" for what in ('kept a reported reply', 'removed a notice')], [row['message'] for row in self.query('SELECT message FROM debuglog WHERE target=? ORDER BY id', [grub])])
-
-    def test_the_board_says_what_can_be_put_back_to_who_can(self):
-        """Maintenance task 89: only the record's flag puts a notice back, and only who has it reads that they can (until then everybody did)."""
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
-        line = 'What you take down goes in the moderation record, and you can put it back.'
-        for n, (flags, told) in enumerate(((COMMENTS, False), (COMMENTS | ACCOUNTS | CLANS, False), (COMMENTS | AUDIT, True), (0xffffff, True))):
-            with self.subTest(flags=flags):
-                self.assertEqual(told, line in notes(self.show(self.staff(f'ModeTold{n}', flags), BOARD)))
-
-    def test_the_boards_record(self):
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
-        keeper, grub, maren = self.staff(flags=AUDIT | COMMENTS), self.someone('ModeGrub'), self.someone('ModeMaren')
-        body = self.show(keeper, BOARD_RECORD, "Crier's Board Record")
-        self.assertEqual((('Moderation Record', 'moderate.php?op=audit'), ['Nothing was taken down from the board.'], []), (wayout(body), notes(body), rows(body)))
-        gold, reply, quick = self.pin(grub, 'Gold!'), self.pin(maren, 'A reply.', 1), self.pin(maren, 'Never mind.')
-        self.reports(gold, (maren, 'Selling.'))
-        self.press(keeper, 'remove', gold, reason='Selling, `4again`0.')
-        self.press(keeper, 'remove', quick, reason='Rude.')
-        # Its author deletes a line staff took down, and another that was reported.
-        self.query('DELETE FROM criersboard WHERE noticeid=?', [quick])
-        self.query("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby) VALUES (?,?,1,'Taken back.',NOW(),2,0,'',?,0)", [quick + 9, maren, self.at(61)])
-        self.query("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby,restoredate) VALUES (?,99999999,0,'Long ago.',NOW(),0,99999998,'Old.',?,?,?)", [quick + 10, self.at(60 * 24 * 3), keeper.acctid, self.at(60 * 24 * 2)])
-        body = self.show(keeper, BOARD_RECORD)
-        gone = 'It is gone: its author deleted it, or the character was deleted.'
-        self.assertEqual([('a deleted character', ['"Long ago."', 'A notice. Taken down by a deleted character, 3 days ago. No reports.', 'Reason: Old.', 'Put back by Knight ModeKeeper, 2 days ago.'], []),
-                          ('Page ModeMaren', ['"Taken back."', 'A reply. Its author deleted it while it was reported, 1 hour ago. 2 reports.'], []),
-                          ('Page ModeMaren', ['"Never mind."', 'A notice. Taken down by Knight ModeKeeper, just now. No reports.', 'Reason: Rude.', gone], []),
-                          ('Page ModeGrub', ['"Gold!"', 'A notice. Taken down by Knight ModeKeeper, just now. 1 report.', 'Reason: Selling, `4again`0.'], ['Put It Back'])], [(row['name'], row['lines'], row['acts']) for row in rows(body)])
-        numbers = [int(row['auditid']) for row in self.query('SELECT auditid FROM criersboard_audit ORDER BY auditid')]
-        page = self.press(keeper, 'restore', numbers[0], BOARD_RECORD)
-        self.assertEqual((['Put back. It is in its place on the board again.'], 'Put back by Knight ModeKeeper, just now.'), (done(page), rows(page)[3]['lines'][-1]))
-        self.assertEqual('0', str(self.query('SELECT removed FROM criersboard WHERE noticeid=?', [gold])[0]['removed']))
-        # What cannot be put back says why: back already, gone, its author's own, and none at all.
-        self.press(keeper, 'remove', gold, reason='Once more.')
-        for number, why in ((numbers[0], 'That was already restored.'), (numbers[1], 'That was not restored: it is gone, because its author deleted it or the character was deleted.'), (numbers[2], 'That was not restored: staff did not remove it.'), (numbers[-1] + 50, 'That was not restored: staff did not remove it.')):
-            before = self.world()
-            body = self.press(keeper, 'restore', number, BOARD_RECORD, 409)
-            self.assertIn(why + ' Nothing was changed.', words(body))
-            self.assertIn('Return to the record', words(body))
-            self.assertEqual(before, self.world())
-
-    def test_the_pages_of_the_boards_lists(self):
-        """25 a page each; a press comes back to the pages it was made on; and the portraits of a page cost one query."""
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
-        keeper, author = self.staff(flags=AUDIT | COMMENTS), self.someone('ModePinned')
-        for count, wanted in ((25, [25]), (26, [25, 1]), (51, [25, 25, 1])):
-            with self.subTest(lines=count):
-                for table in ('criersboard', 'criersboard_reports', 'criersboard_audit'):
-                    self.query(f'DELETE FROM {table}')
-                made = [self.pin(author, f'Pinned {n}.', minutes=1000 - n) for n in range(count)]
-                for item in made:
-                    self.reports(item, (keeper.acctid, 'Why.'))
-                    self.query("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby) VALUES (?,?,0,?,NOW(),0,?,'Why.',NOW(),0)", [item + 100000, author, f'Recorded {item}.', keeper.acctid])
-                for page, many in enumerate(wanted, 1):
-                    address = BOARD + (f'&reported={page}&page={page}' if page > 1 else '')
-                    body = self.show(keeper, address)
-                    head, tail = body.split("<div class='rz-shead'><h2>Newest on the Board</h2></div>")
-                    self.assertEqual((f'<span>{count} waiting</span>' in head, many, many), (True, head.count("<li class='rz-srow'>"), tail.count("<li class='rz-srow'>")))
-                    self.assertEqual(2 if len(wanted) > 1 else 0, body.count("<nav class='rz-pager rz-admin-pager'"))
-                    record = self.show(keeper, BOARD_RECORD + (f'&page={page}' if page > 1 else ''))
-                    self.assertEqual((many, 1 if len(wanted) > 1 else 0), (len(rows(record)), record.count("<nav class='rz-pager rz-admin-pager'")))
-        page = BOARD + '&reported=2&page=3'
-        body = self.press(keeper, 'keep', made[0], page)
-        self.assertEqual((['Kept. Its reports are closed.'], True), (done(body), '<span>50 waiting</span>' in body))
-        for address in (BOARD + '&reported=0', BOARD + '&page=x', BOARD_RECORD + '&page=-1'):
-            self.allow(keeper.acctid, address)
-            self.assertIn('That request cannot be read. Nothing was changed.', words(self.page(keeper.request(address), 400)))
-
     # The ways back --------------------------------------------------------------------------------------------------
 
     def test_a_bio_comes_back_to_its_place_and_its_page_of_it(self):
@@ -1456,8 +1316,8 @@ class ModerationPagesHttpTests(unittest.TestCase):
         self.assertEqual(14, len(found))
 
     def rows(self):
-        """Each list of Moderation's and of The Crier's Board's with a line of every kind in it, as its markup, less tokens and the numbers the database gave."""
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        """Each list of Moderation's with a line of every kind in it, as its markup, less tokens and the numbers the database gave."""
+        offering.turn(self.query, 1)
         author = self.someone('ModeTalker', name='`2Page `&Talker`0', clanid=self.clan(), clanrank=20)
         long = 60 * 24 * 3
         keeper = self.staff('ModeRows', COMMENTS | ACCOUNTS | AUDIT, laston=self.at(long + 95))
@@ -1467,38 +1327,31 @@ class ModerationPagesHttpTests(unittest.TestCase):
             self.query('INSERT INTO commentary (section,author,comment,postdate,parent) VALUES (?,?,?,?,?)', [section, author, 'An answer.', self.at(long + 90), line])
         for who, words_ in ((author, 'Out of `4one`0.'), (0, '/gameHush.'), (author, ':bows.')):
             self.record(keeper.acctid, who, words_, minutes=long)
-        for n in range(3):
-            notice = self.pin((author, keeper.acctid, author)[n], f'Notice {n}, `%pink`0 & <i>.', minutes=long + 10 - n)
-            for reply in range(n + 1):
-                self.pin((keeper.acctid, author)[reply % 2], f'Reply {reply}.', notice, long + 5 - reply)
         self.does('adds')
         found = {}
         # Everything Said has the addresses of maintenance task 99; the fixture has those the lists had.
-        for address, at in ((SAID, 'moderate.php'), (SAID + '&area=gardens&comscroll=0', 'moderate.php?area=gardens&comscroll=0'), *((own, own) for own in (BOARD.split('&')[0], BOARD.split('&')[0] + '&op=yours', f'{BOARD.split("&")[0]}&op=notices&id={author}'))):
-            # The board's tabs are a page of the game's; each list ends where the page prints on.
-            lists = re.findall(r"(?s)<ul class='rz-comments rz-mrows'>.*?</ul>|<ul class='rz-comments rz-notices'>.*?</ul>\n", self.show(keeper, address))
+        for address, at in ((SAID, 'moderate.php'), (SAID + '&area=gardens&comscroll=0', 'moderate.php?area=gardens&comscroll=0')):
+            lists = re.findall(r"(?s)<ul class='rz-comments rz-mrows'>.*?</ul>", self.show(keeper, address))
             self.assertEqual(1, len(lists), address)
             markup = lists[0]
             for pattern, name in ((r"""name=(['"])(?:csrf|action)_token\1 value=(['"])[^'"]*\2""", 'TOKEN'), (r'(?<=[?&;])c=[0-9-]+', 'c=N'), (r'(char|userid|id)=\d+', r'\1=N'), (r'comment([-\[])\d+', r'comment\1N'),
-                                  (r'mod([-\[])\d+', r'mod\1N'), (r"(?:datetime|title)='[0-9][^']*'", 'WHEN'), (r'\?v=[0-9a-f]{12}', ''), (r'(?<=value="|value=\')\d+(?=["\'])', 'N'), (r'(criersboard-reply-[a-z]+-)\d+', r'\1N')):
+                                  (r'mod([-\[])\d+', r'mod\1N'), (r"(?:datetime|title)='[0-9][^']*'", 'WHEN'), (r'\?v=[0-9a-f]{12}', ''), (r'(?<=value="|value=\')\d+(?=["\'])', 'N')):
                 markup = re.sub(pattern, name, markup)
-            board = address.startswith('runmodule.php')
-            # The board's own lists have no Ban.
             markup, tags = re.subn(r'(?<=&amp;reason=)%3CMODE%3E%20', '%26lt%3BMODE%26gt%3B%20', markup)
-            self.assertEqual((markup.count('%26lt%3BMODE'), True), (tags, board or tags > 0))
-            markup = self.before98(markup, BOARD.split('&')[0] if board else at, amp='&amp;' if board else '&')
+            self.assertEqual((markup.count('%26lt%3BMODE'), True), (tags, tags > 0))
+            markup = self.before98(markup, at)
             self.assertIn('bio.php', markup)
-            found[re.sub(r'id=\d+', 'id=N', at)] = markup
+            found[at] = markup
         return found
 
-    def test_the_moderators_lists_and_the_boards_are_byte_for_byte_as_they_were(self):
+    def test_the_moderators_lists_are_byte_for_byte_as_they_were(self):
         """A post is drawn by lib/post_view.php since maintenance task 96; these lists keep the chat's old row. tests/fixtures/rows-1eab5f5.json has a hash of each, made by this test on
         the code before that task. The reason in Ban's address has the clan's tag as <MODE> since maintenance task 99's follow-up, and it alone is read back as it was, &lt;MODE&gt;."""
         found = {page: {'length': len(rows), 'sha256': hashlib.sha256(rows.encode()).hexdigest()} for page, rows in self.rows().items()}
         kept = json.loads(ROWS.read_text())['pages']
-        # The record has rows of its own since maintenance task 99, held below; the fixture's sixth is what it had.
-        self.assertEqual({page: kept[page] for page in kept if page != THE_RECORD}, found)
-        self.assertEqual((5, 6), (len(found), len(kept)))
+        # The fixture has four more: the record's, which has rows of its own since maintenance task 99, held below, and three of The Crier's Board's module, which is gone since maintenance task 101.
+        self.assertEqual({page: kept[page] for page in kept if page != THE_RECORD and not page.startswith('runmodule.php?module=criersboard')}, found)
+        self.assertEqual((2, 6), (len(found), len(kept)))
 
     def test_the_rows_of_the_record_as_they_are_drawn(self):
         """The markup of a line's row in the Record, less its tokens, its numbers and its times: the words and the clan's tag as the talk draws them, whose it was, who took it down, and its button. Until
@@ -1522,17 +1375,15 @@ class ModerationPagesHttpTests(unittest.TestCase):
     # The frames -----------------------------------------------------------------------------------------------------
 
     def look(self):
-        """Each of Moderation's four tabs and the board's two pages with something on it, whole, with its credits."""
+        """Each of Moderation's four tabs and a module's two pages with something on it, whole, with its credits."""
         author, keeper = self.someone('ModeFramed'), self.staff('ModeFrames', COMMENTS | ACCOUNTS | AUDIT | CLANS)
         line = self.says('inn', author, 'In a frame.')
         self.query("INSERT INTO commentary_reports (commentid,reporter,reason,reportdate,closed) VALUES (?,?,'Framed.',NOW(),0)", [line, self.someone('ModeTells')])
         self.record(keeper.acctid, author, 'Out of one.')
         self.put(author, bio='A bio.', biotime=self.at(1))
         self.query("INSERT INTO account_pages (acctid,motto,changed) VALUES (?,'A motto.',NOW())", [author])
-        self.reports(self.pin(author, 'A notice.'), (keeper.acctid, 'Why.'))
-        self.query("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby) VALUES (9,?,0,'A record.',NOW(),0,?,'Why.',NOW(),0)", [author, keeper.acctid])
         for address, title, there in (('moderate.php', 'Moderation', 'Framed.'), (SAID, 'Moderation', 'In a frame.'), (THE_RECORD, 'Moderation', 'Out of one.'), (PAGES, 'Moderation', 'A bio.'), (PAGES, 'Moderation', 'A motto.'),
-                                      (BOARD, "Crier's Board Reports", 'A notice.'), (BOARD_RECORD, "Crier's Board Record", 'A record.')):
+                                      (offering.PAGE, offering.TITLE, offering.LINE), (offering.RECORD, offering.RECORD_TITLE, offering.RECORD_LINE)):
             with self.subTest(address=address):
                 body = self.show(keeper, address, title)
                 self.assertIn(there, words(body))
@@ -1540,15 +1391,15 @@ class ModerationPagesHttpTests(unittest.TestCase):
                 yield address, body
 
     def test_in_an_older_template(self):
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        offering.turn(self.query, 1)
         with self.older_template('(?:wayout|staff|pagenav)', 1):
-            ways = {BOARD: 'moderate.php', BOARD_RECORD: 'moderate.php?op=audit'}
+            ways = {offering.PAGE: 'moderate.php', offering.RECORD: 'moderate.php?op=audit'}
             for address, body in self.look():
                 if ways.get(address):
                     self.assertIn(f'href="{html.escape(ways[address])}"', re.sub(r'[?&](?:amp;)?c=[0-9-]+', '', body))
 
     def test_in_the_safe_frame(self):
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        offering.turn(self.query, 1)
         with self.safe_frame():
             self.assertEqual(7, len(list(self.look())))
 

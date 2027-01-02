@@ -19,7 +19,19 @@ from test_dead_pages_http import shown
 LINK = re.compile(r'<a class="(rz-me(?: rz-me-portrait)?)"( aria-hidden="true" tabindex="-1")? href="([^"]+)">(.*?)</a>', re.S)
 WAY = re.compile(r'<a class="rz-wayout" href="([^"]+)"')
 GALLERY = 'runmodule.php?module=gallery'
-BOARD = 'runmodule.php?module=criersboard'
+FIXTURE = 'resurrectionownfixture'
+PRIVATE = f'runmodule.php?module={FIXTURE}'
+# A module's page with a part that is the player's alone, which the game never keeps: the way back asks for the page anew (The Crier's Board's had one, until maintenance task 101).
+MODULE = """<?php
+function NAME_getmoduleinfo(){return ['name'=>'Own Fixture','version'=>'1','author'=>'Tests','category'=>'Tests'];}
+function NAME_run(){
+	page_header('The Fixture');
+	rawoutput('<p>Everybody reads this.</p>');
+	resurrection_private_output('<p>'.(int)$GLOBALS['session']['user']['acctid'].' alone reads this.</p>');
+	villagenav();
+	page_footer();
+}
+"""
 NAME = '`^Gold`0 Rowan <b>'
 
 
@@ -39,10 +51,18 @@ class OwnPageHttpTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         fights.FightPageHttpTests.__dict__['setUpClass'].__func__(cls)
+        cls.module = fights.ROOT / 'modules' / (FIXTURE + '.php')
+        with cls.module.open('x') as out:
+            out.write(MODULE.replace('NAME', FIXTURE))
+        cls.query("INSERT INTO modules (modulename,formalname,category,active,version) VALUES (?,'Own Fixture','Tests',0,'1')", [FIXTURE])
 
     @classmethod
     def tearDownClass(cls):
-        fights.FightPageHttpTests.__dict__['tearDownClass'].__func__(cls)
+        try:
+            cls.module.unlink()
+            cls.query('DELETE FROM modules WHERE modulename=?', [FIXTURE])
+        finally:
+            fights.FightPageHttpTests.__dict__['tearDownClass'].__func__(cls)
 
     def setUp(self):
         fights.FightPageHttpTests.__dict__['setUp'](self)
@@ -124,15 +144,15 @@ class OwnPageHttpTests(unittest.TestCase):
 
     def test_the_link_on_each_kind_of_page_and_the_way_back(self):
         me = self.hero('OwnPages')
-        self.turn('dag', 'criersboard')
+        self.turn('dag', FIXTURE)
         self.setting('borrowperlevel', 20)
         other = self.hero('OwnPagesOther')
         for address in ('village.php', 'forest.php', 'bank.php', 'bank.php?op=borrow', 'inn.php', 'inn.php?op=converse', 'inn.php?op=bartender&act=colors', 'gardens.php', 'weapons.php', 'about.php', 'about.php?op=license',
-                        'news.php', 'list.php', 'hof.php', GALLERY, GALLERY + '&op=rolls', GALLERY + '&op=wall', BOARD, 'runmodule.php?module=dag&op=list', 'lodge.php', 'prefs.php'):
+                        'news.php', 'list.php', 'hof.php', GALLERY, GALLERY + '&op=rolls', GALLERY + '&op=wall', PRIVATE, 'runmodule.php?module=dag&op=list', 'lodge.php', 'prefs.php'):
             with self.subTest(address=address):
                 self.linked(me, self.get(me, address))
         # Pressed, and back: the page that was left opens as it was, and its next press works.
-        for address in ('village.php', 'bank.php', 'inn.php?op=converse', 'forest.php', GALLERY + '&op=rolls', GALLERY, BOARD, 'about.php?op=license'):
+        for address in ('village.php', 'bank.php', 'inn.php?op=converse', 'forest.php', GALLERY + '&op=rolls', GALLERY, PRIVATE, 'about.php?op=license'):
             with self.subTest(press=address):
                 body = self.get(me, address)
                 again = self.back_in_the_game(me, body, self.there_and_back(me, self.linked(me, body)))

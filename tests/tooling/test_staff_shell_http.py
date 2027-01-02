@@ -45,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from php_runtime import supported_php, PHP_STRICT, php_output  # noqa: E402
 from loopback_server import start_php_server  # noqa: E402
 import mail_capture  # noqa: E402
+import offering_module as offering  # noqa: E402
 from test_account_mail_http import ADMIN as FIXTURE_ADMIN, ERROR, text  # noqa: E402
 from test_anonymous_sessions_http import Browser, Forms  # noqa: E402
 
@@ -131,11 +132,10 @@ MODULE_EDITOR_FLAGS = {'runmodule.php?module=lodgebook&op=names': 'SU_EDIT_COMME
 FOLDED = {('superuser.php', 'Return to the Grotto'): 'home', ('village.php', 'Return to the Mundane'): 'back'}
 # Links to the modules admitted after b2780d0, which the record could not hold (maintenance task 26: Deimos' Haberdashery,
 # the 25th bundled module; maintenance task 28: Multiple Cities, the 26th, installed off; maintenance task 31: Thornquill's
-# Gallery, the 27th, Jim Lunsford's own; maintenance task 39: The Crier's Board, the 28th, his own, installed off;
-# maintenance task 87: The Lodge's Book, the 29th, his own): their
+# Gallery, the 27th, Jim Lunsford's own; maintenance task 87: The Lodge's Book, the 28th, his own): their
 # settings links in each Settings page's module list, after the record's, in the list's order (category, then name).
 # Each must be there; the page's other links are compared with the record's as before.
-ADMITTED = re.compile(r'[?&]module=(?:haberdasher|cities|gallery|criersboard|lodgebook)(?:&|\Z)')
+ADMITTED = re.compile(r'[?&]module=(?:haberdasher|cities|gallery|lodgebook)(?:&|\Z)')
 # Links whose number and labels follow the database's rows (other tests' rows too): the gamelog's pages and categories,
 # the petition list's pages.
 DATA = re.compile(r'\A(?:gamelog\.php\?(?:cat|start)=|viewpetition\.php\?page=)')
@@ -981,7 +981,7 @@ class StaffShellHttpTests(unittest.TestCase):
                 if address == 'configuration.php':
                     settings_rows = self.settings_rows(body)
                     self.assertEqual(['configuration.php?op=modulesettings&module=lodgebook', 'configuration.php?op=modulesettings&module=haberdasher', 'configuration.php?op=modulesettings&module=cities',
-                                      'configuration.php?op=modulesettings&module=criersboard', 'configuration.php?op=modulesettings&module=gallery'],
+                                      'configuration.php?op=modulesettings&module=gallery'],
                                      [link for link, _ in settings_rows if ADMITTED.search(link)], address)
                 # Modules has the way in to every module's settings, the admitted ones' too.
                 if address == 'modules.php':
@@ -1186,13 +1186,13 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertNotEqual('Not Now', titles[0])
 
     def test_moderation_says_how_many_reports_wait_while_a_module_offers_a_page(self):
-        """Maintenance task 41: while a module offers a moderation page (the moderatepages hook; The Crier's Board, turned on
-        here), the Moderation entry says how many reported items wait, the module's with the game's own, which it always says since maintenance task 99, on every staff page, and nothing else in the
+        """Maintenance task 41: while a module offers a moderation page (the moderatepages hook; offering_module.py's here,
+        The Crier's Board until maintenance task 101), the Moderation entry says how many reported items wait, the module's with the game's own, which it always says since maintenance task 99, on every staff page, and nothing else in the
         navigation changes; its staff page and its record mark Moderation, the one reached by its row
-        on moderation's page, the other by its name in the record's choice, which needs its own flag (maintenance task 76); and with the board off the navigation is as it was."""
-        offered = 'runmodule.php?module=criersboard&op=staff'
-        audit = 'runmodule.php?module=criersboard&op=staffaudit'
-        me = self.accounts[ADMIN]
+        on moderation's page, the other by its name in the record's choice, which needs its own flag (maintenance task 76); and with the module off the navigation is as it was."""
+        offered, audit = offering.PAGE, offering.RECORD
+        offering.install(ROOT, self.query)
+        self.addCleanup(offering.uninstall, ROOT, self.query)
         browser, village, home = self.staff_home(ADMIN)
         plain = [entry[:5] for entry in staff_nav(home, self.ids)]
         self.assertEqual(0, self.reported())
@@ -1201,26 +1201,23 @@ class StaffShellHttpTests(unittest.TestCase):
         def renamed(count):
             return [entry[:2] + (f'Moderation, {count} reported',) + entry[3:] if entry[2] == 'Moderation, 0 reported' else entry for entry in plain]
 
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        offering.turn(self.query, 1)
         try:
             path, status, home = self.press(browser, home, 'superuser.php')
             self.assertEqual(renamed(0), [entry[:5] for entry in staff_nav(home, self.ids)])
-            self.query("INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,0,'Reported here',NOW())", [me])
-            item = int(self.query('SELECT LAST_INSERT_ID() AS id')[0]['id'])
-            for reporter in (me + 1000, me + 1001):
-                self.query("INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (?,?,'',NOW(),0)", [item, reporter])
+            offering.waiting(self.query, 1)
             path, status, body = self.press(browser, home, 'moderate.php')
             nav = staff_nav(body, self.ids)
-            self.assertEqual([entry[:4] for entry in renamed(1)], [entry[:4] for entry in nav], 'one item with two reports')
+            self.assertEqual([entry[:4] for entry in renamed(1)], [entry[:4] for entry in nav], 'one waits')
             self.assertEqual(['Moderation, 1 reported'], [entry[2] for entry in nav if entry[5]])
             self.assertEqual([], page_links(body, self.ids))
-            self.assertRegex(body, r"<li class='rz-srow'><div class='rz-srow-text'><b>The Crier&#039;s Board</b><small>Reported by players\.</small></div><b class='rz-count' aria-hidden='true'>1</b>"
-                                   r"<span class='rz-sr'>1 waiting</span><div class='rz-srow-acts'><a class=\"button\" href=\"runmodule\.php\?module=criersboard&amp;op=staff\"")
-            for address, marked, heading, way in ((offered, 'Moderation, 1 reported', "Crier's Board Reports", ('moderate.php', 'Moderation')),
-                                                  (audit, 'Moderation, 1 reported', "Crier's Board Record", ('moderate.php?op=audit', 'Moderation Record'))):
+            self.assertRegex(body, r"<li class='rz-srow'><div class='rz-srow-text'><b>The Fixture&#039;s Notes</b><small>Reported by players\.</small></div><b class='rz-count' aria-hidden='true'>1</b>"
+                                   r"<span class='rz-sr'>1 waiting</span><div class='rz-srow-acts'><a class=\"button\" href=\"runmodule\.php\?module=" + offering.NAME + r"&amp;op=staff\"")
+            for address, marked, heading, way in ((offered, 'Moderation, 1 reported', offering.TITLE, ('moderate.php', 'Moderation')),
+                                                  (audit, 'Moderation, 1 reported', offering.RECORD_TITLE, ('moderate.php?op=audit', 'Moderation Record'))):
                 if address == audit:
                     path, status, record = self.press(browser, body, 'moderate.php?op=audit')
-                    self.assertIn('<optgroup label="Modules"><option value="runmodule.php?module=criersboard&amp;op=staffaudit">The Crier&#039;s Board</option></optgroup>', record)
+                    self.assertIn(f'<optgroup label="Modules"><option value="{html.escape(audit)}">The Fixture&#039;s Notes</option></optgroup>', record)
                     hops = self.follow(browser, 'moderate.php?op=audit', {**self.form(record, 'moderate.php?op=audit'), 'show': audit})
                     self.assertEqual([303, 200], [hop[1] for hop in hops])
                     path, status, page = hops[-1][0], hops[-1][1], hops[-1][3]
@@ -1257,13 +1254,11 @@ class StaffShellHttpTests(unittest.TestCase):
             self.assertNotIn('staffaudit', body)
             self.assertNotIn('op=audit', body)
         finally:
-            self.query('DELETE FROM criersboard_reports')
-            self.query('DELETE FROM criersboard')
-            self.query("UPDATE modules SET active=0 WHERE modulename='criersboard'")
+            offering.turn(self.query, 0)
         path, status, home = self.press(browser, page, 'superuser.php')
         self.assertEqual(plain, [entry[:5] for entry in staff_nav(home, self.ids)])
         path, status, body = self.press(browser, home, 'moderate.php')
-        self.assertNotIn('criersboard', body)
+        self.assertNotIn(offering.NAME, body)
 
 
 # The class's database connection: one PHP process that runs each JSON line [sql, parameters] it is sent and answers with

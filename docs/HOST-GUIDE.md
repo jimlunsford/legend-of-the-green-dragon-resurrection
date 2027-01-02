@@ -604,8 +604,7 @@ transaction:
 - **Kept without the player:** what other players and staff rely on. A deleted comment kept for the moderation history
   shows "Deleted character" as its author, and so do the creatures, taunts, translations and modules a deleted staff
   member wrote or installed. Debug log lines about another account, petitions the player closed, clan and MoTD texts
-  the player wrote and game log lines stay, with the account taken out. The Crier's Board's audit keeps the text of what
-  staff removed, and of what the player deleted while it was reported, and shows "a deleted character" as its author.
+  the player wrote and game log lines stay, with the account taken out.
 - **Kept as they are:** bans, so a ban outlives the account it was made for; and the lines that record the deletion
   and name the player: the Daily News line for a player's own or an administrator's deletion, the administrator's
   debug log line, and the game log line that names the logins character expiration deleted. They go when the news and
@@ -675,9 +674,15 @@ Game address in section 6, then open `/robots.txt` and follow its sitemap addres
 setting is valid.
 
 An upgrade to 1.2.0 from an earlier release installs the bundled modules new in it, as a fresh install has them:
-Deimos' Haberdashery, Thornquill's Gallery and The Lodge's Book turned on, Multiple Cities and The Crier's Board turned off, with the
-board's own tables. Turn a module on or off afterwards on the Modules page, under "More" in its row. With The Crier's Board on, players can
-report what others post there, and someone has to read the reports: section 16, "The Crier's Board's reports", says where.
+Deimos' Haberdashery, Thornquill's Gallery and The Lodge's Book turned on, Multiple Cities turned off. Turn a module on or off
+afterwards on the Modules page, under "More" in its row.
+
+Since 1.2.0 players can report what others say and what stands on a player's page, in every game, and someone has to read the
+reports: section 16, "What players report", says where.
+
+If you ran the test build 1.2.0-rc.1, your game has one module more, the first Crier's Board, on or off. The upgrade moves what players
+did there into the feed, which is The Crier's Board now: each notice and reply, who follows and who blocks whom, the reports, and
+what staff took down, which can still be put back. Then the module and its tables go. There is nothing for you to do.
 
 ### The update check
 
@@ -1087,7 +1092,7 @@ move the game or change the server.
   |---|---|
   | Play, staff pages and daily maintenance | `SELECT`, `INSERT`, `UPDATE`, `DELETE`; daily maintenance's `OPTIMIZE TABLE` needs only `SELECT` and `INSERT` |
   | Install (`setup.php` or `scripts/install.php`) | the above, and `CREATE`, `ALTER`, `INDEX`, `DROP` and `LOCK TABLES`: it makes every table, drops a table of the same name left from a failed install, and installs the bundled modules, which add tables and columns and lock the table of the modules' hooks while they register |
-  | Upgrade (`setup.php` or `scripts/upgrade.php`) | the same as install: the upgrade steps add tables, columns and keys |
+  | Upgrade (`setup.php` or `scripts/upgrade.php`) | the same as install: the upgrade steps add tables, columns and keys, and drop tables |
   | Modules: install, uninstall and reinstall | the same as install: a module adds its own tables or columns when installed and drops them when uninstalled |
 
   The game uses one configuration file, so one database user, for all four. Give that user these on the game's
@@ -1116,7 +1121,7 @@ move the game or change the server.
   only by you) and rotated. An access log holds the one-use links from account mail while they work (section 11).
 - [ ] **Staff.** Each staff flag granted on purpose, to someone who uses it (section 16); the login banner, the
   Message of the day and the sender address set; someone reads petitions.
-- [ ] **What runs.** Only the bundled modules (24 in `1.1.0`, 29 from `1.2.0`); Content Security Policy at Enforce
+- [ ] **What runs.** Only the bundled modules (24 in `1.1.0`, 28 from `1.2.0`); Content Security Policy at Enforce
   (`csp_mode`, section 6); the 1.1.2 data cache off.
 - [ ] **The license.** The credits stay on every page, the source code address (`sourceurl`) points at the source
   your server runs, and you have read `LICENSE.txt` and `NOTICE` (section 6, "Source code address" and "The credits").
@@ -1157,8 +1162,6 @@ days), shows no privacy notice and has no export of a player's data.
 | Bans: a network address or the start of one, or a browser ID, the reason, the end date and who entered it | `bans` | until the ban ends; a ban for good until staff lift it | daily maintenance (ended bans); Lift, on Bans |
 | Poll votes | `pollresults` | until the poll or the character is deleted | deleting the character; deleting the poll |
 | The modules' data about a player (a module's own preferences) | `module_userprefs` | as the account | deleting the character; daily maintenance deletes the preferences of modules no longer installed |
-| The Crier's Board (off after the install): notices and replies; who follows and who blocks whom; what a player reported, with the reason typed | the module's own tables, with the times its limit counts | until the player takes the line down, unfollows or unblocks, or the character is deleted; a pin's time at most a day | deleting the character; the player's own Take Down, Unfollow and Unblock; uninstalling the module |
-| The Crier's Board's audit: the text of what staff removed, or of what its author deleted while it was reported, with the reason, the staff member and the date | the module's own table for it | until the module is uninstalled | uninstalling the module; deleting the character leaves the row, its author shown as "a deleted character" |
 | The browser ID cookie (`lgi`), set for every visitor, signed in or not | the visitor's browser, and `accounts` and `bans` | 365 days in the browser | the visitor |
 | The session cookie and the form cookie (`rzform`, 2 hours, for a visitor's forms before signing in); `setup.php`'s own session (`rzsetup`) while you install | the visitor's browser; a session file on your server for a signed-in player (section 1) | the session: until sign-out or time-out, and the file until the session folder's cleanup | sign-out; the session folder's cleanup |
 
@@ -1185,8 +1188,8 @@ use it: a flag opens everything its line names.
 
 **Staff Home** (`superuser.php`) opens for any flag there but three, which give no staff page: "Debug output at
 the foot of every page", "A New Day link in the village and the Shades and the news" and "The account never expires". It shows what needs attention, each part only to staff whose
-flags open its page: what waits for staff (petitions, bans ending this week, what was said today and, while The Crier's Board is
-on, what players reported there), what the server needs (the Settings flag) and the game log's last ten entries (the same flag).
+flags open its page: what waits for staff (petitions, what players reported, bans ending this week and what was
+said today), what the server needs (the Settings flag) and the game log's last ten entries (the same flag).
 **Staff Chat**, the staff's own comment section, is a row there. **Back to the Game** returns to the village.
 
 | Heading | Page | The flag that opens it (as Staff Powers names it) | What it records |
@@ -1196,8 +1199,6 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's notes are kept with it, and that it was answered by mail; a status change writes no log line. An answer is a letter in the player's mail |
 | Players | Moderation (`moderate.php`), its tabs Reported, Everything Said, Players' Pages | Moderation and bios and rude words; delete any comment | What is taken down, a comment or a part of a page, is kept with who took it down, when and why for 180 days, and its player gets a letter with the reason. Clan halls need "Moderate the clan halls' comments" as well, and a petition's notes "Petitions": only what somebody may moderate waits for them. Taking off a part of a page, and letting its player write again: a debug log line |
 | Players | Record (`moderate.php?op=audit`), a tab of Moderation | Moderation audit: see and restore deleted comments | Putting something back takes it out of the record and sends its player a letter; a part of a page also writes a debug log line. This flag alone opens the tab, and it lists what was taken down at every place |
-| Players | Crier's Board Reports (`runmodule.php?module=criersboard&op=staff`), a row on Moderation, while the board is on | the same | Take It Down: a row in the board's record, with the text, the reason and who did it. Take It Down and Keep It: a debug log line |
-| Players | Crier's Board Record (`runmodule.php?module=criersboard&op=staffaudit`), under Show on Moderation's Record, while the board is on | Moderation audit: see and restore deleted comments | Putting a line back: who and when, in its row, which stays, and a debug log line |
 | Players | Contributor Points (`donators.php`) | Contributor Points | A debug log line each time points are given or taken, with the reason; the player gets a letter |
 | Players | Message of the Day (`motd.php`) | Message of the Day | The item itself, with its author and date |
 | World | Creatures, Masters, Taunts | Creatures and masters and taunts | Nothing |
@@ -1263,11 +1264,13 @@ list caught it, and what an allowed word saved. "Add" and "Remove" take one word
 - An allowed word is the whole word, letter by letter, in capitals or not: with `*orc*` filtered, allow "torch" and "torches" each. A `*` there is no more than a `*`.
 - A staff member with the flag for Rude Words isn't filtered: the game tells them what a player's text would have been.
 
-**The Crier's Board's reports.** If you turn the board on, someone has to read what players report. A report hides
-nothing by itself: the line stays up until staff decide. The staff navigation says how many wait ("Moderation, 3
-reported"), and Staff Home counts them under Waiting for You. On the board's page, Take It Down takes the line down with a
-reason you type (its author sees only that staff removed it) and Keep It, under More, closes its reports and leaves it up. What
-was taken down can be put back from the board's record. A player holds at most 20 open reports, so unread ones stop further ones.
+**What players report.** Every game has reports, and someone has to read them. Players can report any post, any reply and any player's page. A
+report hides nothing by itself: what was reported stays up until staff decide. The staff navigation says how many wait ("Moderation, 3
+reported"), and Staff Home counts them under Waiting for You. On Moderation's first tab, Reported, Take It Down takes the line, or the parts
+of a page you tick, down with a reason you type: its player reads the reason in a letter from the game, which names no staff
+member. Keep It closes the reports and leaves it up. What was taken down can be put back from the Record. Only staff see who reported
+something. A player holds at most 20 open reports, of posts, replies and pages together, so unread ones stop further ones. A module with
+reports of its own can have a row there and on Staff Home.
 
 A staff action that cannot be undone asks first, on a page from the server: the first press changes nothing and shows
 a question that names what it acts on and says what is lost, with the button that does it and Cancel. It asks the

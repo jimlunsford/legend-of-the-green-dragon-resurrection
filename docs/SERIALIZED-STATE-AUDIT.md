@@ -893,3 +893,14 @@ method gives:
 **88 sites / 44 files / 40 serialize writers-checks / 47 ScalarState reads / one centralized unserialize**.
 
 ScalarState's limits are unchanged. **No site is OPEN.**
+
+## Maintenance task 101, 2027-01-02: what staff took down on the first Crier's Board
+
+`upgrades/0024-the-old-board-goes.php` adds one writer: for each line that the board's staff took down, or that its author deleted while it was reported, it stores the copy of the line in
+`moderatedcomments.comment`, an array of strings in the order and the types `resurrection_comment_record()` (`lib/commentary_security.php`) writes. What reads it is as it was, `ScalarState` under its limits. The step
+reads a record from before step `0018` by its first letters alone, to find the line's number, and makes no value of it. The same token method gives 88 / 44 / 40 / 47 / 1 at `f7015e5`, as the entry
+above does, and with this change:
+
+**89 sites / 45 files / 41 serialize writers-checks / 47 ScalarState reads / one centralized unserialize**.
+
+ScalarState's limits are unchanged. **No site is OPEN.**

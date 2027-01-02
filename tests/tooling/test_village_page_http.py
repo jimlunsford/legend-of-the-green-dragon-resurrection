@@ -37,10 +37,12 @@ HOOKS = ['village', 'village-desc', 'villagetext', 'blockcommentarea', 'collapse
          'header-village', 'footer-village', 'viewcommentary', 'insertcomment', 'commentary', 'villagenav'] + [f'{hook}-{name}' for hook in ('village', 'village-desc', 'villagetext') for name in (CAPITAL, *RACES.values())]
 # Every staff flag but the two that print their own lines on a page (SU_DEBUG_OUTPUT, SU_SHOW_PHPNOTICE).
 STAFF = 0x7FFFFFFF & ~(8192 | 33554432)
-ALL = ['cities', 'racehuman', 'raceelf', 'racedwarf', 'racetroll', 'gallery', 'haberdasher', 'criersboard', 'crazyaudrey', 'drinks', 'specialtydarkarts', 'specialtymysticpower', 'specialtythiefskills']
+ALL = ['cities', 'racehuman', 'raceelf', 'racedwarf', 'racetroll', 'gallery', 'haberdasher', 'crazyaudrey', 'drinks', 'specialtydarkarts', 'specialtymysticpower', 'specialtythiefskills']
 ALONE = [name for name in ALL if name != 'cities' and not name.startswith('race')] + ['racehuman']
 TRAVEL, HEALER = 'runmodule.php?module=cities&op=travel', 'healer.php?return=village.php'
-GALLERY, HATS, BOARD, KITTENS = ('runmodule.php?module=' + name for name in ('gallery', 'haberdasher', 'criersboard', 'crazyaudrey&op=pet'))
+GALLERY, HATS, KITTENS = ('runmodule.php?module=' + name for name in ('gallery', 'haberdasher', 'crazyaudrey&op=pet'))
+# The Crier's Board's module, whose link the record has and the village no more (maintenance task 101): the board is the feed's page, behind the button Feed.
+BOARD = 'runmodule.php?module=criersboard'
 FAQ, LOGOUT = 'petition.php?op=faq', 'login.php?op=logout'
 # Every place in the map's order: its picture, its name in the main village and what it is for.
 PLACES = {
@@ -51,7 +53,7 @@ PLACES = {
     'mercenarycamp.php': ('mercenarycamp', 'Mercenary Camp', 'Hire a companion'), 'clan.php': ('clan', 'Clan Halls', 'Join or start a clan'), 'gypsy.php': ('gypsy', 'Ze Gypsy Tent', 'Talk to the dead'),
     GALLERY: ('gallery', "Thornquill's Gallery", 'Buy a portrait'), HATS: ('hats', "Deimos' Haberdashery", 'Buy a hat'), 'lodge.php': ('lodge', "JCP's Hunter Lodge", 'See how to get in'),
     'gardens.php': ('gardens', 'The Gardens', 'Stroll and talk'), 'rock.php': ('rock', 'Curious Looking Rock', 'Just a rock. Probably.')}
-QUIET = {'news.php': 'Daily News', BOARD: "The Crier's Board", 'list.php': 'List Warriors', 'hof.php': "Hall o' Fame", FAQ: 'New Player Help', 'prefs.php': 'Preferences',
+QUIET = {'news.php': 'Daily News', 'list.php': 'List Warriors', 'hof.php': "Hall o' Fame", FAQ: 'New Player Help', 'prefs.php': 'Preferences',
          LOGOUT: 'Log Out and Sleep in the Fields'}
 # Each village's own words, as 1.1.2, Multiple Cities 1.0 and the race modules have them, but for the colon of the line to the talk.
 TIME, NAME = '9:41 am', 'Farmboy Alaric'
@@ -326,6 +328,11 @@ class VillagePageHttpTests(unittest.TestCase):
             was['menu'] = [[FAQ, '?', False] if link[0] == FAQ else link for link in was['menu']]
             self.assertEqual(1, len([key for key in was['keys'] if key[:3] == ['?', 'popup', FAQ]]))
             was['keys'] = [['?', 'go', FAQ] if key[0] == '?' else key for key in was['keys']]
+            # And the board's own link, which went with its module: one in the menu, its key V and its address, in every case.
+            self.assertEqual(([[BOARD, 'V', False]], [['V', 'go', BOARD]], 1), ([link for link in was['menu'] if link[0] == BOARD], [key for key in was['keys'] if BOARD in key], was['allowed'].count(BOARD)))
+            was['menu'] = [link for link in was['menu'] if link[0] != BOARD]
+            was['keys'] = [key for key in was['keys'] if BOARD not in key]
+            was['allowed'] = [link for link in was['allowed'] if link != BOARD]
             for part in ('menu', 'keys', 'allowed', 'hooks'):
                 with self.subTest(case=case, part=part):
                     self.assertEqual(was[part], found[case][part])
@@ -347,7 +354,7 @@ class VillagePageHttpTests(unittest.TestCase):
         self.assertEqual([(link, (picture, name, line)) for link, (picture, name, line) in expected.items()], [(link, (tile[0], tile[2], tile[3])) for link, tile in tiles(body).items()])
         self.assertEqual({link: key.lower() for link, key in keys.items()}, {link: tile[1].lower() for link, tile in tiles(body).items()})
         self.assertEqual([(link, name) for link, name in QUIET.items()], [(link, name) for link, _, name in also(body)])
-        self.assertEqual(['N', 'V', 'L', 'o', '?', 'P', 'Q'], [key for _, key, _ in also(body)])
+        self.assertEqual(['N', 'L', 'o', '?', 'P', 'Q'], [key for _, key, _ in also(body)])
         self.assertEqual([], also(body, staff=True))
         self.assertEqual(1, body.count('<nav class="rz-map" id="rz-map" aria-label="Navigation">'))
         for gone in ('id="rz-nav"', 'rz-main-menu', 'rz-strip-menu', 'rz-navhead', 'City Gates', 'Market Street', 'Blades Boulevard', 'Tavern Street', 'Quit', 'newbies'):
@@ -424,7 +431,7 @@ class VillagePageHttpTests(unittest.TestCase):
             self.assertEqual(('travel', 'Travel'), (found[TRAVEL][0], found[TRAVEL][2]))
             self.assertEqual(stables, found.get('stables.php', (None, None, None))[2])
             # Its Info and its Other, whatever it calls them.
-            self.assertEqual(['news.php', BOARD, 'list.php', FAQ, 'prefs.php', LOGOUT], [link for link, _, _ in also(self.village(me))])
+            self.assertEqual(['news.php', 'list.php', FAQ, 'prefs.php', LOGOUT], [link for link, _, _ in also(self.village(me))])
 
     def test_a_module_s_links(self):
         """After the places, in the order they were added: with a picture by the page they lead to, or without; a popup; one with
@@ -462,7 +469,7 @@ class VillagePageHttpTests(unittest.TestCase):
         found = [(link, name, 'bank.webp' in whole, 'Keep your gold safe' in whole) for link, _, _, name, whole in anchors(places)]
         self.assertEqual(('bank.php', 'Ye Olde Bank', True, True), found[2])
         self.assertEqual([('rock.php', 'Curious Looking Rock', False, False), ('bank.php', 'A Second Door', True, False), ('news.php', 'Old News', False, False)], found[-3:])
-        self.assertEqual(['news.php', BOARD], [link for link, _, _ in also(body)][:2])
+        self.assertEqual(['news.php', 'list.php'], [link for link, _, _ in also(body)][:2])
 
     def test_what_is_blocked_is_not_there(self):
         me = self.player('MapBlocked')

@@ -39,7 +39,7 @@ def ahead():
 
 BEFORE = ROOT / 'tests' / 'fixtures' / 'player-pages-b1fae45.json'
 FIXTURE = 'resurrectionplayersfixture'
-BOARD = 'runmodule.php?module=criersboard'
+PRESSES = f'runmodule.php?module={FIXTURE}'
 INN = "The Boar's Head Inn"
 UPSTAIRS = 'inn.php?op=bartender&act=listupstairs'
 BRIBE = 'inn.php?op=bartender&act=bribe&type=gem&amt=3'
@@ -72,6 +72,12 @@ function NAME_dohook($hook,$args){
 		if (NAME_does('trace')) echo '<!--ran '.base64_encode(json_encode($GLOBALS['NAME_ran'], JSON_THROW_ON_ERROR|JSON_PARTIAL_OUTPUT_ON_ERROR)).'-->';
 	});
 	if (NAME_does('speaks') && in_array($hook, ['biotop','biostat','bioinfo','bioend','bioactions'], true)) output("`n`#The fixture`0 speaks at `^$hook`0.`n");
+	// What The Crier's Board's module did, until maintenance task 101: two presses that lead into the game among the page's buttons, or at its foot ('older'), and words there.
+	if (NAME_does('presses') && $hook===(NAME_does('older') ? 'bioend' : 'bioactions')) foreach (['Follow', 'Block'] as $what) {
+		addnav('', 'runmodule.php?module=NAME&op='.$what);
+		rawoutput("<form action='runmodule.php?module=NAME&amp;op=$what' method='POST'><button type='submit' class='button' aria-label='$what ".htmlspecialchars((string)full_sanitize($args['name'] ?? ''), ENT_QUOTES)."'>$what</button></form>");
+	}
+	if (NAME_does('presses') && $hook==='bioend') rawoutput("<h2>Words of the fixture</h2><p>Nobody has said anything there.</p>");
 	if ($hook==='biostat' && NAME_does('counts')) { if (function_exists('resurrection_bio_number')) resurrection_bio_number('Fixtures', '3 <of> 4'); }
 	if ($hook==='clanranks' && NAME_does('ranks')) $args['ranks'][CLAN_OFFICER] = '`$Warden`0';
 	if ($hook==='pvpstart' && NAME_does('starts')) $args['atkmsg'] = '`2The fixture leads the way. `^%s`2 left.`n';
@@ -174,14 +180,14 @@ class PlayerPagesHttpTests(unittest.TestCase):
 
     def setUp(self):
         fights.FightPageHttpTests.__dict__['setUp'](self)
-        self.query("UPDATE modules SET active=1 WHERE modulename IN ('criersboard',?)", [FIXTURE])
+        self.query("UPDATE modules SET active=1 WHERE modulename=?", [FIXTURE])
         for name, value in (('maxlistsize', 100), ('LOGINTIMEOUT', 900), ('allowclans', 1), ('villagename', 'Degolburg'), ('pvptimeout', 600), ('pvpminexp', 1500)):
             self.setting(name, value)
         self.does()
 
     def tearDown(self):
         ids = ','.join(str(i) for i in self.made) or '0'
-        for table, columns in (('criersboard', ('author',)), ('criersboard_follows', ('follower', 'followed')), ('criersboard_blocks', ('blocker', 'blocked'))):
+        for table, columns in (('account_follows', ('follower', 'followed')), ('account_blocks', ('blocker', 'blocked'))):
             for column in columns:
                 self.query(f'DELETE FROM {table} WHERE {column} IN ({ids})')
         self.query('DELETE FROM clans WHERE clanid NOT IN (' + (','.join(row['clanid'] for row in self.clans) or '0') + ')')
@@ -784,7 +790,9 @@ class PlayerPagesHttpTests(unittest.TestCase):
         self.assertNotIn('<dl', body)
         self.assertNotIn('Recent Accomplishments', body)
         # What they did is on the tab beside it.
+        self.does('presses')
         honors = self.paper(me, f'bio.php?char={who}&tab=honors', 'Page Maren')
+        self.does()
         self.assertEqual(person(body), person(honors))
         self.assertEqual(acts(body), acts(honors))
         self.assertEqual([('Dragon kills', '2'), ('Fastest dragon kill', '14 days'), ('Creatures beaten', '0 of 288'), ('Portraits owned', '1 of 307'), ('Titles reached', '3'), ('Resurrections', '1,234'), ('Mount', re.sub('`.', '', mount)), ('Gender', 'Female')], facts(honors))
@@ -794,9 +802,9 @@ class PlayerPagesHttpTests(unittest.TestCase):
         self.assertEqual([('Today', 'Page Maren defeated <i>Grimbold.'), ('', 'A second line.'), ('Yesterday', 'One of yesterday.'), (old, 'An old one.')], [(day, plain(line)) for day, line in lately])
         # The Daily News' own line (maintenance task 71): who it names is bold, in the text color, as there.
         self.assertIn('<b>Page Maren</b> defeated <b>&lt;i&gt;Grimbold</b>.', lately[0][1])
-        self.assertLess(honors.index("<ol class='rz-lately'>"), honors.index("Notices on the Crier&#039;s Board"))
+        self.assertLess(honors.index("<ol class='rz-lately'>"), honors.index('Words of the fixture'))
         for page in (body, honors):
-            self.assertIn('Following 0, Followers 0', said(page))
+            self.assertIn('0 Following 0 Followers', said(page))
             self.assertNotIn('id="rz-nav"', page)
             self.assertRegex(page, r'<a class="rz-wayout" href="badnav\.php\?c=[0-9-]+"')
             self.assertNotIn('Biography', said(page))
@@ -921,7 +929,6 @@ class PlayerPagesHttpTests(unittest.TestCase):
         applied = self.someone('CaseApplied', clanid=clan, clanrank=0)
         asleep, upstairs = self.victim('CaseAsleep', pvpflag='2000-01-01 00:00:00'), self.victim('CaseUpstairs', location=INN)
         self.news(maren, (0, 'A line.', []))
-        self.query('INSERT INTO criersboard (parent,author,notice,postdate) VALUES (0,?,?,NOW())', [maren, 'A notice.'])
         names = {client: name for client, name in ((me.acctid, 'ME'), (staff.acctid, 'STAFF'), (maren, 'MAREN'), (plainer, 'PLAIN'), (applied, 'APPLIED'), (asleep, 'ASLEEP'), (upstairs, 'UPSTAIRS'), (clan, 'CLAN'))}
         found = {}
         def read(name, client, address):
@@ -941,9 +948,9 @@ class PlayerPagesHttpTests(unittest.TestCase):
         read('bio, from the fields', me, f'bio.php?char={maren}&ret=%2Fpvp.php')
         for name, table, one, other in (('follows', 'follows', me.acctid, maren), ('blocks', 'blocks', me.acctid, maren), ('is blocked', 'blocks', maren, me.acctid)):
             columns = {'follows': 'follower,followed,followdate', 'blocks': 'blocker,blocked,blockdate'}[table]
-            self.query(f'INSERT INTO criersboard_{table} ({columns}) VALUES (?,?,NOW())', [one, other])
+            self.query(f'INSERT INTO account_{table} ({columns}) VALUES (?,?,NOW())', [one, other])
             read('bio, one who ' + name, me, f'bio.php?char={maren}')
-            self.query(f'DELETE FROM criersboard_{table}')
+            self.query(f'DELETE FROM account_{table}')
         for name, address in (('online', 'list.php'), ('the clan', 'list.php?op=clan'), ('everyone', 'list.php?page=1')):
             read('list, ' + name, me, address)
         read('fields', me, 'pvp.php')
@@ -1017,32 +1024,31 @@ class PlayerPagesHttpTests(unittest.TestCase):
         left = lambda: (self.query('SELECT output FROM accounts_output WHERE acctid=?', [me.acctid]), self.row(me)['allowednavs'], self.row(me)['restorepage'])  # noqa: E731
         before = left()
         shown, seen = {}, {}
-        # The page's own follows and blocks, which are the core's since maintenance task 95, and with the board on its own besides.
-        tables = {'account_follows': ('follower', 'followed', 'followdate'), 'account_blocks': ('blocker', 'blocked', 'blockdate'), 'criersboard_follows': ('follower', 'followed', 'followdate'), 'criersboard_blocks': ('blocker', 'blocked', 'blockdate')}
-        for board in (0, 1):
-            self.query("UPDATE modules SET active=? WHERE modulename='criersboard'", [board])
+        # By itself, and with a module that has presses of its own there.
+        tables = {'follows': 'follower,followed,followdate', 'blocks': 'blocker,blocked,blockdate'}
+        for presses in (0, 1):
+            self.does(*['presses'] * presses)
             for name, table in (('neither', None), ('follows', 'follows'), ('blocks', 'blocks'), ('is blocked', 'blocks')):
-                for at in () if table is None else ('account_', 'criersboard_')[:board + 1]:
-                    self.query(f'INSERT INTO {at}{table} (' + ','.join(tables[at + table]) + ') VALUES (?,?,NOW())', [who, me.acctid] if name == 'is blocked' else [me.acctid, who])
+                if table is not None:
+                    self.query(f'INSERT INTO account_{table} ({tables[table]}) VALUES (?,?,NOW())', [who, me.acctid] if name == 'is blocked' else [me.acctid, who])
                 answer = me.request(f'bio.php?char={who}')
                 self.assertEqual('no-store', answer[1]['Cache-Control'])
                 body = self.page(answer, 200)
-                shown[name, board] = acts(body)
-                seen[name, board] = re.sub(r'[0-9a-f]{32,}|c=\d+-\d+', '', body[body.index('<main'):body.index('</main>')])
+                shown[name, presses] = acts(body)
+                seen[name, presses] = re.sub(r'[0-9a-f]{32,}|c=\d+-\d+', '', body[body.index('<main'):body.index('</main>')])
                 # Nothing of it is kept: the page that was left is as it was, byte for byte.
-                self.assertEqual(before, left(), (name, board))
-                for at in () if table is None else ('account_', 'criersboard_')[:board + 1]:
-                    self.query(f'DELETE FROM {at}{table}')
+                self.assertEqual(before, left(), (name, presses))
+                if table is not None:
+                    self.query(f'DELETE FROM account_{table}')
         called, report = 'Farmboy KeptQuiet', 'Report This Page'
-        for board in (0, 1):
+        for presses in (0, 1):
             self.assertEqual({'neither': (['Follow', 'Send Mail'], [f'Block {called}', report]), 'follows': (['Unfollow', 'Send Mail'], [f'Block {called}', report]), 'blocks': (['Send Mail'], [report]), 'is blocked': (['Follow', 'Send Mail'], [f'Block {called}', report])},
-                             {name: found for (name, on), found in shown.items() if on == board})
+                             {name: found for (name, on), found in shown.items() if on == presses})
         # One who is blocked sees the page of one who is not.
-        self.assertEqual(seen['neither', 0], seen['is blocked', 0])
+            self.assertEqual(seen['neither', presses], seen['is blocked', presses])
         self.query('DELETE FROM account_follows')
 
     def test_follow_and_block_work_from_the_page(self):
-        """The page's own, the core's; the board's, whose forms lead into the game, are pressed on the board since the page is a paper."""
         me = self.player('Follower')
         who = self.someone('Followed')
         def press(what):
@@ -1059,24 +1065,19 @@ class PlayerPagesHttpTests(unittest.TestCase):
         self.assertIn('You blocked this player.', said(body))
         self.query('DELETE FROM account_blocks')
 
-    def test_a_board_installed_before_its_hook_prints_what_any_board_does(self):
-        """Such a board printed its buttons at the foot, in bioend. They lead into the game, so a paper leaves them out there as among the buttons; what it says stays."""
-        me = self.player('OlderBoard')
-        who = self.someone('OlderBoardToo')
-        newer = self.paper(me, f'bio.php?char={who}')
-        kept = self.query("SELECT * FROM module_hooks WHERE modulename='criersboard' AND location='bioactions'")
-        self.query("DELETE FROM module_hooks WHERE modulename='criersboard' AND location='bioactions'")
-        try:
-            older = self.paper(me, f'bio.php?char={who}')
-        finally:
-            for row in kept:
-                self.query('INSERT INTO module_hooks (' + ','.join(f'`{key}`' for key in row) + ') VALUES (' + ','.join('?' * len(row)) + ')', list(row.values()))
-        for body in (newer, older):
-            self.assertEqual(['Follow', 'Send Mail'], acts(body)[0])
-            self.assertIn('Notices on the Crier', body)
-            self.assertIn('Following 0, Followers 0', said(body))
-            self.assertNotIn("aria-label='Follow Farmboy OlderBoardToo'", body)
-            self.assertNotIn(BOARD, body[body.index('<main'):body.index('</main>')])
+    def test_a_modules_presses_into_the_game_are_left_out_and_its_words_stay(self):
+        """Wherever it prints them, among the page's buttons (bioactions) or at its foot (bioend), as a module from before that hook does: they lead into the game, and the page is a paper."""
+        me = self.player('ReadsPresses')
+        who = self.someone('HasPresses')
+        for state in (('presses',), ('presses', 'older')):
+            self.does(*state)
+            body = self.paper(me, f'bio.php?char={who}')
+            with self.subTest(state=state):
+                self.assertEqual(['Follow', 'Send Mail'], acts(body)[0])
+                self.assertIn('Words of the fixture Nobody has said anything there.', said(body))
+                self.assertIn('0 Following 0 Followers', said(body))
+                self.assertNotIn("aria-label='Follow Farmboy HasPresses'", body)
+                self.assertNotIn(PRESSES, body[body.index('<main'):body.index('</main>')])
 
     # The frame -------------------------------------------------------------------------------------------------------
 

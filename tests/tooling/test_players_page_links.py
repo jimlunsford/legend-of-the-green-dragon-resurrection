@@ -44,7 +44,7 @@ class PlayersPageLinksTests(unittest.TestCase):
     def test_the_search_finds_the_links_there_are(self):
         """The search is of every file; these are the ones known to have a link, so that an empty search proves nothing."""
         known = {'list.php', 'hof.php', 'lib/clan_view.php', 'lib/petition_pages.php', 'lib/account_page.php', 'lib/pvplist.php', 'lib/commentary.php', 'lib/feed.php', 'lib/pageparts.php', 'lib/player_page.php', 'lib/prefs_view.php',
-                 'modules/criersboard.php', 'modules/dag/table.php', 'modules/gallery.php'}
+                 'modules/dag/table.php', 'modules/gallery.php'}
         self.assertEqual(set(), known - set(self.files))
 
     def test_no_address_has_the_page_it_came_back_to(self):

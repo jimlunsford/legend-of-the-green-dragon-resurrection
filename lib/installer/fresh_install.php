@@ -98,8 +98,7 @@ function resurrection_account_mail_schema(): array {
 
 /**
  * The one feed's tables, five of maintenance task 95 (lib/posts.php), one of task 97 and one of task 100: who likes which line, who reported which and why, the times of the
- * lines their authors took down, and who follows and who blocks whom. The reports', the follows' and the blocks' are The Crier's Board's
- * (modules/criersboard.php), made for the core. upgrades/0018-one-feed-ground.php holds its own literal copy, because a step on main never
+ * lines their authors took down, and who follows and who blocks whom. upgrades/0018-one-feed-ground.php holds its own literal copy, because a step on main never
  * changes; the columns the talk's own two tables have since then are in lib/all_tables.php.
  * @return array<string, array<string, array<string, mixed>>>
  */
@@ -306,7 +305,7 @@ function resurrection_fresh_install(string $login, #[\SensitiveParameter] string
         // from before. It is never shown, logged or kept in a page (lib/web_security.php reads it).
         $GLOBALS['fresh_install_phase'] = 'form secret';
         db_query('INSERT INTO ' . db_prefix('settings') . ' (setting,value) VALUES (?,?)', true, ['anon_form_secret', bin2hex(random_bytes(32))]);
-        // Install only the fixed 29 shipped modules, all inactive until the final transaction activates the plan.
+        // Install only the fixed 28 shipped modules, all inactive until the final transaction activates the plan.
         resurrection_install_bundled_modules();
         // No external mail or payments are required by a fresh installation.
         // The activations, the administrator and the completion marker commit together or not at all: a failure

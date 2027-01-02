@@ -1372,7 +1372,7 @@ a.hotmotd { color: var(--accent); }
   Maintenance task 55 (approved by Jim on 2026-12-22): the head line is the name, the clan tag, the area's verb and the
   time, 8px apart; the words stand under it in --text, whatever color the page round the talk has, an emote's action in
   italics. The player's own name is --accent. A row with one line of words is 66px tall at every width, its line to the
-  next one in it. The rows of the Crier's Board hold a list of replies, so what is the row's own is found by its place.
+  next one in it. A post's row holds a list of replies, so what is the row's own is found by its place.
 */
 .rz-comments { margin: 0 0 12px; padding: 0; list-style: none; }
 .rz-comment {
@@ -1849,7 +1849,7 @@ a.rz-at:hover, a.rz-at:focus-visible { color: var(--accent-hover); text-decorati
 .rz-tried p + p { margin-top: 8px; }
 .rz-content > .rz-inn-offers:last-child > .rz-next, .rz-content > .rz-inn-choices:last-child > .rz-next, .rz-content > .rz-inn-visit:last-child > .rz-next { margin-bottom: 0; }
 /*
-  Tap targets (Phase 6 task 8, S5): a small link marked rz-tap (a name in the Crier's Board's lists, a staff pager's page, a
+  Tap targets (Phase 6 task 8, S5): a small link marked rz-tap (a staff pager's page, a
   module's Download on about.php) or inside an rz-tap-wrap span (about.php's until maintenance task 72) is at least 44px each
   way.
 */
@@ -1930,7 +1930,7 @@ a.rz-at:hover, a.rz-at:focus-visible { color: var(--accent-hover); text-decorati
 
 /*
   Asking for help (Maintenance task 71, lib/petition/petition_default.php): the two lines over the form, who it is from, a
-  reported letter as the board's reports show theirs, and the one box.
+  reported letter as a reported line is shown, and the one box.
 */
 .rz-before { margin: 0 0 16px; padding: 0 0 0 20px; }
 .rz-before li { margin: 0 0 6px; }
@@ -3057,10 +3057,9 @@ a.rz-at:hover, a.rz-at:focus-visible { color: var(--accent-hover); text-decorati
   .rz-content .rz-inn-bank .rz-button-big { width: 100%; }
   .rz-inn-bank > form { flex: 1 1 100%; }
   .rz-colors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  /* The Crier's Board (Maintenance task 69): the four tabs across the page, a reply's quiet button a full target. */
+  /* The Crier's Board's tabs (Maintenance task 69): all of them across the page. */
   .rz-content .rz-boardtabs { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; }
   .rz-content .rz-boardtabs > a { padding: 0 4px; font-size: 15px; }
-  .rz-content .rz-reply .rz-reply-head .button.rz-quiet-press { min-width: var(--touch-target); min-height: var(--touch-target); }
   .rz-content .rz-modsaid { font-size: 17px; }
   .rz-content .rz-modacts .button { padding-inline: 12px; }
 }
@@ -3185,60 +3184,18 @@ a.rz-at:hover, a.rz-at:focus-visible { color: var(--accent-hover); text-decorati
 @media (max-width: 360px) { .rz-main-player > .rz-title:has(+ .rz-wayout[href^="graveyard.php"]) { font-size: 21px; } }
 
 /*
-  The Crier's Board (maintenance task 69, approved by Jim on 2026-12-22; modules/criersboard.php; docs/UI-DESIGN-SPEC.md,
-  "The Crier's Board"). The box for a notice, four tabs, then the notices: each the chat's row, its replies set in behind a
-  line and its buttons under them, none of them gold. A notice's Reply is closed until used; its box opens on a line of its
-  own under the buttons. A low window has no picture, so that the box, the tabs and the first notice are on the first screen.
+  The Crier's Board's tabs, the line over the posts that says what a press did, and a line that is reported or taken down (maintenance
+  task 69, approved by Jim on 2026-12-22, for the board that was a module; docs/UI-DESIGN-SPEC.md, "The feed"). About, a player's page
+  and Moderation have the same tabs, and a petition shows a reported letter as the line.
 */
-.rz-pin { margin: 0 0 20px; }
-.rz-content .rz-pin > label { display: block; margin: 0 0 4px; color: var(--text); font-weight: var(--weight-ui-bold); }
-.rz-pin textarea, .rz-reply-box textarea { box-sizing: border-box; width: 100%; margin: 0; }
-.rz-pin-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; }
-.rz-content .rz-pin-foot .button { margin: 0 0 0 auto; padding: 0 28px; }
-.rz-boardwhy p { margin: 6px 0 0; }
-.rz-boardsay { overflow-wrap: anywhere; }
-/* An answered page opens at the reason, its box and label in view above it, or at the new reply. */
-#rz-board-answer { scroll-margin-top: 184px; }
-.rz-reply#rz-board-answer { scroll-margin-top: 112px; }
 .rz-boardtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .rz-content .rz-boardtabs > a { box-sizing: border-box; margin: 0; }
 .rz-content .rz-boardtabs > a[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: var(--weight-ui-bold); }
 .rz-content .rz-boardtabs .rz-badge { margin-left: 6px; }
-/* The count is the player's alone; the page the game keeps has its note there, which the tabs do not show. */
-.rz-boardtabs .rz-secret-note { display: none; }
 .rz-boardline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--health); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: 16px; font-weight: var(--weight-ui-bold); overflow-wrap: anywhere; }
 .rz-boardline > span { flex: 1 1 12rem; min-width: 0; }
 .rz-boardline > form { margin: 0; }
 .rz-content .rz-boardline .button { margin: 0; }
-.rz-content .rz-notices { margin: 0 0 16px; }
-/* One player's notices: Follow and Block, which have 4px of their own under them, stand 16px over the first (maintenance task 89b). */
-.rz-content > div:not([class]) + .rz-notices { margin-top: 12px; }
-/* The first notice stands 16px under the tabs, as under what the other lists have over them (maintenance task 91). */
-.rz-boardtabs + .rz-notices { margin-top: 16px; }
-.rz-notices > .rz-notice:first-child { border-top: 1px solid var(--border); }
-.rz-notice-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
-.rz-notice-acts > form { margin: 0; }
-.rz-content .rz-notice-acts .button { box-sizing: border-box; margin: 0; padding: 0 14px; border-color: var(--border); font-size: 15px; font-weight: 400; }
-.rz-reply-box { display: contents; }
-.rz-content .rz-reply-box > summary { list-style: none; cursor: pointer; }
-.rz-reply-box > summary::-webkit-details-marker { display: none; }
-.rz-reply-box::details-content { order: 1; flex: 1 1 100%; }
-.rz-reply-box > form { order: 1; flex: 1 1 100%; margin: 0; }
-.rz-content .rz-reply-box > form > .button { margin: 8px 0 0; }
-.rz-notice-acts > .rz-full { flex: 1 1 100%; margin: 0; }
-.rz-replies { margin: 10px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--border); list-style: none; }
-.rz-reply + .rz-reply { margin-top: 10px; }
-.rz-reply .rz-donenote { margin: 0 0 8px; }
-.rz-reply-head { display: flex; align-items: center; gap: 8px; font-family: var(--font-ui); font-size: 15px; line-height: 1.35; }
-.rz-reply-who { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.rz-reply-who > .rz-comment-time { margin: 0; }
-.rz-comment .rz-reply-head > form.rz-inline, .rz-reply-head > .rz-action-note { flex: none; margin: 0; }
-.rz-reply.rz-comment-own > .rz-reply-head > .rz-reply-who > .rz-comment-name { color: var(--accent); }
-.rz-reply.rz-comment-own > .rz-reply-head > .rz-reply-who > a.rz-comment-name:hover { color: var(--accent-hover); }
-.rz-reply-gone { color: var(--muted); }
-.rz-content .rz-reply-head .button.rz-quiet-press { min-height: 32px; margin: 0; padding: 0 10px; border-color: var(--border); color: var(--muted); font-size: 14px; font-weight: 400; }
-.rz-content .rz-reply-head .button.rz-quiet-press:hover { border-color: var(--accent); color: var(--accent-hover); }
-.rz-reply-text { font-size: var(--size-ui); line-height: 1.45; overflow-wrap: anywhere; }
 .rz-reported { margin: 0 0 20px; padding: 14px 16px; background: var(--raised); border-left: 3px solid var(--input-border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
 .rz-reported-name { font-family: var(--font-display); font-weight: var(--weight-display-bold); }
 .rz-reported-words { margin-top: 4px; }
@@ -3271,12 +3228,7 @@ a.rz-at:hover, a.rz-at:focus-visible { color: var(--accent-hover); text-decorati
 .rz-content .rz-modline { margin-bottom: 14px; }
 .rz-modask-page { margin-top: 18px; }
 .rz-report > .rz-hint { margin: 0 0 16px; }
-.rz-content .rz-boardcredit { margin: 12px 0 0; }
 .rz-content > .rz-shop-story + .rz-people-links { margin-top: 20px; }
-@media (min-width: 601px) and (max-height: 700px) {
-  .rz-main-player:has(.rz-board-mark) > .rz-scene, .rz-content:has(> .rz-board-mark) > .rz-scene { display: none; }
-  .rz-main-player:has(.rz-board-mark) > .rz-scene ~ .rz-content { border-top: 1px solid var(--border); border-radius: var(--radius-panel); }
-}
 @media (max-width: 360px) {
   .rz-content .rz-boardtabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rz-facepicks { grid-template-columns: repeat(3, minmax(0, 1fr)); }

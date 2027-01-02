@@ -357,7 +357,7 @@ class SetupScreenTests(SetupFixture, unittest.TestCase):
             self.assertEqual([('cron', ' checked', 'A schedule on my server', "Best. In your hosting panel, run php cron.php in the game's folder, every 15 minutes"), ('web', '', 'A web address', 'For a panel that can only fetch an address. You see it once, on the next page')],
                              [(v, c, n, html.unescape(re.sub('<[^>]+>', '', l))) for v, c, n, l in re.findall(r'name="maintenance" value="(\w+)"( checked)?><span><b>(.*?)</b><small>(.*?)</small>', body)])
             self.assertIn('>Save the Choice</button><a class="rz-quietlink" href="index.php">Log in as Keeper</a>', body)
-            self.assertIn(f"What It Did Made {len(self.tables())} tables. Turned on none of 29 modules. Wrote its settings file, readable only by the server. Deleted the setup file, which can't be used again.", text(body))
+            self.assertIn(f"What It Did Made {len(self.tables())} tables. Turned on none of 28 modules. Wrote its settings file, readable only by the server. Deleted the setup file, which can't be used again.", text(body))
             self.assertNotIn(str(served.path), body)
             chosen = self.screen(client.request(data={'csrf_token': client.csrf(body), 'step': 'maintenance', 'maintenance': 'cron'}), self.INSTALL, 3, 'Daily Maintenance')
             self.assertIn("In your hosting panel, run php cron.php in the game's folder, every 15 minutes, with the panel's PHP. Web Maintenance, in the staff's menu, says how the last run went.", text(chosen))

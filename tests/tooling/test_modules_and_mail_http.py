@@ -552,6 +552,9 @@ class ModuleRecordTests(ModuleWalk, unittest.TestCase):
         super().setUpClass()
         try:
             cls.before = gallery_since(json.loads(FIXTURE.read_text()))
+            # The record has The Crier's Board's module too, which is gone since maintenance task 101.
+            for part in ('modules', 'settings'):
+                del cls.before[part]['criersboard']
             cls.names = bundled()
         except BaseException:
             cls.tearDownClass()
@@ -1401,7 +1404,7 @@ class ModulesAndMailHttpTests(StaffPages, unittest.TestCase):
         """Every kind of value a setting can't take, and every rule between two of them, one and several at once: 400, the form again with everything
         that was typed, a link to each at the top, why beside each; nothing is stored, logged or told."""
         browser = self.sign_in()
-        self.turn(1, 'cedrikspotions', 'cities', 'crazyaudrey', 'criersboard', 'haberdasher', 'dag', 'sethsong', 'findgold')
+        self.turn(1, 'cedrikspotions', 'cities', 'crazyaudrey', 'lodgebook', 'haberdasher', 'dag', 'sethsong', 'findgold')
         whole = lambda low, high: f'Use a whole number from {low} to {high}, with no commas.'
         any_ = 'Use a whole number, with no commas.'
         above = lambda label, value: f'This can\'t be above "{label}", which is {value}.'
@@ -1410,7 +1413,7 @@ class ModulesAndMailHttpTests(StaffPages, unittest.TestCase):
         zero = "This can't be below 0."
         cases = [('crazyaudrey', {'cost': 'five'}, {'cost': any_}), ('crazyaudrey', {'cost': '1,000'}, {'cost': any_}), ('crazyaudrey', {'cost': ''}, {'cost': any_}), ('crazyaudrey', {'cost': '5.5'}, {'cost': any_}),
                  ('crazyaudrey', {'cost': '99999999999'}, {'cost': whole(-2147483647, 2147483647)}), ('crazyaudrey', {'animal': 'x' * 256}, {'animal': 'Too long. It holds 255 characters, and this has 256.'}), ('crazyaudrey', {'animal': 'a\0b'}, {'animal': "That couldn't be read. Type it again."}),
-                 ('criersboard', {'postlevel': '16'}, {'postlevel': whole(1, 15)}), ('criersboard', {'postwindow': '59', 'postlimit': '101'}, {'postlimit': whole(1, 100), 'postwindow': whole(60, 86400)}),
+                 ('lodgebook', {'killpoints': '1000001'}, {'killpoints': whole(0, 1000000)}), ('cedrikspotions', {'forgcost': '0', 'charmcost': '11'}, {'charmcost': whole(1, 10), 'forgcost': whole(1, 10)}),
                  ('haberdasher', {'sizebase': '1'}, {'sizebase': 'Use a number from 1.01 to 10, with no commas.'}), ('haberdasher', {'sizebase': 'much'}, {'sizebase': 'Use a number from 1.01 to 10, with no commas.'}),
                  ('cedrikspotions', {'random': '2'}, {'random': 'Choose from what stands here.'}), ('cedrikspotions', {'charmcost': '11', 'defmod': '3', 'ischarm': 'maybe'}, {'ischarm': 'Choose from what stands here.', 'charmcost': whole(1, 10), 'defmod': 'Use a number from 0.1 to 2, with no commas.'}),
                  ('cities', {'safechance': '80'}, {'safechance': above('Chance to be waylaid on a dangerous trip', 66), 'dangerchance': below('Chance to be waylaid on a safe trip', 80)}),

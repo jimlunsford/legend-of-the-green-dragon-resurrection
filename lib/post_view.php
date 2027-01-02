@@ -123,7 +123,6 @@ function resurrection_post_name(array $account): string {
 
 /**
  * What goes with a post that is taken down: its replies by others and by the player, the ones the player sees under it; '' for none and for a reply.
- * The Crier's Board's words and count (criersboard_going()).
  *
  * @param array<string, mixed> $line
  */

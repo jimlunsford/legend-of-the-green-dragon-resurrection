@@ -984,13 +984,54 @@ hook that fires (above):
   tab Record (for staff with the Moderation audit flag); the staff navigation's Moderation entry reads "Moderation,
   3 reported", what waits in the game's own list and every module's `open` together; the module's page and its audit mark Moderation
   there (until maintenance task 99 the audit marked an entry of its own, Moderation Record); and Staff Home counts it under Waiting for You. The hook only offers the addresses: the page itself checks the flag
-  on every request, a form's POST included, and calls `superusernav()` for the staff shell
-  (`modules/criersboard.php` is the example):
+  on every request, a form's POST included, and calls `superusernav()` for the staff shell. None of the bundled modules has such a page since
+  maintenance task 101, so here is the smallest one whole:
 
   ```php
-  check_su_access($audit ? SU_AUDIT_MODERATION : SU_EDIT_COMMENTS);
-  page_header("My board: reports");
-  superusernav();
+  <?php
+  if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
+
+  function mymodule_getmoduleinfo(){
+      return array("name"=>"My Board", "version"=>"1.0", "author"=>"You", "category"=>"Village");
+  }
+
+  function mymodule_install(){
+      module_addhook("moderatepages");
+      return true;
+  }
+
+  function mymodule_uninstall(){
+      return true;
+  }
+
+  function mymodule_dohook($hookname, $args){
+      if ($hookname == "moderatepages") {
+          $args['mymodule'] = array(
+              'name' => translate_inline("My board"),
+              'link' => 'runmodule.php?module=mymodule&op=staff',
+              'audit' => 'runmodule.php?module=mymodule&op=staffaudit',
+              'open' => 0, // how many reports wait on it
+          );
+      }
+      return $args;
+  }
+
+  function mymodule_run(){
+      $audit = httpget('op') == "staffaudit";
+      check_su_access($audit ? SU_AUDIT_MODERATION : SU_EDIT_COMMENTS);
+      require_once("lib/superusernav.php");
+      require_once("lib/staff_parts.php");
+      page_header($audit ? "My Board's Record" : "My Board's Reports");
+      superusernav();
+      if ($audit) {
+          resurrection_staff_way_out("moderate.php?op=audit", translate_inline("Moderation Record"));
+          output("Nothing was taken down.");
+      } else {
+          resurrection_staff_way_out("moderate.php", translate_inline("Moderation"));
+          output("Nothing was reported.");
+      }
+      page_footer();
+  }
   ```
 - The `petitions-descriptions` hook: under the Petitions list's lines on what each status is for.
 - The `mountfeatures` hook: Mounts, once for each row; what a module adds to `features` stands under the mount's "More" since maintenance
@@ -1275,7 +1316,7 @@ function mymodule_show_code(string $code){
 ```
 
 - **A part that is the player's alone goes through `resurrection_private_output()`** (maintenance task 70). It is no secret to
-  the player, but staff must not read it in the kept copy: whom they follow or block on the Crier's Board. `$html` is shown
+  the player, but staff must not read it in the kept copy: whom they follow or block. `$html` is shown
   now and never kept, as above. When "Back to the Game" would show the copy without it, the game opens the page again by
   its own address instead, once, if the page was the answer to a GET and showed no real secret. So print it on a page whose
   GET is right to do twice. Print it for every player, with nothing in it (`''`) where there is nothing to tell, and keep

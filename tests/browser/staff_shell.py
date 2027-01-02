@@ -12,12 +12,12 @@ Numbers and Referring Sites, and of maintenance task 75 on Accounts, one account
 preferences, the record and the repair, with ordinary rows and with the worst (an address of 2,000 letters, an entry with no space in it,
 a name of 25 wide letters, an email of 128, a stored value of 4,096, markup), at eleven sizes from 320 to 1440 wide and, with scripts off, at 390 and 1280: nothing scrolls sideways, nothing
 is cut, every target to 600 wide is 44px or more, text is 4.5:1 or better, every box has its label, and the console says nothing. The
-first screen at 390 x 844 holds Moderation's choice, the board's row and the first three lines of talk, Staff Home's first three rows, the log's find with its first three entries, Accounts' find with its first
+first screen at 390 x 844 holds Moderation's choice, the row of a module's own page and the first three lines of talk, Staff Home's first three rows, the log's find with its first three entries, Accounts' find with its first
 three accounts, and an account's first field with "Save the Account". That button stays on the screen, and nothing that has the focus is
 under it. A refused save, a done one and the questions are looked at too, with scripts and without.
 
 And of maintenance task 76: Moderation (one page with four tabs since task 99, whose own check is moderation.py): Everything Said, a place of it, a clan hall, one where nobody spoke and one that is refused, its record, Players'
-Pages and the Crier's Board's two pages, each with rows, with the worst (a line of 200 letters without a space, a clan's name
+Pages and a module's own two pages, each with rows, with the worst (a line of 200 letters without a space, a clan's name
 of 50) and with nothing, and after each press: a tap anywhere on a row ticks it, but on its links; "Take Down 2" says how many; the bar
 stays on the screen and covers nothing that has the focus; a press without a reason keeps the ticks; "Take It Down" opens with no script.
 
@@ -68,6 +68,7 @@ Exit 0: every check passed; 1: a check failed; 2: it cannot run.
 """
 
 import argparse
+import base64
 import json
 import os
 from pathlib import Path
@@ -76,6 +77,8 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tap_targets  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tooling'))
+import offering_module  # noqa: E402
 
 CRAWLER = Path(__file__).resolve().parent / 'staff-shell.js'
 WIDTH = 390
@@ -90,7 +93,12 @@ foreach ([[2,0,'found a gem in the dirt','gems',1],[2,3,'gave 50 gold','gold',50
   db_query("INSERT INTO debuglog (date,actor,target,message,field,value) VALUES (?,?,?,?,?,?)", true, [$now,$actor,$target,$message,$field,$value]);
 db_query("INSERT INTO accounts_output (acctid,output) VALUES (2,?) ON DUPLICATE KEY UPDATE output=VALUES(output)", true, ['<html><head><title>Degolburg Square</title></head></html>']);
 // Maintenance task 76: something on each of the moderator's pages.
-db_query("UPDATE modules SET active=1 WHERE modulename IN ('gallery','criersboard')");
+db_query("UPDATE modules SET active=1 WHERE modulename='gallery'");
+// A module that offers Moderation a page of its own and a record (tests/tooling/offering_module.py), with three reports waiting.
+file_put_contents('modules/OFFERS.php', base64_decode('OFFERING'));
+db_query("INSERT INTO modules (modulename,formalname,category,active,version) VALUES ('OFFERS','Offers','Tests',1,'1')");
+db_query("INSERT INTO module_hooks (modulename,location,`function`,priority,whenactive) VALUES ('OFFERS','moderatepages','OFFERS_dohook',50,'')");
+savesetting('fixture_offers_open', '3');
 db_query("INSERT INTO clans (clanid,clanname,clanshort,clanmotd,clandesc,motdauthor,descauthor,customsay) VALUES (1,'Order of the Crawl','CRL','','We keep the fire.',0,0,'')");
 db_query("UPDATE accounts SET clanid=1,clanrank=20,clanjoindate=? WHERE acctid=2", true, [$now]);
 $ago = static fn (int $minutes): string => date('Y-m-d H:i:s', time() - 60 * $minutes);
@@ -101,11 +109,6 @@ foreach ([$kept(900001, 'Buy gold cheap.'), 'broken', $kept(900002, ':waves a pu
 db_query("UPDATE accounts SET bio='Keeps the forest road clear.',biotime=? WHERE acctid=2", true, [$now]);
 db_query("UPDATE accounts SET bio='`iBlocked for inappropriate usage`i',biotime='9999-12-31 23:59:59' WHERE acctid=3");
 foreach ([[2,'Slow to anger.',0,'https://example.com/crawl'],[3,'`iBlocked for inappropriate usage`i',1,'']] as [$who,$motto,$blocked,$link]) db_query("INSERT INTO account_pages (acctid,motto,mottoblocked,link1,changed) VALUES (?,?,?,?,?)", true, [$who,$motto,$blocked,$link,$now]);
-foreach ([[1,3,0,'Buy gold cheap at my place.'],[2,2,0,'Looking for a clan.'],[3,3,2,'Mine is good.']] as [$id,$author,$parent,$line]) db_query("INSERT INTO criersboard (noticeid,author,parent,notice,postdate,removed) VALUES (?,?,?,?,?,0)", true, [$id,$author,$parent,$line,$ago(90 - $id)]);
-foreach ([[1,2,'Selling gold.'],[1,1,''],[3,2,'Rude.']] as [$item,$who,$why]) db_query("INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (?,?,?,?,0)", true, [$item,$who,$why,$now]);
-db_query("INSERT INTO criersboard (noticeid,author,parent,notice,postdate,removed) VALUES (4,3,0,'Gold! Gold!',?,1)", true, [$ago(200)]);
-foreach ([[1,4,3,'Gold! Gold!',1,'Shouting.',0],[2,90,2,'I take that back.',0,'',0],[3,91,3,'Long gone.',1,'Again.',0],[4,92,3,'All is well.',1,'Hasty.',1]] as [$id,$item,$author,$line,$who,$why,$back])
-  db_query("INSERT INTO criersboard_audit (auditid,item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby,restoredate) VALUES (?,?,?,0,?,?,1,?,?,?,?,?)", true, [$id,$item,$author,$line,$ago(200),$who,$why,$ago(100),$back,$back ? $now : null]);
 // Maintenance task 77: petitions of every kind, bans on an address and on a browser, and points. What the presses take is put back by crawl-again.php.
 db_query("UPDATE accounts SET lastip='198.51.100.7',uniqueid='0123456789abcdef0123456789abcdef' WHERE acctid=2"); db_query("UPDATE accounts SET lastip='198.51.100.9',uniqueid='0123456789abcdef0123456789abcdef',donation=3 WHERE acctid=3");
 file_put_contents('crawl-again.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -147,9 +150,6 @@ foreach (["inn", "clan-1", "rzwwwwwwwwwwwwwwwwww"] as $section) foreach ([[2, st
 $pdo->prepare("INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (1,?,?)")->execute([$now, serialize(["commentid" => 900009, "section" => "clan-1", "author" => "2", "comment" => str_repeat("W", 200), "postdate" => $now, "name" => $wide, "login" => "CrawlPlayer", "clanrank" => "20", "clanshort" => "WWWWW"])]);
 $pdo->prepare("UPDATE accounts SET bio=?,biotime=? WHERE acctid=2")->execute([str_repeat("W", 200) . " `4<b>bold</b>", $now]);
 $wides = "https://example.com/" . str_repeat("w", 180); $pdo->prepare("UPDATE account_pages SET motto=?,link1=?,link2=?,link3=?,link4=?,link5=? WHERE acctid=2")->execute([str_repeat("W", 60), $wides, $wides, $wides, $wides, $wides]);
-$pdo->prepare("REPLACE INTO criersboard (noticeid,author,parent,notice,postdate,removed) VALUES (5,2,0,?,?,0)")->execute([str_repeat("W", 280), $now]);
-foreach ([1, 3] as $who) $pdo->prepare("REPLACE INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (5,?,?,?,0)")->execute([$who, str_repeat("W", 100), $now]);
-$pdo->prepare("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby) VALUES (93,2,0,?,?,1234567,1,?,?,0)")->execute([str_repeat("W", 280), $now, str_repeat("W", 255), $now]);
 // Settings at their longest (maintenance task 78): one word, markup, color codes, and a stored value each kind can\'t take.
 $put = $pdo->prepare("INSERT INTO settings (setting,value) VALUES (?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)");
 foreach (["serverurl" => "http://" . str_repeat("w", 200) . ".example.org/", "gameadminemail" => str_repeat("W", 255), "mailfromname" => str_repeat("W", 64), "sourceurl" => "ftp://" . str_repeat("w", 249), "impressum" => "<b>`4" . str_repeat("W", 250), "loginbanner" => str_repeat("W", 255),
@@ -287,7 +287,7 @@ echo "ok";');
 // And with nothing on any of them.
 file_put_contents('crawl-none.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec("UPDATE accounts SET donation=0,donationspent=0,lastip=\'\',uniqueid=\'\'");
-foreach (["commentary", "moderatedcomments", "criersboard", "criersboard_reports", "criersboard_audit", "petitions", "bans"] as $table) $pdo->exec("DELETE FROM $table"); $pdo->exec("DELETE FROM account_pages"); $pdo->exec("UPDATE accounts SET bio=\'\',biotime=NULL"); echo "ok";');
+foreach (["commentary", "moderatedcomments", "petitions", "bans"] as $table) $pdo->exec("DELETE FROM $table"); $pdo->exec("DELETE FROM account_pages"); $pdo->exec("UPDATE accounts SET bio=\'\',biotime=NULL"); echo "ok";');
 """
 # Pages of the staff scripts that are not in the shell by design: none. (Popups, the MoTD window and the translator
 # tool, are not staff scripts here.)
@@ -344,7 +344,7 @@ def main():
             Path(args.pictures).mkdir(parents=True, exist_ok=True)
             os.environ['RZ_STAFF_PICTURES'] = str(Path(args.pictures).resolve())
         out = args.out or os.path.join(tempfile.gettempdir(), 'rz-staff-shell.json')
-        result = tap_targets.crawl(Path(args.tree).resolve(), WIDTH, out, crawler=CRAWLER, seed=SEED)
+        result = tap_targets.crawl(Path(args.tree).resolve(), WIDTH, out, crawler=CRAWLER, seed=SEED.replace('OFFERING', base64.b64encode(offering_module.CODE.encode()).decode()).replace('OFFERS', offering_module.NAME))
         print(f'crawl saved to {out}')
     sys.exit(check(result))
 

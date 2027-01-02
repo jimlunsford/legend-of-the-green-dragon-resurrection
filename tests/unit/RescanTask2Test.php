@@ -58,7 +58,7 @@ final class RescanTask2Test extends TestCase
             'the news' => ['news.php?offset=1', 'news.php'], 'about' => ['about.php?op=license', 'about.php'],
             'the gallery' => ['runmodule.php?module=gallery', 'runmodule.php?module=gallery'], 'a page of the gallery' => ['/runmodule.php?module=gallery&op=buy&id=3', 'runmodule.php?module=gallery'],
             'module' => ['/runmodule.php?module=darkhorse', 'list.php'],
-            // Maintenance task 41: any address of the Crier's Board is its front page, never the address it came from.
+            // Maintenance task 41: any address of the Crier's Board was its front page, never the address it came from. Its module is gone (maintenance task 101); an old address can name it.
             'the board' => ['/runmodule.php?module=criersboard', 'runmodule.php?module=criersboard'],
             'the board, as its links give it' => ['runmodule.php?module=criersboard', 'runmodule.php?module=criersboard'],
             'a page of the board' => ['/runmodule.php?module=criersboard&op=following&page=3&c=12-34', 'runmodule.php?module=criersboard'],

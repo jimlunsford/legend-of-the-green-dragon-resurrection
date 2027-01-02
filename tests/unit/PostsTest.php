@@ -700,6 +700,36 @@ final class PostsTest extends TestCase
         $this->refused(404, 'gone', static fn (): array => resurrection_post_takable($beside));
     }
 
+    /** Each action is one transaction (The Crier's Board's tests held it until maintenance task 101): where the last of it can't be written, nothing of it is there. */
+    public function testAnActionThatFailsPartOfTheWayChangesNothing(): void
+    {
+        [$me, $other] = [$this->account('PostsMe'), $this->account('PostsOther')];
+        $post = self::line($me, '[post]');
+        $reply = self::line($other, '[reply]', $post);
+        self::like($post, $other);
+        foreach ([$post, $reply] as $line) self::report($line, $other);
+        self::follows($me, $other);
+        self::follows($other, $me);
+        self::signIn($me);
+        $was = $this->everything();
+        foreach (['the record of a reported post that is taken down' => ['moderatedcomments', static fn (): array => resurrection_post_take_down($post)], 'the time of a line that is taken down' => ['commentary_taken', static fn (): array => resurrection_post_take_down($post)],
+            'the follow a block takes away' => ['account_follows', static fn (): array => resurrection_block($other, true)]] as $what => [$table, $act]) {
+            db_query('RENAME TABLE ' . $table . ' TO ' . $table . '_away');
+            try {
+                $act();
+                self::fail("Nothing failed: $what.");
+            } catch (\RuntimeException $error) {
+                self::assertSame('Database operation failed.', $error->getMessage(), $what);
+            } finally {
+                db_query('RENAME TABLE ' . $table . '_away TO ' . $table);
+            }
+            self::assertSame($was, $this->everything(), $what);
+        }
+        // With everything in its place again each of them is done.
+        self::assertSame(['taken', 'blocked'], [resurrection_post_take_down($post)['result'], resurrection_block($other, true)['result']]);
+        self::assertSame([[], [[$other, $me]]], [$this->lines(), self::pairs('account_follows', 'follower', 'followed')]);
+    }
+
     /** A line said twice in a row is said once: the place's posts are read for it, and a reply between the two is none (maintenance task 96). */
     public function testALineSaidTwiceInARowReadsThePostsAlone(): void
     {

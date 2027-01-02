@@ -1,11 +1,9 @@
 # Bundled module certification
 
-**Since maintenance task 87 (2026-12-26): 29 bundled modules, 29 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
-lifecycle/metadata 29 PASS. The 29th is The Lodge's Book (`lodgebook` 1.0), the third module Phoenix 2:33 LLC built for the
-game, bundled and on by default (its section below, and "Maintenance task 87" at the end). Since maintenance task 39
-(2026-12-21) the 28th has been The Crier's Board (`criersboard` 1.0), the second module Phoenix 2:33 LLC built
-for the game, bundled and installed off by default (its section below, and "Maintenance task 39", "Maintenance
-task 40" and "Maintenance task 41" at the end). Since
+**Since maintenance task 101 (2027-01-02): 28 bundled modules, 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
+lifecycle/metadata 28 PASS. The Crier's Board (`criersboard` 1.0), certified in maintenance tasks 39 to 41, is gone: no release has it, and the feed is
+The Crier's Board now ("Maintenance task 101", at the end). Since maintenance task 87 (2026-12-26) there is The Lodge's Book (`lodgebook`
+1.0), the third module Phoenix 2:33 LLC built for the game, bundled and on by default (its section below, and "Maintenance task 87" at the end). Since
 maintenance task 31 (2026-12-20) the 27th has been Thornquill's Gallery (`gallery`, 1.2 since maintenance task 98), the first module Phoenix 2:33 LLC built
 for the game, bundled and on by default (its section below, and "Maintenance task 31" at the end). Since maintenance
 task 28 (2026-12-20) the 26th has been Multiple Cities (`cities` 1.0), the second module admitted from the module
@@ -24,7 +22,6 @@ PASS covers the named module in supported bundled use, not arbitrary core/editor
 | `cedrikspotions` | 2.6 | PASS | PASS |
 | `cities` | 1.0 | PASS | PASS (maintenance task 28) |
 | `crazyaudrey` | 1.1 | PASS | PASS |
-| `criersboard` | 1.0 | PASS | PASS (maintenance tasks 39 to 41) |
 | `dag` | 1.3 | PASS | PASS |
 | `darkhorse` | 1.1 | PASS | PASS |
 | `drinks` | 1.1 | PASS | PASS |
@@ -135,89 +132,6 @@ Village pet/play uses authenticated active-module state, a locked player transac
 
 - Previous certification: BLOCKED. Current supported bundled scope: PASS.
 
-### criersboard (1.0): PASS
-
-Built for the game in maintenance task 39 (`MAINT39-20261221.md`; its component record in
-`LICENSING-AND-PROVENANCE.md`), Jim Lunsford's own work for Phoenix 2:33 LLC, built from Bonumark Stream 0.8.11, bundled
-and installed off by default, and certified in the supported bundled scope:
-
-- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its seven hooks (`village`, `bioend`,
-  `delete_character`, `newday-runonce`, `scene`, since maintenance task 41 `moderatepages` and since maintenance task 57
-  `bioactions`, priority 50), its three settings round trips, and all 28 active together:
-  `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install installs it inactive,
-  with its six tables, `criersboard`, `criersboard_follows`, `criersboard_pins`, `criersboard_blocks`,
-  `criersboard_reports` and `criersboard_audit` (`FreshInstallTest.php`); an upgraded game gets both from the step `0014-criersboard`,
-  equal to a fresh install (`UpgradeTest.php`, every upgrade path; the release upgrade check). Off keeps every row;
-  uninstall drops the six tables: `ModuleCriersBoardTest.php::testUninstallDropsTheTablesAndOffKeepsThem`. A table that
-  cannot be made leaves none that call made: `testATableThatCannotBeMadeLeavesNoneThisCallMade`.
-- **Header, settings and tables.** Jim's license header word for word, its info, the three bounded settings with the
-  decision's defaults (level 5, 5 notices and replies in 600 seconds), each read at its bounds and refused past them,
-  and the six tables' columns and indexes: `testHeaderInfoSettingsHooksAndItsPlaceInTheBundle`.
-- **Who may post.** From the level, or with a dragon kill, notices and replies alike; below it the board reads and says
-  from which level: `testFromTheLevelOrWithADragonKillNoticesAndRepliesAlike`.
-- **The limit.** Notices and replies together, counted over the window from what was pinned (`criersboard_pins`, since
-  maintenance task 40), not from what is left, a moderator (`SU_EDIT_COMMENTS`) exempt:
-  `testTheLimitItsWindowAndTheModerator`, `testPinningAndDeletingAndPinningAgainIsLimited`; the 429 with `Retry-After`, Barnaby's line and
-  the text kept read-only on the game's pages: `test_criersboard_http.py`.
-- **The text.** 280 characters as typed, colour codes included, the 281st refused; the word filter and the colour cap as
-  the chat applies them: `testTwoHundredEightyCharactersTheWordFilterAndTheColourCap`. Every row is the chat's
-  (`resurrection_comment_row()`, its board form): the text, the name and the clan tag escaped, nothing made a link,
-  never an emote or a game line: `testEveryPlayerValueIsEscapedAndNothingBecomesALink`; the chat's own rows as maintenance
-  task 55 drew them, each one's class, link and ban reason still byte for byte as at `3602a9e`:
-  `testTheChatsRowsAreByteForByteUnchanged`.
-- **Replies and deleting.** One level deep, oldest first, at most 50, the 51st refused; a notice deleted takes its
-  replies: `testRepliesOneLevelDeepFiftyAtMostOldestFirst`. Since maintenance task 89 a reply comes back to Everyone, opened at the
-  reply: `test_criersboard_http.py::test_a_reply_comes_back_to_everyone_opened_at_the_reply`. Someone else's or one not there is refused and changes
-  nothing: `testDeletingSomeoneElsesOrOneNotThereIsRefusedAndChangesNothing`; a replayed POST is 409 on the game's
-  pages, and since maintenance task 69 Take Down asks first on a page from the server (`test_criersboard_http.py`).
-- **Pages.** Since maintenance task 69 the four tabs, Everyone, Following, Replies and Yours, and a player's notices,
-  newest first, 25 to a page, Older and Newer:
-  `testRecentAndAPlayersNoticesNewestFirstTwentyFiveToAPage`; the bio page's foot, and since maintenance task 57 Follow and Block among
-  its buttons (`test_player_pages_http.py`), for a signed-in player only:
-  `testTheBioFootIsShownToASignedInPlayerOnly`; the village's Info link and the board's scene
-  (maintenance task 44): `testTheVillageLinkAndTheScene` and the HTTP test, with no inline style or script.
-- **Follows** (maintenance task 40). One-way and at once, at most 500, nobody told; oneself, a player not there or
-  locked, and the 501st refused with nothing changed: `testFollowAndUnfollowAreAtOnceAndEachRefusalChangesNothing`. The
-  Following tab and Players You Follow, the signed-in player's own rows whatever the request carries:
-  `testTheFollowingPageItsOrderItsPagesAndItsTwoEmptyLines`. Nobody else sees who follows whom, the staff's account
-  editor included: `testNobodyElseEverSeesWhoFollowsWhom`. The bio's two counts, locked accounts left out:
-  `testTheCountsLeaveOutLockedAccountsAndALockedPlayersBioOffersOnlyUnfollow`. The way back, a foreign value ignored, and
-  a replayed POST 409: `test_criersboard_http.py`.
-- **New replies** (maintenance task 40). Counted on the Replies tab, since maintenance task 69, until it is opened, never
-  one's own, a locked player's or a blocked one's, and never in the kept page: `testNewRepliesAreSaidUntilThePageIsOpened`. A name's markup escaped on each new page:
-  `testANameIsEscapedOnEachNewPage`.
-- **Report** (maintenance task 41). One report a player an item, with a reason of up to 100 characters, 20 open at
-  most; one's own, one not on the board, one reported already and a reason that cannot be read refused with nothing
-  changed: `testReportOnceAnItemAndEachRefusalChangesNothing`, `testReportIsOnEveryRowOfAnotherPlayerAndSaysReportedOnceDone`.
-  It asks first, and the page the game keeps never tells where it was made:
-  `test_criersboard_http.py::test_report_asks_first_and_keeps_nothing_of_where_it_was_made`.
-- **What the kept page and the allowed links tell** (maintenance task 69). On each page and press, those of a player who
-  follows or blocks somebody are those of one who does not, less tokens, counters and times; on Following the random words
-  its names lead by follow what it lists, and name nobody:
-  `test_criersboard_http.py::test_the_kept_page_and_links_tell_nobody_whom_a_player_follows_or_blocks`. Since maintenance task
-  70 "Back to the Game" opens a page with a private part again by its own address, once, and the copy, the links and the
-  return page still tell nothing: `test_papers_http.py::test_nothing_tells_staff_whom_a_player_follows_or_blocks`.
-- **Block** (maintenance task 41). At once, at most 500, the follows both ways gone with it, nobody told:
-  `testBlockAndUnblockAreAtOnceTakeTheFollowsAndEachRefusalChangesNothing`. Every query a player's page makes leaves out
-  the other player, each way: `testABlockHidesEachPlayerFromTheOtherInEveryQuery`. What a blocked player gets is word for
-  word a locked account's: `testABlockedPlayerSeesWordForWordWhatALockedAccountGives` and its HTTP test. The list is the
-  blocker's own and never in the kept page: `testBlockedPlayersIsThePlayersOwnListAndIsNeverKept`.
-- **Staff** (maintenance task 41). Take It Down, Keep It and Put It Back (Remove, Keep and Restore until maintenance task 76), each a
-  POST with both tokens, answered with a 303 to the page it was made on when it is done, and the flag read again in its
-  transaction: `testStaffRemovalWhatTheAuthorAndTheOthersSeeAndRestore`, `testKeepTheCountAndTheHook`. A reported line its
-  author deletes leaves a copy in the audit: `testDeletingAReportedNoticeLeavesACopyForStaff`. The lists, their order and
-  the author's link: `testTheStaffListsTheirOrderTheirPagesAndTheAuthorsLink`. Every value escaped:
-  `testEveryValueIsEscapedOnEachNewPageTheStaffsIncluded`. Every staff address refused without its flag, GET and POST:
-  `test_criersboard_http.py::test_the_staff_page_its_count_and_its_audit`.
-- **A deleted character.** Their notices, the replies on them, their replies on others' notices, their follows both ways,
-  their pin times and, since maintenance task 41, their blocks both ways, the reports they filed and the reports on every
-  row that goes, go in the deletion's
-  transaction and stay on its rollback: `testADeletedCharactersNoticesAndRepliesGoWithItAndStayOnARollback`. Deleted
-  while the board is off, their rows go once a game day (`newday-runonce`, in daily maintenance's transaction), nobody
-  else's changing, a locked account's included:
-  `testTheDailyHookTakesTheRowsOfACharacterDeletedWhileTheBoardWasOff`.
-- Previous certification: none (new in maintenance task 39).
-
 ### dag (1.3): PASS
 
 PASS: real funded PvP win derives actor, target and payout from locked server state; mature open bounties pay once, own/delayed/closed rows do not pay. Four actual CHECK-constraint failures at bounty close, bounty news, in-game mail and final winner credit roll back account/victim/bounty/news/debug/mail state. Fresh intent retries preserved combat safely. Anonymous/ordinary/insufficient/authorized administrator place/close/cleanup/list HTTP matrix, malformed/deleted IDs, invalid targets/amounts, GET/CSRF/replay and literal UTF-8/apostrophe/backslash/LIKE-symbol searches pass. General core settings, account deletion and remaining PvP defeat/inn/combat gates remain separate core blockers.
@@ -277,7 +191,7 @@ supported bundled scope:
 
 - **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its six hooks (`village`, `battle-victory`,
   `playerportrait`, `biostat`, and since 1.2 `ownportraits` and `chooseportrait`; 1.1's `bioinfo`, `bioactions` and `superuser` went with
-  its editing and its staff page), its four settings round trips, and all 29 active together:
+  its editing and its staff page), its four settings round trips, and all 28 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install activates it
   (`FreshInstallTest.php`); an upgraded game gets it from the step `0013-gallery`, equal to a fresh install
   (`UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes`, the release upgrade check).
@@ -407,7 +321,7 @@ Jim Lunsford's own work for Phoenix 2:33 LLC, on by default, and certified in th
 
 - **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its eight hooks (`dragonkill`, `pointsdesc`,
   `boughtweapon`, `boughtarmor`, `boughtmount`, `everyhit-loggedin`, `bio-mount` and `superuser`, priority 50), its seven
-  settings round trips (six until maintenance task 87b), and all 29 active together:
+  settings round trips (six until maintenance task 87b), and all 28 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install activates it
   (`FreshInstallTest.php`); an upgraded game gets it from the step `0015-lodgebook`, which also pays 25 points for each dragon
   an account has slain, in one transaction and once: `UpgradeTest.php::testLodgebookStepInstallsTheModuleAndPaysEveryKillOnce`,
@@ -825,3 +739,10 @@ and its setting `linklevel` are the core's now, and it gives Edit Your Page the 
 and terms are unchanged. It is certified again (its section above). The Crier's Board stays 1.0: its links to a player's page have the page's new
 address, and nothing else of it changed. The counts are unchanged: 29 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 29 PASS.
 Record: `MAINT98-20270101.md`; acceptance is CI on the branch's pull request.
+
+## Maintenance task 101: The Crier's Board's module goes, 2027-01-02
+
+The Crier's Board (`criersboard` 1.0) is no longer bundled: the feed (`feed.php`), a part of the game, is The Crier's Board since maintenance task 97, and what players did on the module's
+pages moves there with the upgrade step `0024-the-old-board-goes`. No release had the module; the test build `1.2.0-rc.1` does, and its certification, as it stood, is in this file in the tag
+`v1.2.0-rc.1`. The dated sections above stay as written. No other module changed, and the lifecycle test runs over the 28. The counts are 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION,
+0 BLOCKED, lifecycle 28 PASS. Record: `MAINT101-20270102.md`; acceptance is CI on the branch's pull request.

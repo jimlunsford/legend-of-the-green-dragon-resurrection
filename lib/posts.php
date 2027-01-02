@@ -18,8 +18,9 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * - Whom a player follows, blocks or reported is theirs alone: it goes into no log, no cache and no answer but their own. The functions here
  *   that ask for it ask for the signed-in player.
  *
- * It is The Crier's Board's (modules/criersboard.php), made for the core; each piece names its own there, and where that came from Bonumark
- * Stream (https://bonumark.org/, 0.8.11, commit 3e97e35), its file. Nothing is shared with either at run time.
+ * It was made from the first Crier's Board's, a module that is gone since maintenance task 101 (its notices, follows, blocks, reports and record moved here,
+ * upgrades/0024-the-old-board-goes.php); its code can be read in modules/criersboard.php in the tag v1.2.0-rc.1. Where a piece came from Bonumark Stream
+ * (https://bonumark.org/, 0.8.11, commit 3e97e35), it names its file. Nothing is shared with that at run time.
  */
 
 /** The most replies to a post; the next is refused. */
@@ -63,8 +64,8 @@ function resurrection_posts_from(): string {
  * - there is no block between that author and the reader, either way, where a block hides lines (RESURRECTION_POST_BLOCKS);
  * - a reply is seen only while the post it answers (o) is: it is in the talk, its author (b) isn't locked, and there is no block between them and
  *   the reader.
- * It has four places for values, all of them the reader (resurrection_posts_reader()), so it stands first after WHERE. The board's is
- * CRIERSBOARD_SHOWN with two joins; here each block is looked for on its own, since MariaDB gave up the order of the lines for the joins (163 ms).
+ * It has four places for values, all of them the reader (resurrection_posts_reader()), so it stands first after WHERE.
+ * Each block is looked for on its own, and not with a join: MariaDB gave up the order of the lines for the joins (163 ms).
  */
 function resurrection_posts_shown(): string {
     return '(a.locked=0 OR a.locked IS NULL)'
@@ -379,7 +380,7 @@ function resurrection_post_unreadable(string $text): ?array {
  * ['result' => 'replied', 'id'], or, with nothing changed: 'unreadable' and 'empty' (400), 'gone' (404), 'place', where they may not speak
  * (409), 'not-a-post', an answer to a reply (409), 'full', past the post's 50th reply (409), and 'limited' (429) with the seconds to 'wait'.
  *
- * The board's is criersboard_pin(). From Bonumark Stream 3e97e35, _bonumark_stream/app/comments.php, bms_create_comment() (the account allowed, the
+ * From Bonumark Stream 3e97e35, _bonumark_stream/app/comments.php, bms_create_comment() (the account allowed, the
  * post there, the limit checked, the row inserted) and bms_find_published_post_for_comment(), and _bonumark_stream/app/interactions.php's
  * bms_stream_post_record_by_slug() (a comment goes only on a post that is there).
  *
@@ -439,7 +440,7 @@ function resurrection_post_like(int $id, bool $like): array {
  * ['result' => 'taken', 'what' => 'post' or 'reply'], or, with nothing changed: 'gone' (404) and 'not-theirs' (403), a line they see and
  * somebody else said. Their own is never 'gone' while it is there (maintenance task 96): not for a block, a lock or a place that isn't shown.
  *
- * The board's is criersboard_delete(). From Bonumark Stream 3e97e35, _bonumark_stream/app/comments.php, bms_delete_comment_permanently() (deleted
+ * From Bonumark Stream 3e97e35, _bonumark_stream/app/comments.php, bms_delete_comment_permanently() (deleted
  * by its id, refused when nothing matched), and _bonumark_stream/app/database-posts.php, bms_delete_post_metadata_by_id() (a post deleted with
  * what hangs on it).
  *
@@ -476,8 +477,6 @@ function resurrection_post_take_down(int $id): array {
  *
  * ['result' => 'reported'], or, with nothing changed: 'unreadable' and 'long' (400), 'gone' (404), 'own', their own line, 'game', the game's
  * own, 'already', one they reported, and 'full', past their 20th open report (409).
- *
- * The board's is criersboard_report().
  *
  * @return array<string, mixed>
  */
@@ -667,8 +666,6 @@ function resurrection_account_act(int $id, callable $work): array {
  * player who isn't there, or to follow one who is locked or whom they block, and 'full', past the 500th (409). Where the other blocks them, both are answered as with
  * anybody, and to stop is answered alike for every player there is, followed or not.
  *
- * The board's is criersboard_follow().
- *
  * @return array<string, mixed>
  */
 function resurrection_follow(int $id, bool $follow): array {
@@ -698,8 +695,6 @@ function resurrection_follow(int $id, bool $follow): array {
  *
  * ['result' => 'blocked', 'name', 'already'] or ['result' => 'unblocked', 'name', 'already'], or, with nothing changed: 'self' (409), 'gone' (404),
  * a player who isn't there, or to block one who is locked, and 'full', past the 500th (409).
- *
- * The board's is criersboard_block().
  *
  * @return array<string, mixed>
  */
@@ -731,8 +726,7 @@ function resurrection_follows(int $id): bool {
 }
 
 /**
- * How many players one follows and how many follow them, without the locked: two numbers, all that anybody else ever sees of it. The board's
- * is criersboard_counts().
+ * How many players one follows and how many follow them, without the locked: two numbers, all that anybody else ever sees of it.
  *
  * @return array{following: int, followers: int}
  */
@@ -830,7 +824,7 @@ function resurrection_posts_remove(array $ids): void {
 /**
  * What a deleted character said and did, in the deletion's transaction (char_cleanup(), lib/charcleanup.php): their lines, every reply to a
  * post of theirs, the likes and the reports on all of these and whom they call, their own likes and reports, every calling of them (maintenance task 100), their follows and blocks both ways, the times
- * of what they took down, the last reply they had seen, what they put on their page and the reports of it and by them (maintenance task 98), and the record of what staff took off it (maintenance task 99). The record of deleted lines is the staff's and stays. The board's is criersboard_delete_author().
+ * of what they took down, the last reply they had seen, what they put on their page and the reports of it and by them (maintenance task 98), and the record of what staff took off it (maintenance task 99). The record of deleted lines is the staff's and stays.
  */
 function resurrection_posts_of_deleted(int $acctid): void {
     if ($acctid < 1) return;
@@ -863,7 +857,7 @@ function resurrection_posts_of_deleted(int $acctid): void {
  * - A like, a calling, a report, a follow or a block of an account that is gone, what one had seen of the replies to it, and what stood on its page, was reported of it and was taken off it.
  * - A pin to a post that isn't there: one deleted at a place whose talk isn't kept any more.
  * - The times of lines taken down that no window of the limit reaches (resurrection_bounded_settings()).
- * Each is found by a plain read and deleted by its number, so that the talk isn't locked while it is looked through. The board's is criersboard_sweep().
+ * Each is found by a plain read and deleted by its number, so that the talk isn't locked while it is looked through.
  */
 function resurrection_posts_sweep(?int $now = null): void {
     $numbers = static fn (string $sql): array => array_map(static fn (array $row): int => (int)$row['n'], db_query($sql));

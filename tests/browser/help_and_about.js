@@ -126,7 +126,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const rowan = await open();
   // 1.1.2's list and tables are gone with every module off: which ones were on.
   const kept = ['cedrikspotions', 'crazyaudrey', 'dag', 'darkhorse', 'drinks', 'fairy', 'findgem', 'findgold', 'foilwench', 'game_dice', 'game_stones', 'glowingstream', 'goldmine', 'lodgebook', 'lovers', 'outhouse',
-    'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'sethsong', 'specialtydarkarts', 'specialtymysticpower', 'specialtythiefskills', 'criersboard', 'gallery', 'haberdasher'];
+    'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'sethsong', 'specialtydarkarts', 'specialtymysticpower', 'specialtythiefskills', 'gallery', 'haberdasher'];
   for (const [name, [reach, queries = [], long = false]] of Object.entries(cases)) {
     await set(rowan, active(1, ...kept), ...calm, ...queries);
     await reach(rowan);

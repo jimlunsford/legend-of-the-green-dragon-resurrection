@@ -8,7 +8,8 @@ over HTTP as a player plays them.
 - Your letters, one of them, deleting them, writing one; each refusal keeps the words; what the game stores for an answer.
 
 The fixtures are test_fight_page_http.py's: its players, its pinned clock and its tree. A module of this file's stands for a
-host's: it speaks in the papers' hooks and adds links.
+host's: it speaks in the papers' hooks and adds links, and its pages have a part that is the player's alone, whom they follow and block
+(The Crier's Board's had, until its module went in maintenance task 101).
 """
 import base64
 import html
@@ -28,7 +29,7 @@ from test_dead_pages_http import words
 
 ROOT = fights.ROOT
 FIXTURE = 'resurrectionpapersfixture'
-BOARD = 'runmodule.php?module=criersboard'
+OWN = f'runmodule.php?module={FIXTURE}&op='
 HELP = 'runmodule.php?module=cities&op=faq'
 PAPERS = {'mail.php': 'Your Mail', 'mail.php?op=address': 'Write a Letter', 'mail.php?op=pick': 'Pick Letters to Delete', 'motd.php': 'Message of the Day', 'petition.php': 'Ask for Help',
           'petition.php?op=faq': 'New Player Help', 'petition.php?op=faq1': 'How the Game Works', 'petition.php?op=faq2': 'How the Game Works, with Spoilers',
@@ -57,7 +58,33 @@ function NAME_dohook($hook,$args){
 	if ($hook==='village' && getsetting('fixture_papers',0)) { addnav('Letters'); addnav('8?The Post','mail.php?op=address',false,true); addnav('9?Elsewhere','runmodule.php?module=NAME',false,true,'300x200'); }
 	return $args;
 }
-function NAME_run(){ popup_header('A Window'); output('Its own.'); popup_footer(); }
+// Its pages by op: 'own' with a form that follows, 'following', 'blocked' and 'player', each with a part that is the player's alone (resurrection_private_output()), and the press 'follow'.
+function NAME_run(){
+	global $session;
+	$op = (string)httpget('op');
+	if ($op === '') { popup_header('A Window'); output('Its own.'); popup_footer(); return; }
+	require_once 'lib/posts.php';
+	$uid = (int)$session['user']['acctid'];
+	$text = static fn ($words) => htmlspecialchars((string)full_sanitize((string)$words), ENT_QUOTES);
+	$names = static fn ($table, $mine, $theirs) => implode(', ', array_column(db_query('SELECT a.name FROM '.db_prefix($table).' AS f JOIN '.db_prefix('accounts')." AS a ON a.acctid=f.$theirs WHERE f.$mine=? ORDER BY a.acctid", true, [$uid]), 'name'));
+	$button = static function ($id, $words) { addnav('', 'runmodule.php?module=NAME&op=follow'); return "<form action='runmodule.php?module=NAME&amp;op=follow' method='POST'>".resurrection_csrf_field()."<input type='hidden' name='id' value='".(int)$id."'><button type='submit' class='button'>$words</button></form>"; };
+	$done = '';
+	if ($op === 'follow') {
+		\Resurrection\Security\Csrf::requirePost($_SESSION, $_SERVER['REQUEST_METHOD'], $_POST['csrf_token'] ?? null);
+		$done = 'You now follow '.$text(resurrection_follow((int)httppost('id'), true)['name'] ?? '').'.';
+	}
+	$id = (int)httpget('id');
+	$other = $op === 'player' ? (db_query('SELECT acctid,name FROM '.db_prefix('accounts').' WHERE acctid=? AND locked=0', true, [$id])[0] ?? null) : null;
+	if ($op === 'player' && $other === null) resurrection_refuse_page(404, 'There is no such player here.', 'Their Own', 'There is no such player here.', ['To the Village', 'village.php']);
+	page_header('Their Own');
+	rawoutput('<p>A page with a part of its own.</p>');
+	if ($op === 'own' || $op === 'follow') { $one = (int)(db_query('SELECT MIN(acctid) AS n FROM '.db_prefix('accounts').' WHERE acctid<>? AND login LIKE ?', true, [$uid, 'Papers%Other'])[0]['n'] ?? 0); rawoutput($button($one, 'Follow')); resurrection_private_output("<p>$done You follow: ".$text($names('account_follows', 'follower', 'followed')).'</p>'); }
+	if ($op === 'following') resurrection_private_output('<h2>Players You Follow</h2><p>'.$text($names('account_follows', 'follower', 'followed')).'</p>');
+	if ($op === 'blocked') { $blocked = $names('account_blocks', 'blocker', 'blocked'); resurrection_private_output('<p>'.($blocked === '' ? 'You have not blocked anyone.' : $text($blocked)).'</p>'); }
+	if ($op === 'player') { addnav('', 'runmodule.php?module=NAME&op=follow'); rawoutput('<p>'.$text($other['name']).'</p>'); resurrection_private_output($button($id, resurrection_follows($id) ? 'Unfollow' : 'Follow')); }
+	addnav('V?Return to the Village', 'village.php');
+	page_footer();
+}
 """
 
 
@@ -123,7 +150,6 @@ def bare(page):
     page = re.sub(r'rz-kept-csrf|rz-kept-action-[a-f0-9]+|\b[a-f0-9]{64}\b', '[token]', page)
     page = re.sub(r'<p class="rz-donenote"[^>]*>[^<]*</p>\n?', '', page)
     page = re.sub(r'([?&]|&amp;|\\u0026)c=[0-9]+-[0-9]{6}', '', page)
-    page = re.sub(r'\bto=b[0-9a-f]{16}\b', 'to=word', page)
     page = re.sub(r'Next new day in \w+ \w+|Page gen: [^<]*', '', page)
     return re.sub(r'<time[^>]*>[^<]*</time>', '', page)
 
@@ -157,7 +183,7 @@ class PapersHttpTests(unittest.TestCase):
 
     def setUp(self):
         fights.FightPageHttpTests.__dict__['setUp'](self)
-        self.query("UPDATE modules SET active=1 WHERE modulename IN (?,'criersboard','fairy')", [FIXTURE])
+        self.query("UPDATE modules SET active=1 WHERE modulename IN (?,'fairy')", [FIXTURE])
         for name, value in (('fixture_papers', 0), ('villagename', 'Degolburg'), ('innname', "The Boar's Head Inn"), ('mailsizelimit', 1024), ('inboxlimit', 50), ('onlyunreadmails', 1), ('oldmail', 14),
                             ('mail_send_limit', 100), ('mail_send_window', 600), ('allowclans', 1), ('villagechance', 0), ('innchance', 0)):
             self.setting(name, value)
@@ -169,7 +195,7 @@ class PapersHttpTests(unittest.TestCase):
         self.query(f'DELETE FROM mail WHERE msgfrom IN ({senders}) OR originator IN ({ids})')
         self.query(f'DELETE FROM petitions WHERE author IN ({ids})')
         self.query(f'DELETE FROM commentary WHERE author IN ({ids})')
-        for table in ('criersboard', 'criersboard_follows', 'criersboard_pins', 'criersboard_blocks'):
+        for table in ('account_follows', 'account_blocks'):
             self.query('DELETE FROM ' + table)
         self.query('DELETE FROM motd WHERE motdauthor=?', [4294967])
         fights.FightPageHttpTests.__dict__['tearDown'](self)
@@ -425,13 +451,10 @@ class PapersHttpTests(unittest.TestCase):
 
     # The parts that are the player's alone ------------------------------------------------------------------------------
 
-    def board(self, login='PapersBoard'):
+    def both(self, login='PapersOwn'):
         client = self.hero(login)
         other = self.account(login + 'Other')
         self.put(other, race='Elf', level=4, alive=1, name=login + ' Other')
-        now = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(time.time() - 3600))
-        for number, author, parent, said_ in ((901, client.acctid, 0, 'My own notice'), (902, other, 901, 'A reply of theirs'), (903, other, 0, 'Their notice')):
-            self.query('INSERT INTO criersboard (noticeid,author,parent,notice,postdate) VALUES (?,?,?,?,?)', [number, author, parent, said_, now])
         return client, other
 
     def reopened(self, client):
@@ -447,11 +470,10 @@ class PapersHttpTests(unittest.TestCase):
         return address, self.page(client.request(address))
 
     def test_a_page_with_a_part_of_the_players_own_is_opened_again(self):
-        client, other = self.board()
-        self.query('INSERT INTO criersboard_follows (follower,followed,followdate) VALUES (?,?,NOW())', [client.acctid, other])
+        client, other = self.both()
+        self.query('INSERT INTO account_follows (follower,followed,followdate) VALUES (?,?,NOW())', [client.acctid, other])
         # A player's page is a paper since maintenance task 98, which is never kept: the page left is behind it, as behind the letters.
-        pages = {BOARD: 'Everyone', BOARD + '&op=following': 'Players You Follow', BOARD + '&op=replies': 'A reply of theirs', BOARD + '&op=yours': 'My own notice',
-                 BOARD + '&op=blocked': 'You have not blocked anyone.', BOARD + f'&op=notices&id={other}': 'Unfollow'}
+        pages = {OWN + 'own': 'You follow: PapersOwn Other', OWN + 'following': 'Players You Follow PapersOwn Other', OWN + 'blocked': 'You have not blocked anyone.', OWN + f'player&id={other}': 'Unfollow'}
         for address, part in pages.items():
             with self.subTest(address):
                 body = self.show(client, address)
@@ -466,11 +488,11 @@ class PapersHttpTests(unittest.TestCase):
                 self.assertEqual(address, self.reopened(client)[0])
 
     def test_the_answer_to_a_post_and_a_refused_address_show_the_copy(self):
-        client, other = self.board('PapersPost')
-        body = self.show(client, BOARD)
+        client, other = self.both('PapersPost')
+        body = self.show(client, OWN + 'own')
         follow = next(fields for action, fields, _ in forms(body) if action.endswith('&op=follow'))
-        self.allow(client.acctid, BOARD + '&op=follow')
-        answer = self.page(client.request(BOARD + '&op=follow', follow))
+        self.allow(client.acctid, OWN + 'follow')
+        answer = self.page(client.request(OWN + 'follow', follow))
         self.assertIn('You now follow', said(answer))
         before, _ = self.visits(client, ('mail.php',))
         shown = self.back(client)
@@ -478,7 +500,7 @@ class PapersHttpTests(unittest.TestCase):
         self.assertNotIn('You now follow', shown)
         self.assertEqual(before['kept'], self.left(client)['kept'])
         # Its own address refused: the copy, with the links it had and no other, and no circle.
-        address = BOARD + f'&op=notices&id={other}'
+        address = OWN + f'player&id={other}'
         self.show(client, address)
         before = self.left(client)
         self.assertEqual((303, address), (lambda a: (a[0], a[1]['Location']))(client.request('badnav.php')))
@@ -496,23 +518,23 @@ class PapersHttpTests(unittest.TestCase):
         self.assertIn(NOTE, self.back(client))
         self.assertEqual(self.read(before['allowednavs']), self.read(self.left(client)['allowednavs']))
 
-    def test_the_board_off_and_a_player_who_is_gone(self):
-        client, other = self.board('PapersGone')
-        self.show(client, BOARD + '&op=following')
-        self.query("UPDATE modules SET active=0 WHERE modulename='criersboard'")
+    def test_a_module_that_was_turned_off_and_a_player_who_is_gone(self):
+        client, other = self.both('PapersGone')
+        self.show(client, OWN + 'following')
+        self.query('UPDATE modules SET active=0 WHERE modulename=?', [FIXTURE])
         _, body = self.reopened(client)
         self.assertIn('no longer active', said(body))
         self.assertEqual(bare(body), bare(self.back(client)))
-        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
-        # Their notices page, opened while they were there: once they are locked, or gone, the way back says that there is no such player.
+        self.query('UPDATE modules SET active=1 WHERE modulename=?', [FIXTURE])
+        # The module's page of a player, opened while they were there: once they are locked, or gone, the way back says that there is no such player.
         for change in ('UPDATE accounts SET locked=1 WHERE acctid=?', 'DELETE FROM accounts WHERE acctid=?'):
             self.query('UPDATE accounts SET locked=0 WHERE acctid=?', [other])
-            address = BOARD + f'&op=notices&id={other}'
+            address = OWN + f'player&id={other}'
             self.show(client, address)
             self.query(change, [other])
             status, headers, _ = client.request('badnav.php')
             self.assertEqual((303, address), (status, headers['Location']))
-            self.assertIn('There is no such player on the board.', said(self.page(client.request(address), 404)))
+            self.assertIn('There is no such player here.', said(self.page(client.request(address), 404)))
             self.assertIn(client.request('badnav.php')[0], (200, 303))
             # Their own page, a paper, says it or shows them, and changes nothing of the page that was left.
             left = self.left(client)
@@ -521,20 +543,19 @@ class PapersHttpTests(unittest.TestCase):
             self.assertEqual(left, self.left(client))
 
     def test_nothing_tells_staff_whom_a_player_follows_or_blocks(self):
-        client, other = self.board('PapersQuiet')
+        client, other = self.both('PapersQuiet')
         found = {}
-        # Somebody without a notice, whom a block takes nothing off the board with.
         silent = self.account('PapersQuietOne')
         # The village gives a new player their town, so it is opened before the first look too.
         self.show(client, 'village.php')
         for state, table, columns, whom in (('neither', None, '', 0), ('follows', 'follows', 'follower,followed,followdate', other), ('follows the silent', 'follows', 'follower,followed,followdate', silent),
                                             ('blocks the silent', 'blocks', 'blocker,blocked,blockdate', silent)):
-            self.query('DELETE FROM criersboard_follows')
-            self.query('DELETE FROM criersboard_blocks')
+            self.query('DELETE FROM account_follows')
+            self.query('DELETE FROM account_blocks')
             if table:
-                self.query(f'INSERT INTO criersboard_{table} ({columns}) VALUES (?,?,NOW())', [client.acctid, whom])
+                self.query(f'INSERT INTO account_{table} ({columns}) VALUES (?,?,NOW())', [client.acctid, whom])
             found[state] = {}
-            for address in (BOARD, BOARD + '&op=following', BOARD + '&op=replies', BOARD + '&op=yours', BOARD + '&op=blocked', BOARD + f'&op=notices&id={other}'):
+            for address in (OWN + 'own', OWN + 'following', OWN + 'blocked', OWN + f'player&id={other}', OWN + f'player&id={silent}'):
                 self.show(client, address)
                 opened = [self.quiet(client)]
                 status, headers, _ = client.request('badnav.php')
@@ -552,15 +573,11 @@ class PapersHttpTests(unittest.TestCase):
         for state, pages in found.items():
             for address, told in pages.items():
                 self.assertEqual(found['neither'][address], told, (state, address))
-        # Which page of what they follow a player was on is in the session alone.
-        self.show(client, BOARD + '&op=following&page=2')
-        self.assertNotIn('page=2', self.left(client)['kept'] + self.left(client)['restorepage'])
 
     def quiet(self, client):
         """What staff could read of where the player is: the copy, the links and the return page."""
         now = self.left(client)
-        links = sorted(re.sub(r'to=b[0-9a-f]{16}', 'to=word', re.sub(r'[?&]c=[0-9-]+\Z', '', link)) for link in self.read(now['allowednavs']))
-        return re.sub(r'Following \d+, Followers \d+', '', bare(now['kept'])), links if 'to=word' not in ' '.join(links) else [link for link in links if 'to=word' not in link], now['restorepage']
+        return bare(now['kept']), sorted(re.sub(r'[?&]c=[0-9-]+\Z', '', link) for link in self.read(now['allowednavs'])), now['restorepage']
 
     def test_a_real_secret_is_never_shown_again(self):
         staff = self.hero('PapersSecret', superuser=STAFF)

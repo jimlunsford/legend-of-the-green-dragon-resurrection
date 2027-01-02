@@ -52,7 +52,6 @@ foreach ([['CrawlRowan','Yeoman Rowan','Human',0,0],['CrawlLinnet','Farmgirl Lin
     [$name,$race,$clan,$rank,'MP',$day,$now,$ago(60),'Broadsword','Chain Mail','','a:0:{}',$id]);
 }
 savesetting('newestplayer','6');
-db_query("UPDATE modules SET active=1 WHERE modulename='criersboard'");
 db_query('DELETE FROM commentary');
 foreach (['village','village-Human','village-Elf','village-Dwarf','village-Troll'] as $section)
   foreach ([[5,'Has anyone seen the travelling merchant today?',80],[6,'He went north about an hour ago.',70],[5,'The forest is thick with giants tonight. Watch your step.',42],[6,'Good. My hammer was getting bored.',38],[4,':sharpens a broadsword on the well.',20],[5,'Rowan, are you coming out with us?',9]] as [$author,$words,$minutes])

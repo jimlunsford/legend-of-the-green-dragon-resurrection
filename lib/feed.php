@@ -16,8 +16,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  *   referrer: a press and the script's questions are POSTs, and where a press leads to is a tab, a page's number and a place that is the same whatever was
  *   pressed (RESURRECTION_FEED_AT). What to show there is kept in the session for that one page.
  *
- * It is The Crier's Board's (modules/criersboard.php, criersboard_board() and what it uses), made for the core; where that came from Bonumark Stream, its
- * functions name it.
+ * It was made from the pages of the first Crier's Board, a module that is gone since maintenance task 101. Its code, which names the files of Bonumark Stream each
+ * piece came from, can be read in modules/criersboard.php in the tag v1.2.0-rc.1.
  */
 require_once __DIR__ . '/commentary.php';
 require_once __DIR__ . '/player_row.php';
@@ -605,7 +605,7 @@ function resurrection_feed_posts(array $at, string $items, array $told): string 
         . resurrection_comment_ago_words() . resurrection_comment_feed_words((string)translate_inline('Refresh'), resurrection_feed_url($at), $told) . '>' . $items . '</ul>';
 }
 
-/** What a tab without a post says: Barnaby's words on Everyone and Following, as he says them on the board. */
+/** What a tab without a post says: Barnaby's words on Everyone and Following. */
 function resurrection_feed_none(string $tab, bool $followed): string {
     if ($tab === 'replies') return "<p class='rz-empty'>" . resurrection_comment_attribute((string)translate_inline('Nobody has replied to you or named you yet.')) . '</p>';
     if ($tab === 'yours') return "<p class='rz-empty'>" . resurrection_comment_attribute((string)translate_inline("You haven't said anything in the open yet.")) . '</p>';
@@ -637,7 +637,7 @@ function resurrection_feed_people(array $players, bool $blocked, array $view, ar
     return resurrection_player_rows($rows) . ($pager === '' ? '' : "<nav class='rz-pager' aria-label='" . resurrection_comment_attribute((string)translate_inline($blocked ? 'Players you blocked, pages' : 'Players you follow, pages')) . "'>" . $pager . '</nav>');
 }
 
-/** Barnaby's story, whole, as The Crier's Board tells it (criersboard_story()), in the page's text color; his name keeps its own. */
+/** Barnaby's story, whole, in the page's text color; his name keeps its own. */
 function resurrection_feed_story(): void {
     $words = (string)translate("`7A tall oak board stands at the edge of the square, shingled against the rain and bristling with notes: pinned, nailed, and in one case stabbed there with a fork. Beside it, `^Barnaby Wick`7, the town crier, clears a throat that has been cleared ten thousand times.`n`n`&\"Hear ye,\"`7 he says, mostly out of habit. `&\"Pin it short, pin it true, and I'll cry it to anyone who cares to listen.\"`0");
     $words = (string)preg_replace('/`\^(Barnaby[^`]*)`7/', "\x01\$1\x02", $words);

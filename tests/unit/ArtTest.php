@@ -56,7 +56,7 @@ final class ArtTest extends TestCase
             self::assertSame(['src' => self::v('assets/places/' . $scene . '.webp'), 'width' => 368, 'height' => 160], Art::small($link), $link);
             self::assertFileExists(Art::ASSETS . '/places/' . $scene . '.webp');
         }
-        foreach (['village.php', 'forest.php', 'news.php', 'nowhere.php', '', '?op=x', 'runmodule.php', 'runmodule.php?module=criersboard', 'runmodule.php?module=crazyaudrey&op=pet', 'runmodule.php?module[]=gallery',
+        foreach (['village.php', 'forest.php', 'news.php', 'nowhere.php', '', '?op=x', 'runmodule.php', 'runmodule.php?module=fairy', 'runmodule.php?module=crazyaudrey&op=pet', 'runmodule.php?module[]=gallery',
             'https://example.com/inn.php', '//example.com/inn.php', '/inn.php', '../inn.php', 'x/inn.php', 'http:///inn.php'] as $link) {
             self::assertNull(Art::small($link), $link);
         }
@@ -188,12 +188,10 @@ final class ArtTest extends TestCase
     ];
 
     /**
-     * The other bundled modules: their pages, where they have any, show the fallback. The Crier's Board (maintenance task
-     * 39) is not in Art's own map: its pages show the board's scene through the module's own `scene` hook, while it is
-     * on (ModuleCriersBoardTest).
+     * The other bundled modules: their pages, where they have any, show the fallback.
      */
     private const array FALLBACK_MODULES = [
-        'criersboard', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
+        'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
         'goldmine', 'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'specialtydarkarts', 'specialtymysticpower',
         'specialtythiefskills',
     ];
@@ -299,8 +297,8 @@ final class ArtTest extends TestCase
             self::assertSame(Art::FALLBACK, Art::place('runmodule.php', $module), $module);
             self::assertSame($fallback, Art::scene('runmodule.php', Art::PLAYER, self::names([], 'Daily News'), null, $module), $module);
         }
-        // Every bundled module is listed once here or in the mapped list: 29.
-        self::assertCount(29, array_unique(array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES)));
+        // Every bundled module is listed once here or in the mapped list: 28.
+        self::assertCount(28, array_unique(array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES)));
         $bundled = array_map(static fn (string $f): string => basename($f, '.php'), glob(Art::ASSETS . '/../modules/*.php') ?: []);
         sort($bundled);
         $listed = array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES);

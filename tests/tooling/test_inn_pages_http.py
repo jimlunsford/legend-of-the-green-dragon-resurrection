@@ -1036,7 +1036,7 @@ class InnPagesHttpTests(unittest.TestCase):
         self.get(guest, 'runmodule.php?module=dag', "Dag Durnick's Table")
         left = (self.row(guest)['allowednavs'], self.row(guest)['restorepage'])
         for ret in ('runmodule.php?module=dag', 'runmodule.php?module=dag&op=finalize&x=1', 'runmodule.php?op=x&module=dag&c=2-101010', '/logd/runmodule.php?module=dag', 'runmodule.php?module=dagger', 'runmodule.php?xmodule=dag',
-                    'runmodule.php?module=drinks', 'runmodule.php', 'https://example.com/runmodule.php?module=dag', 'runmodule.php?module=criersboard', 'dag.php?module=dag'):
+                    'runmodule.php?module=drinks', 'runmodule.php', 'https://example.com/runmodule.php?module=dag', 'runmodule.php?module=gallery', 'dag.php?module=dag'):
             with self.subTest(ret=ret):
                 body = self.page(guest.request(f'bio.php?char={wanted.acctid}&ret=' + urllib.parse.quote(ret, safe='')), 200)
                 self.assertEqual('badnav.php', re.sub(r'[?&]c=[0-9-]+\Z', '', html.unescape(re.search(r'<a class="rz-wayout" href="([^"]+)"', body)[1])))

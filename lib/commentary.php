@@ -78,7 +78,7 @@ function resurrection_comment_portrait(int $author, string $race): ?array {
  * One comment's row (maintenance task 36; one function since maintenance task 37; as maintenance task 55 drew it): its
  * inner markup (the portrait, then the head line and the words under it), its classes, its author's bio link and its ban
  * reason (the comment as plain text with its colour codes, before full_sanitize(); null for a game master's line). The
- * moderator's pages (lib/moderation_list.php) and the Crier's Board build every row here; what stands in one is
+ * moderator's pages (lib/moderation_list.php) build every row here; what stands in one is
  * resurrection_comment_parts()', of which a post is drawn too (maintenance task 96, lib/post_view.php: until then the page and the
  * chat feed had this row). $row is one commentary row joined with its author's name, acctid, clanrank and race and their
  * clan's clanshort; $linkbios links the name to the player's page, else it is the unlinked span; $moderation, true, adds the section's
@@ -88,26 +88,15 @@ function resurrection_comment_portrait(int $author, string $race): ?array {
  * one query; 'place', the place's name as plain text, after the time, '' where the page is that place's own; and 'said',
  * markup in place of the time and the place (the record's "Deleted by").
  *
- * $board, null for the chat, makes it a row of the Crier's Board (maintenance task 39, modules/criersboard.php): its
- * text is always a plain comment, as typed (never an emote, an area's verb or a game master's line), and $board, the
- * board's own markup (its replies and its buttons), ends its body. With null the row is the chat's, byte for byte. A board
- * row's answer also holds its name (the head line's first part), its time and its words, each its own markup (maintenance
- * task 69: a reply shows these and no portrait).
- *
  * @param array<string, mixed> $row
  * @param bool|array{picture: string, place?: string, said?: string} $moderation
- * @return array{html: string, class: string, link: string, ban: ?string, name?: string, time?: string, words?: string}
+ * @return array{html: string, class: string, link: string, ban: ?string}
  */
-function resurrection_comment_row(array $row, bool $linkbios, bool|array $moderation, ?string $board = null): array {
-	$parts = resurrection_comment_parts($row, $linkbios ? '' : false, $moderation, $board !== null);
+function resurrection_comment_row(array $row, bool $linkbios, bool|array $moderation): array {
+	$parts = resurrection_comment_parts($row, $linkbios ? '' : false, $moderation);
 	$body = $parts['head'] === array() ? '' : "<div class='rz-comment-head'>" . implode(' ', $parts['head']) . "</div>";
 	$body .= $parts['text'];
-	if ($board !== null) $body .= $board;
-	$out = array('html' => $parts['portrait'] . "<div class='rz-comment-body'>" . $body . "</div>", 'class' => $parts['class'], 'link' => $parts['link'], 'ban' => $parts['ban']);
-	// The board's row has its parts too, for a reply and the report page (maintenance task 69): the name as the head line
-	// has it, the time and the words.
-	if ($board !== null) $out += array('name' => $parts['head'][0] ?? '', 'time' => $parts['meta'][0] ?? '', 'words' => $parts['words']);
-	return $out;
+	return array('html' => $parts['portrait'] . "<div class='rz-comment-body'>" . $body . "</div>", 'class' => $parts['class'], 'link' => $parts['link'], 'ban' => $parts['ban']);
 }
 
 /** A clan's tag after a player's name: its letters with their own codes, in a border of the rank's colour (maintenance task 55); '' for one who is in none. */
@@ -135,14 +124,14 @@ function resurrection_comment_mark(string $comment): string {
 /**
  * A line's kind (maintenance task 36; docs/UI-DESIGN-SPEC.md, "Commentary"), its words and its verb, with where the mark stands, false for none, and where the
  * words begin. 'game' is a game master's /game line ($nameless: author 0, no name); 'verb' a comment in an area with its own talk line, stored by
- * resurrection_comment_treated() as :`3<verb>, "`#<text>`3"; 'emote' any other emote (:, ::, /me); else it is 'plain', and with $plain it always is (the Crier's Board).
+ * resurrection_comment_treated() as :`3<verb>, "`#<text>`3"; 'emote' any other emote (:, ::, /me); else it is 'plain'.
  *
  * @return array{kind: string, text: string, verb: string, at: int|false, from: int}
  */
-function resurrection_comment_kind(string $comment, string $mark, bool $nameless, bool $plain = false): array {
+function resurrection_comment_kind(string $comment, string $mark, bool $nameless): array {
 	$line = array('kind' => 'plain', 'text' => $comment, 'verb' => '', 'at' => false, 'from' => 0);
 	$x = ($mark=="::" || $mark=="/me" || $mark==":" || $mark=="/game") ? strpos($comment,$mark) : false;
-	if ($plain || $x === false) return $line;
+	if ($x === false) return $line;
 	// The colour codes before the marker (1.1.2 printed them ahead of the name, then reset them) colour the action.
 	$rest = array('text' => substr($comment,0,$x).substr($comment,$x+strlen($mark)), 'at' => $x, 'from' => $x+strlen($mark));
 	if ($mark=="/game") return $nameless ? array('kind' => 'game') + $rest + $line : $line;
@@ -161,8 +150,7 @@ function resurrection_comment_words(string $line): string {
 /**
  * What stands in a line's row, each part its own markup (resurrection_comment_row(), and resurrection_post_built() in lib/post_view.php): the
  * portrait, the head line's parts (the name, the clan's tag, the verb, then $meta: the time and the place), the words in their element and the
- * words alone, as markup and as they were said, with the row's classes, the author's bio link and the ban reason. $plain reads the words as they stand: no emote, no verb and no
- * game master's line (the Crier's Board). $linkbios links the name to the player's page, a paper, whose link no page has to allow (maintenance task 98): it is the
+ * words alone, as markup and as they were said, with the row's classes, the author's bio link and the ban reason. $linkbios links the name to the player's page, a paper, whose link no page has to allow (maintenance task 98): it is the
  * end of its address, which says where its way back leads (resurrection_page_address()), and false is no link. One from the feed sends no referrer.
  *
  * With $row['calls'] the names in the words that call somebody are links (maintenance task 100, lib/post_names.php): 'to', each such player's number by the name in
@@ -172,7 +160,7 @@ function resurrection_comment_words(string $line): string {
  * @param bool|array{picture: string, place?: string, said?: string} $moderation
  * @return array{portrait: string, head: list<string>, meta: list<string>, text: string, words: string, said: string, class: string, link: string, ban: ?string, game: bool}
  */
-function resurrection_comment_parts(array $row, string|false $linkbios, bool|array $moderation, bool $plain = false): array {
+function resurrection_comment_parts(array $row, string|false $linkbios, bool|array $moderation): array {
 	global $session;
 	$clanrankcolors=array("`!","`#","`^","`&","`\$");
 	$ban = null;
@@ -186,7 +174,7 @@ function resurrection_comment_parts(array $row, string|false $linkbios, bool|arr
 	$called = array();
 	if ($calls !== null && $calls['to'] !== array()) {
 		$row['comment'] = str_replace(RESURRECTION_NAME_HELD, '', $row['comment']);
-		[$held, $called] = resurrection_names_held($row['comment'], resurrection_comment_kind($row['comment'], $ft, ($row['name'] ?? '') === '', $plain)['from'], $calls['to']);
+		[$held, $called] = resurrection_names_held($row['comment'], resurrection_comment_kind($row['comment'], $ft, ($row['name'] ?? '') === '')['from'], $calls['to']);
 	}
 	if ($called === array()) {
 		$row['comment'] = holidayize($row['comment'],'comment');
@@ -216,7 +204,7 @@ function resurrection_comment_parts(array $row, string|false $linkbios, bool|arr
 	}
 	// The comment's kind (resurrection_comment_kind()): one with a verb is shown as a plain comment with it, and an emote's action stands where the
 	// words do, in italics (maintenance task 55; beside the name until then). The ban reason ($ban) keeps 1.1.2's sentence.
-	['kind' => $kind, 'text' => $text, 'verb' => $verb, 'at' => $x] = resurrection_comment_kind($row['comment'], $ft, $row['name'] === '', $plain);
+	['kind' => $kind, 'text' => $text, 'verb' => $verb, 'at' => $x] = resurrection_comment_kind($row['comment'], $ft, $row['name'] === '');
 	if (($kind === 'verb' || $kind === 'emote') && $x !== false) $ban = substr($row['comment'],0,$x)."`0`&{$rawname}`0`& ".substr($row['comment'],$x+strlen($ft))."`0`n";
 	if ($kind === 'plain') $ban = "`&{$rawname}`3 says, \"`#".$row['comment']."`3\"`0`n";
 

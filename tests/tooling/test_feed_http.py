@@ -1024,8 +1024,7 @@ class FeedHttpTests(unittest.TestCase):
     def test_a_players_page_from_the_feed(self):
         clan = self.clan()
         me, you = self.slayer('BioRowan'), self.someone('BioMaren', clanid=clan, clanrank=10)
-        self.query("UPDATE modules SET active=1 WHERE modulename IN ('criersboard','gallery')")
-        self.query("INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,0,'Pinned.',NOW())", [you]) if 'criersboard' in {next(iter(found.values())) for found in self.query('SHOW TABLES')} else None
+        self.query("UPDATE modules SET active=1 WHERE modulename='gallery'")
         post = self.says('inn', you, 'The first.')
         self.says('village', you, 'An answer.', 3, post)
         self.show(me, 'village.php')
